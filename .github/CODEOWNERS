@@ -1,0 +1,10 @@
+# The LAST matching line wins, so the general rule comes first.
+
+# Root files and folders (README, INTEGRATION, TESTBOOK, docker-compose.yml, scenarios/, logs/, docs/)
+# are shared by the triplet. Add each partner team's handle here when it joins.
+*           @tsypcschallenger
+
+# Each team commits only inside its own folder.
+/twin/      @tsypcschallenger
+# /brain/     @<city-brain-team>
+# /guardian/  @<guardian-team>

@@ -1,0 +1,52 @@
+# Starts the whole city: docker compose up --build
+# Each layer provides <layer>/Dockerfile and adds its own service here when its folder lands.
+# Partner addresses and keys come from .env (see .env.example), never from code.
+# Until the City Brain and the Guardian are added, the Twin logs its deliveries to them as failed and keeps running.
+
+x-partners: &partners
+  TWIN_URL: ${TWIN_URL:-http://twin:8001}
+  BRAIN_URL: ${BRAIN_URL:-http://brain:8002}
+  GUARDIAN_URL: ${GUARDIAN_URL:-http://guardian:8003}
+  TWIN_HMAC_SECRET: ${TWIN_HMAC_SECRET:-dev-only-twin-secret}
+  BRAIN_HMAC_SECRET: ${BRAIN_HMAC_SECRET:-dev-only-brain-secret}
+  GUARDIAN_HMAC_KEY: ${GUARDIAN_HMAC_KEY:-dev-only-guardian-secret}
+  TWIN_API_KEY: ${TWIN_API_KEY:-dev-only-twin-key}
+  BRAIN_API_KEY: ${BRAIN_API_KEY:-dev-only-brain-key}
+  OPS_API_KEY: ${OPS_API_KEY:-dev-only-ops-key}
+
+services:
+  twin:
+    build: ./twin
+    user: "${UID:-1000}:${GID:-1000}"
+    environment:
+      <<: *partners
+      LOG_DIR: /logs # scenario runs leave their log in the triplet's logs/ (R2)
+      TWIN_BRAIN_API_KEY: ${TWIN_BRAIN_API_KEY:-dev-only-twin-brain-key}
+      TWIN_GUARDIAN_API_KEY: ${TWIN_GUARDIAN_API_KEY:-dev-only-twin-guardian-key}
+      TWIN_OPERATOR_KEY: ${TWIN_OPERATOR_KEY:-dev-only-operator-key}
+      TWIN_SCENARIO: ${TWIN_SCENARIO:-city}
+      TWIN_SEED: ${TWIN_SEED:-}
+    ports: ["8001:8001"]
+    volumes: ["./logs:/logs"]
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request as u; u.urlopen('http://127.0.0.1:8001/health', timeout=2)",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+
+  # The city in 3D, with its scenario buttons and the live timeline: http://localhost:8080
+  viewer:
+    build: ./twin/src/viewer
+    environment:
+      TWIN_URL: http://twin:8001
+      TWIN_OPERATOR_KEY: ${TWIN_OPERATOR_KEY:-dev-only-operator-key}
+    ports: ["${VIEWER_PORT:-8080}:80"]
+    depends_on:
+      twin: { condition: service_healthy }
