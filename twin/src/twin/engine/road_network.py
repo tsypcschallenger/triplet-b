@@ -88,7 +88,7 @@ def load_road_graph(place: str = DEFAULT_PLACE, dist_m: int = DEFAULT_DIST_M) ->
     Node attrs: x, y (meters, local projection)
     Edge attrs: length (meters), speed_kph, lanes, width (meters), oneway
     """
-    import osmnx as ox  # noqa: PLC0415 (optional, `--group osm`: the two-block map does not need it)
+    import osmnx as ox  # noqa: PLC0415 (the `city` group: the two-block map does not need it)
 
     cache_file = _cache_path(place)
     if cache_file.exists():
