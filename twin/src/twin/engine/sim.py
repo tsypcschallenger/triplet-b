@@ -1587,7 +1587,9 @@ class Simulation(EmergencyDriving, BodyAvoidance, LaneChoice, IncidentResponse, 
             said = wit.report(accident, *c["looks_at"], self.incident_rng)
             call = self.call_centre.receive(t, rid, c["kind"], said, c["accident_id"])
             c.update(phase="calling", call_id=call["call_id"], ends_at=t + self.incident_rng.uniform(*wit.CALL_DURATION_S))
-            if ped is not None:
+            if ped is not None and ped.status == "trapped":
+                pass  # holds on where they are and calls from there: they stay trapped (flood_response.py)
+            elif ped is not None:
                 c["before"] = (ped.status, ped.finished)
                 # where they come to rest at the goal force's 0.5 s relaxation: no stepping back
                 c["hold"] = (ped.x + ped.force.vx * CALLER_STOP_S, ped.y + ped.force.vy * CALLER_STOP_S)
@@ -1596,7 +1598,7 @@ class Simulation(EmergencyDriving, BodyAvoidance, LaneChoice, IncidentResponse, 
                            reporter_kind=c["kind"], accident_id=c["accident_id"], category=said["category"],
                            x=said["x"], y=said["y"])
         elif t >= c["ends_at"]:
-            if ped is not None:
+            if ped is not None and "before" in c:
                 ped.status, ped.finished = c["before"]
             self._callers.pop(rid)
             self.log_event("call_ended", call_id=c["call_id"], reporter_id=rid)

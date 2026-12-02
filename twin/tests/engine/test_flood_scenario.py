@@ -54,6 +54,27 @@ def test_the_rain_floods_the_street_and_traps_only_those_who_ignore_it():
     assert [p.id for p in sim.pedestrians.values() if p.status == "trapped"] == [walker.id]
 
 
+def test_a_trapped_pedestrian_stays_trapped_while_calling_for_help():
+    """Calling used to turn them into a walker on the phone ("calling", not finished) for 15 to 25 s."""
+    sc = scenarios.build("flood", None)
+    sim, walker_id = sc.sim, sc.actors["pedestrian"]
+    seen = {"during": None, "after": None}
+    for _ in range(round(250.0 / DT)):
+        sc.step()
+        own_accidents = {a["id"] for a in sim.accidents if a.get("pedestrian_id") == walker_id}
+        started = [e["call_id"] for e in sim.timeline
+                   if e["kind"] == "call_started" and e["reporter_id"] == walker_id and e["accident_id"] in own_accidents]
+        walker = sim.pedestrians[walker_id]
+        if started and seen["during"] is None:
+            seen["during"] = (walker.status, walker.finished)
+        if started and any(e["kind"] == "call_ended" and e["call_id"] == started[0] for e in sim.timeline):
+            seen["after"] = (walker.status, walker.finished)
+            break
+    assert seen["during"] == ("trapped", True)
+    assert seen["after"] == ("trapped", True)
+    assert walker_id in {c["reporter_id"] for c in sim.call_centre.calls}
+
+
 @pytest.mark.parametrize("seed", [None, 4, 10])
 def test_careful_pedestrians_turn_back_before_deep_water_and_are_never_trapped(seed):
     sc = scenarios.run("flood", 250.0, seed)
