@@ -79,7 +79,7 @@ def _add_lane_counts(g: nx.MultiDiGraph) -> None:
         lanes = tagged_lanes if is_oneway else max(1, tagged_lanes // 2)
 
         data["lanes"] = lanes
-        data["width"] = lanes * LANE_WIDTH_M
+        data["width"] = lanes * data.get("lane_width_m", LANE_WIDTH_M)
 
 
 def load_road_graph(place: str = DEFAULT_PLACE, dist_m: int = DEFAULT_DIST_M) -> nx.MultiDiGraph:

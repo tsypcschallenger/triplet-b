@@ -19,7 +19,13 @@ from dataclasses import dataclass, field
 
 import networkx as nx
 
-from twin.engine.street_profile import CROSSWALK_WIDTH_M, SIDEWALK_WIDTH_M, STOP_LINE_GAP_M, right_sidewalk_offset
+from twin.engine.street_profile import (
+    CROSSWALK_WIDTH_M,
+    SIDEWALK_WIDTH_M,
+    STOP_LINE_GAP_M,
+    right_sidewalk_offset,
+    sidewalk_width,
+)
 
 MAX_SIDEWALK_SEGMENT_M = 20.0   # long sidewalks are split so destinations have nearby nodes
 MERGE_EPS_M = 0.05                # end points closer than this are the same walk node
@@ -98,7 +104,7 @@ class _Builder:
         pa, pb = self.g.nodes[a], self.g.nodes[b]
         self.g.add_edge(a, b, kind=kind, length=math.hypot(pb["x"] - pa["x"], pb["y"] - pa["y"]), **attrs)
 
-    def sidewalk(self, a: int, b: int) -> None:
+    def sidewalk(self, a: int, b: int, width: float) -> None:
         pa, pb = self.g.nodes[a], self.g.nodes[b]
         length = math.hypot(pb["x"] - pa["x"], pb["y"] - pa["y"])
         pieces = max(1, math.ceil(length / MAX_SIDEWALK_SEGMENT_M))
@@ -106,9 +112,9 @@ class _Builder:
         for i in range(1, pieces):
             f = i / pieces
             mid = self.node(pa["x"] + (pb["x"] - pa["x"]) * f, pa["y"] + (pb["y"] - pa["y"]) * f, "sidewalk")
-            self.edge(prev, mid, "sidewalk")
+            self.edge(prev, mid, "sidewalk", width=width)
             prev = mid
-        self.edge(prev, b, "sidewalk")
+        self.edge(prev, b, "sidewalk", width=width)
 
 
 def _arms(road: nx.MultiDiGraph, n: int) -> list[tuple[int, float, float]]:
@@ -147,6 +153,7 @@ def build_walk_network(road: nx.MultiDiGraph, signalised_nodes: set[int]) -> Wal
         # sidewalk offsets: left of n->m is the right of m->n
         w_left = {m: right_sidewalk_offset(road, m, n) for m, _, _ in arms}
         w_right = {m: right_sidewalk_offset(road, n, m) for m, _, _ in arms}
+        width = {m: sidewalk_width(road, n, m) for m, _, _ in arms}
         is_intersection = len(arms) >= 3
 
         # corners between consecutive arms (a, then b counter-clockwise): local coordinates
@@ -189,12 +196,13 @@ def build_walk_network(road: nx.MultiDiGraph, signalised_nodes: set[int]) -> Wal
 
         for ma, mb, corner in outer:
             a_end, b_end = ends[(n, ma, "L")], ends[(n, mb, "R")]
+            w = min(width[ma], width[mb])   # round an outer corner on the narrower of the two sidewalks
             if corner is None:
-                b.edge(a_end, b_end, "sidewalk")
+                b.edge(a_end, b_end, "sidewalk", width=w)
             else:
                 c = b.node(nx_ + corner[0], ny_ + corner[1], "corner")
-                b.edge(a_end, c, "sidewalk")
-                b.edge(c, b_end, "sidewalk")
+                b.edge(a_end, c, "sidewalk", width=w)
+                b.edge(c, b_end, "sidewalk", width=w)
 
         if is_intersection:
             for m, ux, uy in arms:
@@ -219,8 +227,8 @@ def build_walk_network(road: nx.MultiDiGraph, signalised_nodes: set[int]) -> Wal
             continue
         seen.add(key)
         if (u, v, "L") in ends and (v, u, "R") in ends:
-            b.sidewalk(ends[(u, v, "L")], ends[(v, u, "R")])
-            b.sidewalk(ends[(u, v, "R")], ends[(v, u, "L")])
+            b.sidewalk(ends[(u, v, "L")], ends[(v, u, "R")], sidewalk_width(road, v, u))   # left of u->v is right of v->u
+            b.sidewalk(ends[(u, v, "R")], ends[(v, u, "L")], sidewalk_width(road, u, v))
 
     return WalkNetwork(graph=b.g, crosswalks=crosswalks)
 

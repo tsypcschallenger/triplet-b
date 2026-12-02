@@ -13,7 +13,7 @@ import random
 import networkx as nx
 
 from twin.engine.buildings import Building
-from twin.engine.street_profile import SIDEWALK_WIDTH_M, kerb_offset
+from twin.engine.street_profile import building_line_offset
 
 ROW_DEPTH_M = 14.0
 BUILDING_WIDTH_M = 12.0
@@ -36,13 +36,17 @@ def build_buildings(graph: nx.MultiDiGraph) -> list[Building]:
     node_at = {(round(d["x"], 3), round(d["y"], 3)): n for n, d in graph.nodes(data=True)}
     xs = sorted({x for x, _ in node_at})
     ys = sorted({y for _, y in node_at})
-    u, v = next(iter(graph.edges()))[:2]
-    inset = kerb_offset(graph, u, v) + SIDEWALK_WIDTH_M   # the building line, from a street's centreline
-    face = inset - FACE_INSET_M
 
     def street(a: tuple[float, float], b: tuple[float, float]) -> tuple[int, int]:
         na, nb = node_at.get(a), node_at.get(b)
         return (min(na, nb), max(na, nb)) if na is not None and nb is not None else (0, 0)
+
+    def inset(facing: tuple[int, int]) -> float:
+        """The building line of a street, from its centreline: the wider of its two sides."""
+        a, b = facing
+        if not graph.has_edge(a, b) and not graph.has_edge(b, a):
+            return max(building_line_offset(graph, u, v) for u, v in graph.edges())
+        return max(building_line_offset(graph, a, b), building_line_offset(graph, b, a))
 
     buildings: list[Building] = []
     block = 0
@@ -54,13 +58,14 @@ def build_buildings(graph: nx.MultiDiGraph) -> list[Building]:
             height = lambda: rng.uniform(*HEIGHT_RANGE_M)  # noqa: E731
             south, north = street((x0, y0), (x1, y0)), street((x0, y1), (x1, y1))
             west, east = street((x0, y0), (x0, y1)), street((x1, y0), (x1, y1))
+            s_in, n_in, w_in, e_in = inset(south), inset(north), inset(west), inset(east)
             made: list[tuple] = []
-            for c, w in _along(x0 + inset, x1 - inset):
-                made.append((c, y0 + inset + ROW_DEPTH_M / 2, w, ROW_DEPTH_M, south, (c, y0 + face)))
-                made.append((c, y1 - inset - ROW_DEPTH_M / 2, w, ROW_DEPTH_M, north, (c, y1 - face)))
-            for c, w in _along(y0 + inset + ROW_DEPTH_M, y1 - inset - ROW_DEPTH_M):
-                made.append((x0 + inset + ROW_DEPTH_M / 2, c, ROW_DEPTH_M, w, west, (x0 + face, c)))
-                made.append((x1 - inset - ROW_DEPTH_M / 2, c, ROW_DEPTH_M, w, east, (x1 - face, c)))
+            for c, w in _along(x0 + w_in, x1 - e_in):
+                made.append((c, y0 + s_in + ROW_DEPTH_M / 2, w, ROW_DEPTH_M, south, (c, y0 + s_in - FACE_INSET_M)))
+                made.append((c, y1 - n_in - ROW_DEPTH_M / 2, w, ROW_DEPTH_M, north, (c, y1 - n_in + FACE_INSET_M)))
+            for c, w in _along(y0 + s_in + ROW_DEPTH_M, y1 - n_in - ROW_DEPTH_M):
+                made.append((x0 + w_in + ROW_DEPTH_M / 2, c, ROW_DEPTH_M, w, west, (x0 + w_in - FACE_INSET_M, c)))
+                made.append((x1 - e_in - ROW_DEPTH_M / 2, c, ROW_DEPTH_M, w, east, (x1 - e_in + FACE_INSET_M, c)))
             for k, (x, y, width, depth, facing, front) in enumerate(made, start=1):
                 buildings.append(Building(id=f"bld-{block:02d}-{k:02d}", x=x, y=y, width=width, depth=depth,
                                           height=height(), street=facing, front=front))
