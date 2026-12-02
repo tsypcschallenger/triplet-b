@@ -57,7 +57,7 @@ from twin.engine.street_profile import (
 from twin.engine.traffic_lights import WALK, build_traffic_lights, tick_lights
 from twin.engine.turn_paths import TurnCurve, turn_zone
 from twin.engine.walk_network import CROSSWALK_HALF_WIDTH_M, SIDEWALK_HALF_WIDTH_M, Crosswalk, build_walk_network
-from twin.engine.walking_population import draw_walking_speed
+from twin.engine.walking_population import draw_lane, draw_walking_speed, lane_goal
 
 STOP_LINE_SETBACK = 3.0     # meters before an intersection without a crosswalk where cars queue
 JUNCTION_DECIDE_MARGIN_M = 1.0   # a vehicle decides whether to enter a junction this far before it must brake
@@ -347,6 +347,7 @@ class Simulation(EmergencyDriving, BodyAvoidance, LaneChoice, IncidentResponse, 
             route_nodes=[origin],
             spawn_piece=piece,
             force=SocialForceState(x=x, y=y, desired_speed=draw_walking_speed(self.population_rng)),
+            lane=draw_lane(self.population_rng),
             persona=random_persona(),
             status="arrived",  # stands still until its first decision resolves
             finished=True,
@@ -1682,7 +1683,7 @@ class Simulation(EmergencyDriving, BodyAvoidance, LaneChoice, IncidentResponse, 
             calling = ped.status == "calling"
             if not calling:
                 self._hold_at_kerb_if_signal_changed(ped)
-            goal_x, goal_y = self._callers[ped.id]["hold"] if calling else self.walk.xy(ped.route_nodes[ped.edge_index])
+            goal_x, goal_y = self._callers[ped.id]["hold"] if calling else self._walk_goal(ped)
             nearby = neighbours.near(place[ped.id])
             frame = self._walkway_frame(ped)
             if frame is None:
@@ -1720,6 +1721,17 @@ class Simulation(EmergencyDriving, BodyAvoidance, LaneChoice, IncidentResponse, 
             goal_x, goal_y = self.walk.xy(ped.route_nodes[ped.edge_index])
             if math.hypot(ped.force.x - goal_x, ped.force.y - goal_y) <= PED_ARRIVAL_RADIUS_M:
                 self._pedestrian_advance(ped)
+
+    def _walk_goal(self, ped: Pedestrian) -> tuple[float, float]:
+        """Where the pedestrian steers to: their next walk node, moved to their own lane while walking
+        a sidewalk or crosswalk segment (walking_population.py). Standing on a node, or waiting at a
+        kerb, it is the node itself. Arrival is still judged at the node (PED_ARRIVAL_RADIUS_M)."""
+        node = self.walk.xy(ped.route_nodes[ped.edge_index])
+        frame = self._walkway_frame(ped)
+        if frame is None or ped.status != "walking":
+            return node
+        ax, ay, _, _, _, half = frame
+        return lane_goal(node, (ax, ay), ped.lane, half)
 
     def _update_pedestrian_facing(self, ped: Pedestrian, dt: float) -> None:
         """Turns the body toward where the pedestrian means to go (see ped_facing.py):

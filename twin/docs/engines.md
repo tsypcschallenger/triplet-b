@@ -105,6 +105,11 @@ Every module that needs a lateral position calls these functions; nothing hard-c
 - **Walking speeds** (`walking_population.py`): each pedestrian draws their own from Weidmann's free walking speed of adults, normal with mean 1.34 m/s and standard deviation 0.26 m/s, cut to 0.8 to 1.9 m/s.
   The draws come from `Simulation.population_rng` (seeded from `incident_seed`), so they do not change the traffic of a seed.
   Measured against equal 1.4 m/s walkers (`tools.liveness`, dense 15/25): crossings 84 to 76, pedestrian trips 68 to 63 (the mean speed is lower), every rule still passes.
+- **Lanes** (`walking_population.py`, `sim._walk_goal`): each pedestrian has a preferred side of the walkway, `Pedestrian.lane`, a fraction of its free half width (normal, mean 0.2, sd 0.3, kept within ±0.6: a slight keep-right, inside the soft edge).
+  Walking a sidewalk or crosswalk segment they steer to the next node moved to their lane, right of the walking direction for a positive lane; arrival is still judged at the node.
+  Standing on a node, or waiting at a kerb, they aim at the node itself.
+  With every goal on the centreline they walked in single file; now they use the width, and faster walkers pass slower ones on the side.
+  Measured (`tools.sidewalk_use`, city with 40 pedestrians, seeds 7 and 11): mean distance from the centreline 0.21 m to 0.39 to 0.44 m, share of time more than 0.5 m from it 12% to 30 to 41%, bodies never closer than 0.6 m.
   A pedestrian waiting at a kerb slows down near the kerb point instead (desired speed at most distance / 1 s, `stop_at_goal`), so they stop there rather than overshooting and walking back again.
 - **Facing** (`ped_facing.py`, `sim._update_pedestrian_facing`): the heading is the body's facing, not the velocity direction.
   Waiting at a kerb, a pedestrian faces across the crosswalk.
