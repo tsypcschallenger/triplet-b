@@ -67,13 +67,24 @@ def _bearing(dx: float, dy: float) -> float:
     return math.atan2(dy, dx) % math.pi  # 0..pi, opposite directions collapse together
 
 
-def build_traffic_lights(graph: nx.MultiDiGraph) -> dict[int, TrafficLight]:
-    """One light per intersection node (in-degree + out-degree implies degree >= 3)."""
+def _arm_count(graph: nx.MultiDiGraph, node: int) -> int:
+    return len((set(graph.predecessors(node)) | set(graph.successors(node))) - {node})
+
+
+def build_traffic_lights(graph: nx.MultiDiGraph, signalised: set[int] | None = None) -> dict[int, TrafficLight]:
+    """One light per intersection node.
+
+    Without `signalised`, every node that three or more streets drive into gets one (the two-block map).
+    With it (a real city, from its mapped signals), exactly those of its nodes that are intersections
+    (three or more streets meet, at least two drive in) get one; the others are ignored."""
     lights: dict[int, TrafficLight] = {}
     node_index = 0
     for node in graph.nodes:
         predecessors = list(graph.predecessors(node))
-        if len(predecessors) < 3:
+        if signalised is None:
+            if len(predecessors) < 3:
+                continue
+        elif node not in signalised or len(predecessors) < 2 or _arm_count(graph, node) < 3:
             continue
 
         nd = graph.nodes[node]
