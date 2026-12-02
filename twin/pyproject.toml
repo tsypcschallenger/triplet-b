@@ -10,6 +10,7 @@ dependencies = [
     "networkx>=3.6.1",
     "mcp>=2.3.0",
     "websockets>=17.4",
+    "shapely>=2.2.0",
 ]
 
 [dependency-groups]
@@ -17,14 +18,19 @@ dev = [
     "pytest>=9.1.1",
     "numpy>=2.5.3",  # tools/inspect_glb.py
 ]
-# not used by the two-block city; kept for when the engine loads a real map or asks an LLM
-osm = ["osmnx>=2.1.1"]
+# kept for when the engine asks an LLM
 llm = ["groq>=1.7.0", "python-dotenv>=1.2.3"]
 # the decision model (engine/decision): CPU build, the plain xgboost wheel drags in ~350 MB of GPU libraries
 decision = ["xgboost-cpu>=3.4.1"]
+# the city builder (twin/citygen): roads, buildings and places of a real city from OpenStreetMap and Overture
+city = [
+    "osmnx>=2.2.0",
+    "overturemaps>=2.1.1",
+    "pyproj>=3.8.0",
+]
 
 [tool.uv]
-default-groups = ["dev", "decision"]
+default-groups = ["dev", "decision", "city"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src", "."]

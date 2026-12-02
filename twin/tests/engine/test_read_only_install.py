@@ -16,7 +16,7 @@ def test_importing_the_road_network_creates_no_folder(monkeypatch):
 
 
 def test_loading_a_real_map_creates_its_cache_folder_only_then(monkeypatch, tmp_path):
-    pytest.importorskip("osmnx")  # optional, `--group osm`
+    pytest.importorskip("osmnx")  # the `city` group
     from unittest import mock
 
     cache = tmp_path / "data"
