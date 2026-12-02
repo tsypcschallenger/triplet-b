@@ -28,7 +28,7 @@ import networkx as nx
 
 from twin.engine.flood import FloodZone
 from twin.engine.stations import Station
-from twin.engine.street_profile import SIDEWALK_WIDTH_M, kerb_offset
+from twin.engine.street_profile import kerb_offset, sidewalk_width
 
 BLOCK_M = 80.0          # centreline-to-centreline street spacing
 SPEED_KPH = 40.0
@@ -93,5 +93,5 @@ def flood_zones(graph: nx.MultiDiGraph) -> list[FloodZone]:
         a, b = graph.nodes[u], graph.nodes[v]
         spec = {k: val for k, val in dip.items() if k != "street"}
         zones.append(FloodZone(street=(u, v), ax=a["x"], ay=a["y"], bx=b["x"], by=b["y"],
-                               road_half_width_m=kerb_offset(graph, u, v), sidewalk_width_m=SIDEWALK_WIDTH_M, **spec))
+                               road_half_width_m=kerb_offset(graph, u, v), sidewalk_width_m=sidewalk_width(graph, u, v), **spec))
     return zones

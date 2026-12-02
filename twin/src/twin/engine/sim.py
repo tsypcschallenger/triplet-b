@@ -42,15 +42,17 @@ from twin.engine.social_force import BODY_RADIUS_M, SocialForceState, step_pedes
 from twin.engine.stations import Station, stations_from_hospitals
 from twin.engine.street_profile import (
     CROSSWALK_WIDTH_M,
-    PARKING_LANE_M,
     SIDEWALK_WIDTH_M,
     STOP_LINE_GAP_M,
     driving_outer_offset,
-    kerb_offset,
+    edge_profile,
+    lane_width,
+    parking_lane_width,
+    sidewalk_width,
 )
 from twin.engine.traffic_lights import WALK, build_traffic_lights, tick_lights
 from twin.engine.turn_paths import TurnCurve, turn_zone
-from twin.engine.walk_network import CROSSWALK_HALF_WIDTH_M, SIDEWALK_HALF_WIDTH_M, Crosswalk, build_walk_network
+from twin.engine.walk_network import CROSSWALK_HALF_WIDTH_M, Crosswalk, build_walk_network
 
 STOP_LINE_SETBACK = 3.0     # meters before an intersection without a crosswalk where cars queue
 JUNCTION_DECIDE_MARGIN_M = 1.0   # a vehicle decides whether to enter a junction this far before it must brake
@@ -1596,7 +1598,8 @@ class Simulation(EmergencyDriving, IncidentResponse, FireResponse, FloodResponse
         if length < 1e-6:
             return None
         on_crosswalk = self.walk.crosswalk_between(a, b) is not None
-        half = (CROSSWALK_HALF_WIDTH_M if on_crosswalk else SIDEWALK_HALF_WIDTH_M) - BODY_RADIUS_M - WALKWAY_MARGIN_M
+        walkway_half = CROSSWALK_HALF_WIDTH_M if on_crosswalk else self.walk.graph.edges[a, b].get("width", SIDEWALK_WIDTH_M) / 2
+        half = walkway_half - BODY_RADIUS_M - WALKWAY_MARGIN_M
         return ax, ay, (bx - ax) / length, (by - ay) / length, length, half
 
     def _keep_on_walkway(self, ped: Pedestrian) -> None:
@@ -1696,10 +1699,16 @@ class Simulation(EmergencyDriving, IncidentResponse, FireResponse, FloodResponse
         (ax, ay), (bx, by) = self.walk.xy(a), self.walk.xy(b)
         length = math.hypot(bx - ax, by - ay) or 1.0
         along = ((ped.x - ax) * (bx - ax) + (ped.y - ay) * (by - ay)) / length
-        if along < SIDEWALK_WIDTH_M / 2:  # the crosswalk end node is mid-sidewalk; asphalt starts here
+        if along < self._crosswalk_end_sidewalk(cw, a) / 2:  # the crosswalk end node is mid-sidewalk; asphalt starts here
             ped.edge_index -= 1
             ped.status = "waiting"
             ped.force.vx = ped.force.vy = 0.0  # stop at the kerb, momentum would carry them onto the road
+
+    def _crosswalk_end_sidewalk(self, cw: Crosswalk, end: int) -> float:
+        """Width of the sidewalk a crosswalk end stands on: `a` is left of node -> arm, `b` right of it."""
+        if end == cw.a:
+            return sidewalk_width(self.graph, cw.arm, cw.node)
+        return sidewalk_width(self.graph, cw.node, cw.arm)
 
     def _pedestrian_advance(self, ped: Pedestrian) -> None:
         if ped.edge_index >= len(ped.route_nodes) - 1:
@@ -1943,7 +1952,7 @@ class Simulation(EmergencyDriving, IncidentResponse, FireResponse, FloodResponse
         median_offset = 0.0 if is_oneway else num_lanes / 2.0
 
         lane_center_offset = (num_lanes - 1) / 2.0 - lane
-        offset = (median_offset + lane_center_offset) * LANE_WIDTH_M
+        offset = (median_offset + lane_center_offset) * lane_width(self.graph, u, v)
         return nu["x"] + dx * t + perp_x * offset, nu["y"] + dy * t + perp_y * offset, ux, uy
 
     def _turn_curve(self, a: int, b: int, c: int, lane: int) -> TurnCurve:
@@ -2223,6 +2232,9 @@ class Simulation(EmergencyDriving, IncidentResponse, FireResponse, FloodResponse
                 "length": d.get("length", 0.0),
                 "lanes": d.get("lanes", 1),
                 "width": d.get("width", LANE_WIDTH_M),
+                "oneway": bool(d.get("oneway")) or not self.graph.has_edge(v, u),
+                "highway": d.get("highway"),
+                "profile": edge_profile(self.graph, u, v),
             }
             for u, v, d in self.graph.edges(data=True)
         ]
@@ -2234,13 +2246,12 @@ class Simulation(EmergencyDriving, IncidentResponse, FireResponse, FloodResponse
             x, y, heading = spot_world_xy(self.graph, spot, LANE_WIDTH_M)
             spots.append({
                 "id": spot.id, "x": round(x, 2), "y": round(y, 2), "heading": round(heading, 3),
-                "length": SPOT_LENGTH_M, "width": PARKING_LANE_M,  # the bay, for drawing its markings
+                "length": SPOT_LENGTH_M, "width": parking_lane_width(self.graph, *spot.edge),  # the bay, for drawing its markings
             })
         return {"spots": spots}
 
     def walk_geometry(self) -> dict:
         """Street cross-section, crosswalks and stop lines, for drawing the map."""
-        u0, v0 = next(iter(self.graph.edges()))
         crosswalks = []
         for cw in self.walk.crosswalks.values():
             (ax, ay), (bx, by) = self.walk.xy(cw.a), self.walk.xy(cw.b)
@@ -2257,7 +2268,7 @@ class Simulation(EmergencyDriving, IncidentResponse, FireResponse, FloodResponse
             t = max(0.0, length - self._stop_setback(u, v)) / length
             ux, uy = (nv["x"] - nu["x"]) / length, (nv["y"] - nu["y"]) / length
             outer = driving_outer_offset(self.graph, u, v)
-            inner = outer - self.edge_lanes(u, v) * LANE_WIDTH_M  # 0 on a two-way street, -outer on a one-way
+            inner = outer - self.edge_lanes(u, v) * lane_width(self.graph, u, v)  # 0 on a two-way street, -outer on a one-way
             cx = nu["x"] + (nv["x"] - nu["x"]) * t
             cy = nu["y"] + (nv["y"] - nu["y"]) * t
             mid = (inner + outer) / 2
@@ -2266,15 +2277,18 @@ class Simulation(EmergencyDriving, IncidentResponse, FireResponse, FloodResponse
                  "heading": round(math.atan2(uy, ux), 3), "length": round(outer - inner, 2)}
             )
         return {
-            "profile": {
-                "driving_outer_m": driving_outer_offset(self.graph, u0, v0),
-                "parking_lane_m": PARKING_LANE_M,
-                "kerb_m": kerb_offset(self.graph, u0, v0),
-                "sidewalk_width_m": SIDEWALK_WIDTH_M,
-            },
+            "profile": self._common_profile(),   # each edge's own is in road_geometry
             "crosswalks": crosswalks,
             "stop_lines": stop_lines,
         }
+
+    def _common_profile(self) -> dict:
+        """The cross-section most streets have (by street length), for viewers that draw one profile for all."""
+        totals: dict[tuple, float] = {}
+        for u, v, d in self.graph.edges(data=True):
+            key = tuple(sorted(edge_profile(self.graph, u, v).items()))
+            totals[key] = totals.get(key, 0.0) + d.get("length", 0.0)
+        return dict(max(totals, key=totals.get)) if totals else {}
 
     def places_geometry(self) -> dict:
         return {"places": self.places}
@@ -2295,7 +2309,8 @@ class Simulation(EmergencyDriving, IncidentResponse, FireResponse, FloodResponse
                 x, y, h = spot_world_xy(self.graph, self.parking_spots[spot_id], 0.0)
                 bays.append({"spot_id": spot_id, "x": round(x, 3), "y": round(y, 3), "heading": round(h, 4)})
             x, y, h = bays[0]["x"], bays[0]["y"], bays[0]["heading"]
-            back = PARKING_LANE_M / 2 + SIDEWALK_WIDTH_M  # bay centre to the building line, to the right
+            edge = self.parking_spots[st.spot_ids[0]].edge
+            back = parking_lane_width(self.graph, *edge) / 2 + sidewalk_width(self.graph, *edge)  # bay centre to the building line
             out.append({
                 "id": st.id, "kind": st.kind, "unit_kind": st.unit_kind, "label": st.label, "bays": bays,
                 "front": [round(x + math.sin(h) * back, 3), round(y - math.cos(h) * back, 3)],
