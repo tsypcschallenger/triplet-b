@@ -14,7 +14,7 @@ import random
 
 import networkx as nx
 
-from twin.engine.road_network import LANE_WIDTH_M
+from twin.engine.street_profile import lane_width
 
 TOTAL_PLACES = 100
 BUILDING_SETBACK_M = 4.0   # gap between the road edge and the building marker
@@ -84,7 +84,7 @@ def generate_places(graph: nx.MultiDiGraph, count: int = TOTAL_PLACES) -> list[d
         base_y = nu["y"] + dy * t
 
         lanes = data.get("lanes", 1)
-        road_half_width = lanes * LANE_WIDTH_M / 2.0
+        road_half_width = lanes * lane_width(graph, u, v) / 2.0
         perp_x, perp_y = uy, -ux
         side = rng.choice([-1, 1])  # either side of the street, unlike parking's fixed curb
         offset = side * (road_half_width + BUILDING_SETBACK_M)

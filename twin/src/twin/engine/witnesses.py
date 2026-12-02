@@ -18,7 +18,7 @@ from dataclasses import dataclass
 
 import networkx as nx
 
-from twin.engine.street_profile import SIDEWALK_WIDTH_M, kerb_offset
+from twin.engine.street_profile import building_line_offset
 
 WITNESS_RANGE_M = 40.0
 PEDESTRIAN_REPORT_PROB = 0.5     # share of pedestrian witnesses who call
@@ -59,7 +59,8 @@ class Corridors:
                 continue
             seen.add(key)
             a, b = graph.nodes[u], graph.nodes[v]
-            segs.append((a["x"], a["y"], b["x"], b["y"], kerb_offset(graph, u, v) + SIDEWALK_WIDTH_M))
+            half = max(building_line_offset(graph, u, v), building_line_offset(graph, v, u))   # the wider side
+            segs.append((a["x"], a["y"], b["x"], b["y"], half))
         return cls(segs)
 
     def open_at(self, x: float, y: float) -> bool:
