@@ -14,6 +14,32 @@ def test_speeds_follow_weidmann_within_limits():
     assert 0.2 < statistics.stdev(speeds) < 0.27  # the cut tails narrow it a little
 
 
+def test_lanes_keep_right_within_the_walkway():
+    rng = random.Random(2)
+    lanes = [wp.draw_lane(rng) for _ in range(5000)]
+    assert all(-wp.LANE_LIMIT <= lane <= wp.LANE_LIMIT for lane in lanes)
+    assert 0.12 < statistics.mean(lanes) < 0.25           # a slight keep-right
+    assert sum(lane < 0 for lane in lanes) > 1000          # still plenty on the left
+
+
+def test_a_lane_goal_moves_the_node_to_the_right_of_the_walking_direction():
+    # walking east from (0, 0) to (10, 0): right is south (-y)
+    assert wp.lane_goal((10.0, 0.0), (0.0, 0.0), 0.5, 1.6) == (10.0, -0.8)
+    assert wp.lane_goal((10.0, 0.0), (0.0, 0.0), -0.5, 1.6) == (10.0, 0.8)
+    # walking north: right is east (+x)
+    assert wp.lane_goal((0.0, 10.0), (0.0, 0.0), 0.5, 1.6) == (0.8, 10.0)
+    assert wp.lane_goal((3.0, 4.0), (3.0, 4.0), 0.5, 1.6) == (3.0, 4.0)  # no direction: the node
+
+
+def test_people_spread_over_the_sidewalk_without_touching():
+    """With their own lanes they use the width instead of walking single file (tools/sidewalk_use.py)."""
+    from tools.sidewalk_use import measure
+    out = measure(seed=7, seconds=120.0, pedestrians=30)
+    assert out["mean_abs_offset_m"] > 0.3   # single file was about 0.2
+    assert out["wide_share"] > 0.2
+    assert out["min_gap_m"] >= 0.6 - 1e-3   # bodies (0.3 m) never overlap
+
+
 def test_every_city_pedestrian_has_their_own_speed():
     sim = build_simulation(cars=0, pedestrians=20, runners=0, seed=3)
     speeds = [p.force.desired_speed for p in sim.pedestrians.values()]
