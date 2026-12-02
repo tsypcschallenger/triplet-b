@@ -111,6 +111,7 @@ class Simulation(EmergencyDriving, IncidentResponse, FireResponse, FloodResponse
     def __init__(
         self, graph: nx.MultiDiGraph | None = None, stations: list[Station] | None = None, incident_seed: int = 1,
         buildings: list[Building] | None = None, building_places: bool = False,
+        signalised_nodes: set[int] | None = None,
     ) -> None:
         """`graph`: a road graph shaped like road_network.load_road_graph()'s (projected
         x/y in metres; edges with length, lanes, oneway, highway, travel_time).
@@ -122,7 +123,9 @@ class Simulation(EmergencyDriving, IncidentResponse, FireResponse, FloodResponse
         `buildings`: the boxes behind the sidewalks (engine/buildings.py); none by default.
         `building_places`: the places road users go to are the buildings themselves (one each, named on
         their walls) instead of points scattered along the roads. Off by default: the staged scenarios
-        and their pinned seeds were tuned against the scattered places."""
+        and their pinned seeds were tuned against the scattered places.
+        `signalised_nodes`: the junctions with traffic lights (a real city's mapped signals); by default
+        every node three or more streets drive into (engine/traffic_lights.py)."""
         self.graph: nx.MultiDiGraph = graph if graph is not None else load_road_graph()
         self.buildings: dict[str, Building] = {b.id: b for b in buildings or []}
         self.fire = FireModel(self.buildings, incident_seed)   # building fires, engine/fires.py
@@ -130,7 +133,7 @@ class Simulation(EmergencyDriving, IncidentResponse, FireResponse, FloodResponse
         self.pedestrians: dict[str, Pedestrian] = {}
         self._tick_count = 0
         self._sim_time = 0.0
-        self.traffic_lights = build_traffic_lights(self.graph)
+        self.traffic_lights = build_traffic_lights(self.graph, signalised_nodes)
         self.walk = build_walk_network(self.graph, set(self.traffic_lights))
         self.parking_spots: dict[str, ParkingSpot] = build_parking_spots(self.graph)
         self._turns = build_turn_graph(self.graph)  # routing without U-turns, see routing.py
