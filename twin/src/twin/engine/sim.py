@@ -56,7 +56,8 @@ from twin.engine.street_profile import (
 )
 from twin.engine.traffic_lights import WALK, build_traffic_lights, tick_lights
 from twin.engine.turn_paths import TurnCurve, turn_zone
-from twin.engine.walk_network import CROSSWALK_HALF_WIDTH_M, Crosswalk, build_walk_network
+from twin.engine.walk_network import CROSSWALK_HALF_WIDTH_M, SIDEWALK_HALF_WIDTH_M, Crosswalk, build_walk_network
+from twin.engine.walking_population import draw_walking_speed
 
 STOP_LINE_SETBACK = 3.0     # meters before an intersection without a crosswalk where cars queue
 JUNCTION_DECIDE_MARGIN_M = 1.0   # a vehicle decides whether to enter a junction this far before it must brake
@@ -172,6 +173,8 @@ class Simulation(EmergencyDriving, BodyAvoidance, LaneChoice, IncidentResponse, 
         self._spawn_units()
         # incidents as the city sees them: witnesses, their calls, cameras (app/witnesses.py, cameras.py)
         self.incident_rng = random.Random(incident_seed)
+        # who walks how (speed, lane, groups): its own generator, so the traffic of a seed stays the same
+        self.population_rng = random.Random(f"population-{incident_seed}")
         self.corridors = wit.Corridors.of(self.graph)
         self.call_centre = CallCentre()
         self.cameras = cams.build_cameras(self.graph, self.traffic_lights)
@@ -343,7 +346,7 @@ class Simulation(EmergencyDriving, BodyAvoidance, LaneChoice, IncidentResponse, 
             id=ped_id or uuid.uuid4().hex[:8],
             route_nodes=[origin],
             spawn_piece=piece,
-            force=SocialForceState(x=x, y=y),
+            force=SocialForceState(x=x, y=y, desired_speed=draw_walking_speed(self.population_rng)),
             persona=random_persona(),
             status="arrived",  # stands still until its first decision resolves
             finished=True,

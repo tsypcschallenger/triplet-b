@@ -101,7 +101,10 @@ Every module that needs a lateral position calls these functions; nothing hard-c
 
 ## Pedestrians
 
-- **Goal force**: steer toward the next walk node at the desired speed (1.4 m/s walking; `SocialForceState.desired_speed` per pedestrian, 3 m/s for runners), relaxation time 0.5 s. This is the Social Force model's driving term (Helbing and Molnar).
+- **Goal force**: steer toward the next walk node at the desired speed (`SocialForceState.desired_speed` per pedestrian, 3 m/s for runners), relaxation time 0.5 s. This is the Social Force model's driving term (Helbing and Molnar).
+- **Walking speeds** (`walking_population.py`): each pedestrian draws their own from Weidmann's free walking speed of adults, normal with mean 1.34 m/s and standard deviation 0.26 m/s, cut to 0.8 to 1.9 m/s.
+  The draws come from `Simulation.population_rng` (seeded from `incident_seed`), so they do not change the traffic of a seed.
+  Measured against equal 1.4 m/s walkers (`tools.liveness`, dense 15/25): crossings 84 to 76, pedestrian trips 68 to 63 (the mean speed is lower), every rule still passes.
   A pedestrian waiting at a kerb slows down near the kerb point instead (desired speed at most distance / 1 s, `stop_at_goal`), so they stop there rather than overshooting and walking back again.
 - **Facing** (`ped_facing.py`, `sim._update_pedestrian_facing`): the heading is the body's facing, not the velocity direction.
   Waiting at a kerb, a pedestrian faces across the crosswalk.
