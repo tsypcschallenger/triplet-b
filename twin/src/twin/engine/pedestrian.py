@@ -31,6 +31,9 @@ class Pedestrian:
     ignores_flood: bool = False  # walks into deep water the careful ones turn back from (scenarios only; flood_response.py)
     depart_at: float | None = None
     loop: bool = True
+    # preferred side of the walkway, a fraction of its free half width, + = right of the walking
+    # direction (walking_population.py); 0 walks the centreline
+    lane: float = 0.0
 
     def __post_init__(self) -> None:
         if self.force is None:
