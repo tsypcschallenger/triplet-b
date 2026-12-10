@@ -41,3 +41,13 @@ def test_rotated_neighbours_touch_only_when_their_walls_are_close():
     near = Building.of_outline("near", _rotated_square(12, 0, 10, math.radians(30)), 10.0, (1, 2), (0.0, 0.0))
     far = Building.of_outline("far", _rotated_square(40, 0, 10, math.radians(30)), 10.0, (1, 2), (0.0, 0.0))
     assert adjacency([a, near, far]) == {"a": ("near",), "near": ("a",), "far": ()}
+
+
+def test_a_named_street_sends_its_name_and_the_two_block_map_sends_none():
+    from twin.world.scenario import build_simulation
+    sim = build_simulation(cars=0, pedestrians=0)
+    assert all("name" not in e for e in sim.road_geometry()["edges"])
+    u, v = next(iter(sim.graph.edges()))
+    sim.graph[u][v][0]["name"] = ["Rue de Marseille", "Other"]
+    named = [e for e in sim.road_geometry()["edges"] if (e["u"], e["v"]) == (u, v)]
+    assert named[0]["name"] == "Rue de Marseille"
