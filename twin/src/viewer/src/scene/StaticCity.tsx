@@ -5,12 +5,16 @@ import { Buildings } from './Buildings'
 import { CityBlock } from './CityBlock'
 import { Drains } from './Drains'
 import { Crosswalk } from './Crosswalk'
+import { atmosphere } from './atmosphere'
 import { Ground } from './Ground'
+import { GroundCover } from './GroundCover'
 import { Kerbs } from './Kerbs'
 import { ParkingBay } from './ParkingBay'
 import { Station } from './Station'
 import { StopLine } from './StopLine'
+import { StreetNames } from './StreetNames'
 import { StreetNetwork } from './StreetNetwork'
+import { Trees } from './Trees'
 import { StreetSegment } from './StreetSegment'
 import { PedestrianSignals } from './PedestrianSignals'
 import { TrafficLights } from './TrafficLights'
@@ -18,7 +22,8 @@ import { TrafficLights } from './TrafficLights'
 /**
  * Everything that does not move except the signal lamps: ground, streets, markings, parking bays, blocks, buildings, stations, lights, drains.
  * A grid map (the two-block map) is drawn street by street with lawns in its blocks; any other map (a generated city) gets its
- * streets merged, each with its own widths (StreetNetwork), grass between them, and no blocks: only a grid has them.
+ * streets merged, each with its own widths (StreetNetwork), the ground cover (water, parks, land use) and a neutral ground under them,
+ * street names, trees, and no blocks: only a grid has them.
  */
 export function StaticCity({
   map,
@@ -41,7 +46,8 @@ export function StaticCity({
 
   return (
     <group>
-      <Ground area={area} apron={grid ? profile.sidewalkOuter : 0} concrete={grid} />
+      <Ground area={area} apron={grid ? profile.sidewalkOuter : 0} concrete={grid} half={grid ? undefined : atmosphere(area).groundHalf} />
+      {!grid && <GroundCover map={map} />}
       {grid ? (
         <>
           {streetList.map((s) => (
@@ -64,7 +70,11 @@ export function StaticCity({
           ))}
         </>
       ) : (
-        <StreetNetwork map={map} />
+        <>
+          <StreetNetwork map={map} />
+          <StreetNames map={map} />
+          <Trees map={map} />
+        </>
       )}
       {blockList.map((rect, i) => (
         <CityBlock key={i} rect={rect} inset={profile.sidewalkOuter} seed={i + 1} withBuildings={!map.buildings} />
