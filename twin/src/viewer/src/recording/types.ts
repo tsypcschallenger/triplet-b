@@ -65,6 +65,8 @@ export interface RoadEdge {
   oneway?: boolean
   /** the OpenStreetMap street class (residential, primary...), or null; missing in older recordings */
   highway?: string | null
+  /** the street's name, when the map has one (a generated city) */
+  name?: string
   /** this street's own cross-section, right of travel u -> v; missing in older recordings (map.profile then) */
   profile?: StreetProfileData
 }

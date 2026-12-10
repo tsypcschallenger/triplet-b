@@ -107,6 +107,11 @@ def _park_ease(t: float) -> float:
     return 0.0 if t <= 0 else 1.0 if t >= 1 else t * t * t * (t * (6 * t - 15) + 10)
 
 
+def _street_name(value) -> str:
+    """An OSM street can have several names (a list): the first."""
+    return str(value[0] if isinstance(value, (list, tuple)) else value)
+
+
 class Simulation(EmergencyDriving, IncidentResponse, FireResponse, FloodResponse):
     def __init__(
         self, graph: nx.MultiDiGraph | None = None, stations: list[Station] | None = None, incident_seed: int = 1,
@@ -2238,6 +2243,8 @@ class Simulation(EmergencyDriving, IncidentResponse, FireResponse, FloodResponse
                 "oneway": bool(d.get("oneway")) or not self.graph.has_edge(v, u),
                 "highway": d.get("highway"),
                 "profile": edge_profile(self.graph, u, v),
+                # the street's name, when the map has one (a generated city): the two-block map's payload is unchanged
+                **({"name": _street_name(d["name"])} if d.get("name") else {}),
             }
             for u, v, d in self.graph.edges(data=True)
         ]
