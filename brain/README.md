@@ -1,6 +1,6 @@
 # CIVIS on Triplet B
 
-The Phase 2 profile connects to Onymous for signed readings, groups native incident reports, and shows the responses that could be considered once Guardian verifies the evidence. Its timeline is available to the Twin viewer. The Phase 1 runtime and regression suite are kept below for standalone development.
+The Phase 2 profile connects to Onymous for signed readings and uses LangGraph to assess incidents, validate provisional responses, and track competing resource assignments. Open `/phase2` for the Incident Desk with evidence, reasoning and comparisons. See the [operations guide](docs/OPERATIONS.md) for the scenario coverage and tests. The Phase 1 runtime and regression suite are kept below for standalone development.
 
 ## Start the Phase 2 profile
 

@@ -5,21 +5,18 @@ import hmac
 import json
 import math
 from collections import OrderedDict, deque
+from copy import deepcopy
 from datetime import UTC, datetime
 
+from langsmith import tracing_context
+
 from civis_brain.integration.journal import Journal
+from civis_brain.operations import BLOCKER, area_assessments, compile_operations
 
 CONTRACT = "2026-09-17"
 MAX_AGE = 30
 MAX_ITEMS = 2_000
-BLOCKER = "GUARDIAN_EXACT_APPROVAL_UNAVAILABLE"
 CALL_KINDS = {"medical": "medical", "police": "crash", "fire": "fire", "flood": "flood"}
-RESPONSES = {
-    "medical": (("dispatch_unit", "ambulance"),),
-    "crash": (("dispatch_unit", "police"), ("set_barrier_state", None)),
-    "fire": (("dispatch_unit", "fire"),),
-    "flood": (("dispatch_unit", "fire"), ("dispatch_unit", "police"), ("set_pump_state", None)),
-}
 METRICS = {
     "traffic_camera": {"congestion_score": "ratio", "avg_speed_kmh": "km/h", "vehicle_count": "vehicles"},
     "air_quality": {"aqi": "AQI", "pm25_ugm3": "ug/m3", "pm10_ugm3": "ug/m3"},
@@ -78,9 +75,18 @@ class Phase2State:
         self.sequences = OrderedDict()
         self.candidates = OrderedDict()
         self.telemetry = OrderedDict()
+        self.history = OrderedDict()
         self.events = deque(maxlen=1_000)
         self.topology = {}
         self.actions = {}
+        self.action_schemas = {}
+        self.units = None
+        self.feedback = {}
+        self.snapshot_time = None
+        self._clock = utc_now()
+        self._reported = {}
+        self.decision_history = OrderedDict()
+        self.operations = compile_operations()
         self.twin_status = "connecting"
         self.guardian_status = "unconfigured"
 
@@ -96,12 +102,18 @@ class Phase2State:
         self.twin_run = None
         self.sequences.clear()
         self.candidates.clear()
-        self.telemetry.clear()
+        self.invalidate_situation()
         self.record("stream_started", "Twin stream identity changed. Previous candidates were cleared.")
 
     @property
     def run_id(self):
         return self.stream_id if self.twin_run is None else f"{self.stream_id}-r{self.twin_run}"
+
+    def invalidate_situation(self):
+        self.telemetry.clear()
+        self.history.clear()
+        self.units, self.feedback, self.snapshot_time = None, {}, None
+        self._reported.clear()
 
     def accept_page(self, page, *, now=None):
         if not isinstance(page, dict):
@@ -117,9 +129,10 @@ class Phase2State:
             raise ValueError("Twin cursor moved backwards")
         if cursor - len(rows) > self.cursor:
             self.candidates.clear()
-            self.telemetry.clear()
+            self.invalidate_situation()
             self.record("feed_gap", "Twin retained history starts after the requested cursor.")
         now = now or utc_now()
+        self._clock = now
         rejected = sum(not self.observe(row, now) for row in rows)
         if rejected:
             self.record("readings_ignored", "Twin readings failed freshness, signature, or sequence checks.",
@@ -129,6 +142,7 @@ class Phase2State:
         for incident_id, candidate in list(self.candidates.items()):
             if datetime.fromisoformat(candidate["observed_at"]).timestamp() < cutoff:
                 del self.candidates[incident_id]
+                self._reported.pop(candidate["decision_id"], None)
         return True
 
     @staticmethod
@@ -152,7 +166,7 @@ class Phase2State:
                 return False
             if run != self.twin_run:
                 self.candidates.clear()
-                self.telemetry.clear()
+                self.invalidate_situation()
                 self.twin_run = run
                 self.record("scenario_run_observed", "Signed Twin reports identify a new simulation run.")
         elif self.twin_run is not None and kind in {"emergency_call", "cctv_anomaly", "building_fire", "unit_status"}:
@@ -161,12 +175,18 @@ class Phase2State:
         ref = hashlib.sha256(canonical([self.stream_id, sensor, sequence])).hexdigest()
         for metric, unit in METRICS.get(kind, {}).items():
             measured = value.get(metric)
-            if type(measured) in (int, float) and math.isfinite(measured):
-                self.remember(self.telemetry, (sensor, metric), {
+            if type(measured) in (int, float) and abs(measured) <= 1e308 and math.isfinite(measured):
+                entry = {
                     "sensor_id": sensor, "zone_id": row["zone_id"], "sequence_no": sequence,
                     "reading_id": ref, "timestamp": row["timestamp"], "metric": metric,
                     "value": measured, "unit": unit,
-                })
+                }
+                if metric in {"level_m", "road_depth_m"} and identifier(value.get("pump_id")):
+                    entry["pump_id"] = value["pump_id"]
+                    if type(value.get("pump_on")) is bool:
+                        entry["pump_on"] = value["pump_on"]
+                self.remember(self.telemetry, (sensor, metric), entry)
+                self.remember(self.history, (sensor, metric), [*self.history.get((sensor, metric), [])[-7:], entry])
         incident = value.get("incident_id")
         if not identifier(incident):
             return True
@@ -175,20 +195,26 @@ class Phase2State:
             category = CALL_KINDS.get(value["category"])
         elif kind == "building_fire" and value.get("smoke_detected") is True:
             category = "fire"
-        elif kind == "cctv_anomaly" and value.get("anomaly_type") == "collision":
-            kind = "collision_camera"
+        elif kind == "cctv_anomaly" and value.get("anomaly_type") in ("collision", "stopped_vehicle"):
+            kind = "collision_camera" if value["anomaly_type"] == "collision" else "stopped_camera"
         elif kind == "unit_status":
             if incident in self.candidates and identifier(value.get("unit_id")) and identifier(value.get("state")):
-                self.candidates[incident]["unit_progress"] = {
+                candidate = self.candidates[incident]
+                updates = candidate.setdefault("unit_updates", {})
+                updates[value["unit_id"]] = {
                     "unit_id": value["unit_id"], "state": value["state"], "reading_id": ref,
+                    "unit_type": value.get("unit_type") if value.get("unit_type") in ("police", "ambulance", "fire") else None,
                 }
+                candidate["unit_progress"] = updates[value["unit_id"]]
+                candidate["observed_at"] = max(candidate["observed_at"], row["timestamp"], key=datetime.fromisoformat)
             return True
-        if category is None and kind != "collision_camera":
+        if category is None and kind not in {"collision_camera", "stopped_camera"}:
             return True
         candidate = self.candidates.get(incident)
         if candidate is None:
             decision_id = hashlib.sha256(canonical([self.run_id, incident, ref])).hexdigest()[:24]
             candidate = {"incident_id": incident, "observed_at": row["timestamp"],
+                         "first_observed_at": row["timestamp"],
                          "decision_id": f"p2-{decision_id}", "reports": [], "status": "blocked",
                          "code": BLOCKER}
             self.record("incident_candidate", "CIVIS is tracking a Twin incident candidate.",
@@ -198,55 +224,63 @@ class Phase2State:
                                        key=datetime.fromisoformat)
         candidate["reports"] = [*candidate["reports"][-31:], {
             "reading_id": ref, "sensor_id": sensor, "sequence_no": sequence, "zone_id": row["zone_id"],
-            "source": kind, "category": category,
+            "source": kind, "category": category, "timestamp": row["timestamp"],
+            "source_instance": value["caller_id"] if kind == "emergency_call" and identifier(value.get("caller_id")) else sensor,
         }]
+        location = value.get("location")
+        if isinstance(location, dict) and all(type(location.get(axis)) in (int, float)
+                                               and abs(location[axis]) <= 1e7 for axis in ("x", "y")):
+            candidate["reports"][-1]["location"] = {axis: location[axis] for axis in ("x", "y")}
         self.remember(self.candidates, incident, candidate)
         return True
 
-    def response_candidates(self, candidate):
-        reports = candidate["reports"]
-        categories = {r["category"] for r in reports if r["category"] is not None}
-        corroborated_collision = any(r["source"] == "collision_camera" for r in reports)
-        if not categories or (len(categories) > 1 and not (
-            categories == {"medical", "crash"} and corroborated_collision
-        )):
-            return []
-        zones = {r["zone_id"] for r in reports}
-        known = {z["id"] for z in self.topology.get("zones", [])}
-        if len(zones) != 1 or not zones <= known:
-            return []
-        zone = next(iter(zones))
-        result = []
-        for category in sorted(categories):
-            result.extend(self._category_responses(candidate, category, zone))
-        return result
-
-    def _category_responses(self, candidate, category, zone):
-        result = []
-        for action, unit in RESPONSES[category]:
-            if action not in self.actions:
-                continue
-            params = {"incident_id": candidate["incident_id"]}
-            actuator = None
-            if unit:
-                facilities = [f for f in self.topology.get("facilities", []) if f.get("unit_type") == unit]
-                if len(facilities) != 1 or not identifier(facilities[0].get("actuator_id")):
-                    continue
-                actuator = facilities[0]["actuator_id"]
-                params.update(unit_type=unit, zone_id=zone)
-            else:
-                actuator = f"{action.replace('_', '-')}-{zone}"
-                params["state"] = "on" if action == "set_pump_state" else "closed"
-            result.append({"action": action, "actuator_id": actuator, "params": params,
-                           "status": "candidate_only",
-                           "reading_ids": [r["reading_id"] for r in candidate["reports"]]})
-        return result
-
-    def report(self):
+    def report(self, now=None, *, journal=False, without=None):
+        now = now or self._clock
+        snapshot_fresh = self.snapshot_time is not None and 0 <= (now - self.snapshot_time).total_seconds() <= 5
+        areas = area_assessments(self.history, now)
+        candidates = list(self.candidates.values())
+        if without:
+            candidates = [{**row, "reports": [r for r in row["reports"] if r["reading_id"] not in without]}
+                          for row in candidates]
+            areas = [area for area in areas if not without.intersection(area["reading_ids"])]
+        with tracing_context(enabled=False):
+            graph = self.operations.invoke({
+                "now": now, "reports": candidates, "topology": self.topology,
+                "offered": self.actions, "catalog": self.action_schemas,
+                "units": self.units if snapshot_fresh else None,
+                "feedback": self.feedback if snapshot_fresh else {}, "areas": areas,
+            })
+        decisions = graph.get("decisions", [])
+        if journal:
+            self._record_plans(decisions)
         return {"run_id": self.run_id, "stream_id": self.stream_id, "twin_run_id": self.twin_run,
                 "cursor": self.cursor, "twin": self.twin_status,
                 "guardian": self.guardian_status, "actuation_enabled": False,
                 "blockers": ["GUARDIAN_READING_CORRELATION_UNAVAILABLE", BLOCKER],
-                "incidents": [{**row, "responses": self.response_candidates(row)}
-                              for row in self.candidates.values()],
-                "telemetry": list(self.telemetry.values())}
+                "incidents": decisions, "area_assessments": areas,
+                "resource_snapshot_fresh": snapshot_fresh, "telemetry": list(self.telemetry.values())}
+
+    def _record_plans(self, decisions):
+        for decision in decisions:
+            key = decision["decision_id"]
+            explanation = decision["assessment"]
+            self.remember(self.decision_history, key, {**deepcopy(decision), "run_id": self.run_id})
+            summary = {
+                "objectives": [row["id"] for row in explanation["objectives"]],
+                "findings": [row["code"] for row in explanation["findings"]],
+                "alternatives": [{k: row[k] for k in ("action", "actuator_id", "params", "status", "reason_codes",
+                                                        "resource_id", "queue_priority", "competing_decision_id",
+                                                        "reading_ids")}
+                                 for row in decision["responses"]],
+                "twin_reported_phase": explanation["twin_reported_phase"],
+                "lifecycle": explanation["lifecycle"],
+            }
+            digest = hashlib.sha256(canonical({**summary, "alternatives": [
+                {k: v for k, v in row.items() if k != "reading_ids"} for row in summary["alternatives"]
+            ]})).hexdigest()
+            if self._reported.get(key) != digest:
+                self._reported[key] = digest
+                refs = {row["reading_id"] for row in explanation["evidence"]}
+                refs.update(ref for row in decision["responses"] for ref in row["reading_ids"])
+                self.record("response_plan_updated", "CIVIS evaluated provisional responses from current evidence.",
+                            refs=sorted(refs), decision_id=key, **summary)

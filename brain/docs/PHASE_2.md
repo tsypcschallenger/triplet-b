@@ -1,5 +1,7 @@
 # Triplet B CIVIS interface and acceptance
 
+The [Operations guide](OPERATIONS.md) describes the current reasoning workflow, Incident Desk, evidence comparisons and optional Gemini briefing. The dated joint results below describe the previous acceptance run and its partner blockers.
+
 The Phase 2 profile runs on port 8002. The imported Phase 1 tooling remains available through the original entrypoint. Onymous observations use a separate adapter because this Twin uses structured sensor reports, wall timestamps and a cursor. Its reading schema is incompatible with the Phase 1 per-tick readings and simulated token clock.
 
 | Link | Current CIVIS behavior |

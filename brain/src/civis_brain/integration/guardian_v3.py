@@ -54,9 +54,9 @@ class GuardianV3Peer:
                 for attempt in range(3):
                     if attempt:
                         remaining = deadline - loop.time()
-                        if remaining <= 0:
+                        if remaining <= retry_delay:
                             raise last_error
-                        await asyncio.sleep(min(retry_delay, remaining))
+                        await asyncio.sleep(retry_delay)
                     requested = False
                     try:
                         async with semaphore:
