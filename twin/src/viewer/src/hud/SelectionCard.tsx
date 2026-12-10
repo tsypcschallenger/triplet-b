@@ -2,7 +2,8 @@ import { Building2, Flame, X } from 'lucide-react'
 import { useState } from 'react'
 import { igniteFire } from '../api/twinApi'
 import type { BuildingData } from '../recording/types'
-import { buildingSize } from './format'
+import { kindLabel } from '../scene/buildingKinds'
+import { buildingSize, footprintText, heightText } from './format'
 
 /** The building you clicked, with the fire simulator's button (live runs only). */
 export function SelectionCard({ building, canIgnite, onClose }: { building: BuildingData; canIgnite: boolean; onClose: () => void }) {
@@ -17,8 +18,17 @@ export function SelectionCard({ building, canIgnite, onClose }: { building: Buil
         <Building2 size={20} />
       </span>
       <span className="selection-text">
-        <strong>{building.id}</strong>
-        <span>{buildingSize(building)}</span>
+        <strong>{building.name ?? building.id}</strong>
+        {building.name && <span>{building.id}</span>}
+        {building.kind && <span>{kindLabel(building.kind)}</span>}
+        {building.height_source ? (
+          <>
+            <span>{footprintText(building)}</span>
+            <span>{heightText(building)}</span>
+          </>
+        ) : (
+          <span>{buildingSize(building)}</span>
+        )}
         {message && <em>{message}</em>}
       </span>
       {canIgnite && (

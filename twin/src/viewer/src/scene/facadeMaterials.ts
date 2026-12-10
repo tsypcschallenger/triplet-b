@@ -1,5 +1,5 @@
 import { DoubleSide, MeshStandardMaterial } from 'three'
-import type { BuildingLook } from './buildingStyle'
+import { ROOF_COLOR, type BuildingLook } from './buildingStyle'
 import { groundTexture, windowsTexture } from './facadeTextures'
 import { facadeKey, type FacadePart } from './footprintBatches'
 
@@ -7,7 +7,7 @@ import { facadeKey, type FacadePart } from './footprintBatches'
 // with that look. The textures are the box buildings' own (facadeTextures.ts), left at a repeat of 1:
 // the geometry's uv already counts the tiles.
 
-export const ROOF_COLOR = '#6d7175'
+export { ROOF_COLOR }
 
 const facades = new Map<string, MeshStandardMaterial>()
 let roof: MeshStandardMaterial | null = null
@@ -23,8 +23,9 @@ export function facadeMaterial(look: BuildingLook, part: FacadePart): MeshStanda
   return m
 }
 
+/** Vertex coloured: each building's roof colour is in the geometry, so every roof is one batch. */
 export function roofMaterial(): MeshStandardMaterial {
-  roof ??= new MeshStandardMaterial({ color: ROOF_COLOR, roughness: 0.95 })
+  roof ??= new MeshStandardMaterial({ vertexColors: true, roughness: 0.95 })
   return roof
 }
 

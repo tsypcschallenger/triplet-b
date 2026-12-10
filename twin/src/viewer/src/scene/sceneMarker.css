@@ -1,0 +1,44 @@
+/* Compact badges over accidents and callers: full up close, an icon and number further, a dot far away. */
+
+.scene-marker {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px 2px 5px;
+  border-radius: 999px;
+  color: #fff;
+  box-shadow: 0 1px 4px rgba(31, 37, 64, 0.4);
+  font: 800 10px/1.2 ui-rounded, 'Nunito', system-ui, sans-serif;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.scene-marker-accident {
+  background: #e11d48;
+}
+
+.scene-marker-call {
+  background: #16a34a;
+}
+
+.scene-marker-icon {
+  display: inline-flex;
+}
+
+.scene-marker[data-detail='mid'] .scene-marker-text {
+  display: none;
+}
+
+.scene-marker[data-detail='far'] {
+  width: 9px;
+  height: 9px;
+  padding: 0;
+  gap: 0;
+  border: 1.5px solid #fff;
+}
+
+.scene-marker[data-detail='far'] .scene-marker-icon,
+.scene-marker[data-detail='far'] .scene-marker-id,
+.scene-marker[data-detail='far'] .scene-marker-text {
+  display: none;
+}
