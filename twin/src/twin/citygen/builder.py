@@ -119,7 +119,7 @@ def build(request: Request, progress: Progress | None = None, steps: Steps | Non
     if graph.number_of_edges() == 0:
         raise BuildError("roads", "no drivable streets in this window")
     buildings = track.run("buildings", lambda: steps["buildings"](raw_buildings, graph, area.window))
-    stations, places = track.run("facilities", lambda: steps["facilities"](graph, buildings, raw_places))
+    stations, places = track.run("facilities", lambda: steps["facilities"](graph, buildings, raw_places, area.window))
     zones, drains = track.run("zones and drains", lambda: _zones_and_drains(steps, area, graph))
     attribution = ATTRIBUTION_OSM + (", " + ATTRIBUTION_OVERTURE if "overture" in sources else "")
     world = WorldSpec(

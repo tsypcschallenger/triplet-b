@@ -4,7 +4,7 @@
     fetch.osm / overture -> RawStreets, [RawBuilding], [RawPlace]   open data, in the area's local metres
     roads.fit            -> nx.MultiDiGraph        streets the engine can drive and walk (straight edges, widths)
     buildings.fit        -> [Building]             outlines clear of the streets, facing one
-    facilities.place     -> [Station], [RawPlace]  hospitals, police and fire stations with their bays
+    facilities.place     -> [Station], [RawPlace]  hospitals, police and fire stations in the window, with their bays
     zones.grid           -> [ZoneArea]
     drains.place         -> [Drain]
     builder.build        -> WorldSpec, saved as a city package (package.py)
