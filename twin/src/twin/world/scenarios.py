@@ -33,6 +33,7 @@ import twin.engine.sim as sim_module
 from twin.engine.flood import RainProfile
 from twin.engine.pedestrian import Pedestrian
 from twin.engine.social_force import SocialForceState
+from twin.world import anchors
 from twin.world.map import two_blocks_world
 from twin.world.scenario import DT, build_simulation, step
 from twin.world.spec import WorldSpec
@@ -145,7 +146,6 @@ def _eta(distance: float, speed: float, accel: float) -> float:
 
 HIT_CAR_ID = "careless_car"
 HIT_PED_ID = "distracted_ped"
-HIT_NODE, HIT_ARM = 2, 1          # crosswalk cw_2_1: across the west arm of node 2, x = 70
 HIT_WARMUP_S = 15.0               # let the background traffic spread out first
 HIT_DEPART_BEFORE_GREEN_S = 5.0   # pull out at most this long before the west-east green: from rest it reaches the stop line 3-8 s into it
 HIT_PED_LEAD_S = 6.4              # release the pedestrian when the car is this far (in time) from the impact point:
@@ -153,17 +153,18 @@ HIT_PED_LEAD_S = 6.4              # release the pedestrian when the car is this 
 HIT_IMPACT_AHEAD_M = 2.0          # aim for the car's front this far past the crosswalk centre (mid-bonnet)
 
 
-def _ped_hit(seed: int = 7) -> Scenario:
+def _ped_hit(seed: int = 7, world: WorldSpec | None = None) -> Scenario:
     # default seed 7: witnesses are random and this background is light, and a call starts the whole
     # response; here the first call comes 1.5 s after the hit (with 5, the old default, none in 120 s)
-    sim = build_simulation(cars=3, pedestrians=4, runners=1, distracted=0, seed=seed)
-    cw = sim.walk.crosswalk_at(HIT_NODE, HIT_ARM)
-    # start on the south kerb, so the first lane crossed is the eastbound one
-    south, north = sorted((cw.a, cw.b), key=lambda n: sim.walk.xy(n)[1])
-    sx, sy = sim.walk.xy(south)
+    sim = build_simulation(cars=3, pedestrians=4, runners=1, distracted=0, seed=seed, world=world)
+    spot = anchors.ped_hit(sim)   # on two blocks: crosswalk cw_2_1, the car driving east along y = 0 through node 2
+    cw = sim.walk.crosswalk_at(spot.node, spot.arm)
+    # start on the kerb to the car's right (cw.a), so the first lane crossed is the car's
+    near, far = cw.a, cw.b
+    sx, sy = sim.walk.xy(near)
     ped = Pedestrian(
         id=HIT_PED_ID,
-        route_nodes=[south, north],
+        route_nodes=[near, far],
         force=SocialForceState(x=sx, y=sy),
         status="arrived",  # stands at the kerb until the script sends it
         finished=True,
@@ -171,8 +172,9 @@ def _ped_hit(seed: int = 7) -> Scenario:
         distracted=True,
     )
     sim.pedestrians[ped.id] = ped
-    crosswalk_x = sim.walk.xy(south)[0]
-    car, dest = _stage_car(sim, HIT_CAR_ID, (HIT_ARM, HIT_NODE), (HIT_NODE, 3))  # parked on y = 0 heading east
+    ux, uy = anchors.direction(sim, spot.arm, spot.node)   # the car's way
+    crosswalk_along = sx * ux + sy * uy
+    car, dest = _stage_car(sim, HIT_CAR_ID, (spot.arm, spot.node), (spot.node, spot.exit))
     car.yield_to_pedestrians = False
     car.respects_junctions = False  # a careless driver does not wait for the junction: its timing stays as staged
     state = {"started": False, "released": False}
@@ -181,15 +183,15 @@ def _ped_hit(seed: int = 7) -> Scenario:
         if not state["started"]:
             ready = (
                 s._sim_time >= HIT_WARMUP_S
-                and _about_to_turn_green(s, HIT_NODE, HIT_ARM, HIT_DEPART_BEFORE_GREEN_S)
-                and _road_clear(s, [(HIT_ARM, HIT_NODE), (HIT_NODE, 3)])
+                and _about_to_turn_green(s, spot.node, spot.arm, HIT_DEPART_BEFORE_GREEN_S)
+                and _road_clear(s, [(spot.arm, spot.node), (spot.node, spot.exit)])
             )
             if ready:
                 state["started"] = s.start_trip(car, dest, force=True)
             return
         if state["released"] or car.status != "driving":
             return
-        if _eta(crosswalk_x + HIT_IMPACT_AHEAD_M - car.x, car.speed, car.accel) <= HIT_PED_LEAD_S:
+        if _eta(crosswalk_along + HIT_IMPACT_AHEAD_M - (car.x * ux + car.y * uy), car.speed, car.accel) <= HIT_PED_LEAD_S:
             ped.status, ped.finished = "walking", False  # distracted: steps out without looking
             state["released"] = True
 
@@ -200,9 +202,6 @@ def _ped_hit(seed: int = 7) -> Scenario:
 
 CRASH_RUNNER_ID = "red_light_runner"
 CRASH_VICTIM_ID = "crossing_car"
-CRASH_NODE = 2
-CRASH_RUNNER_FROM, CRASH_RUNNER_TO = 5, 3     # southbound into node 2, then left (east)
-CRASH_VICTIM_FROM, CRASH_VICTIM_TO = 3, 1     # westbound straight through node 2, on y = +2.5
 CRASH_WARMUP_S = 15.0
 CRASH_DEPART_BEFORE_GREEN_S = 5.0  # as for ped-hit: the victim reaches node 2 inside its green, the runner's approach is red
 # Both cars pull out of the first spot of their street; the runner pulls out this much
@@ -237,15 +236,19 @@ def _crosswalk_quiet(sim: sim_module.Simulation, node: int, arm: int, radius_m: 
     )
 
 
-def _car_crash(seed: int = 4) -> Scenario:
+def _car_crash(seed: int = 4, world: WorldSpec | None = None) -> Scenario:
     # default seed 4 (was 2 before the stations took 3 bays): with 2 a background car now follows
     # the runner into node 2 and is trapped behind the wreck past its stop line (R3, R5)
     # light background: on this small map more traffic almost always queues on one of the
     # staged cars' streets or waits at cw_2_5 when the window comes
-    sim = build_simulation(cars=2, pedestrians=2, runners=1, distracted=0, seed=seed)
-    victim, victim_dest = _stage_car(sim, CRASH_VICTIM_ID, (CRASH_VICTIM_FROM, CRASH_NODE), (CRASH_NODE, CRASH_VICTIM_TO))
-    runner, runner_dest = _stage_car(sim, CRASH_RUNNER_ID, (CRASH_RUNNER_FROM, CRASH_NODE), (CRASH_NODE, CRASH_RUNNER_TO))
-    runner.obeys_signals = False          # runs the red at node 2
+    sim = build_simulation(cars=2, pedestrians=2, runners=1, distracted=0, seed=seed, world=world)
+    # on two blocks: the victim westbound straight through node 2 (3 -> 2 -> 1, on y = +2.5), the runner
+    # southbound into node 2 and left (5 -> 2 -> 3)
+    spot = anchors.car_crash(sim)
+    node, v_from, v_to, r_from = spot.node, spot.victim_from, spot.victim_to, spot.runner_from
+    victim, victim_dest = _stage_car(sim, CRASH_VICTIM_ID, (v_from, node), (node, v_to))
+    runner, runner_dest = _stage_car(sim, CRASH_RUNNER_ID, (r_from, node), (node, v_from))
+    runner.obeys_signals = False          # runs the red at the junction
     runner.yield_to_pedestrians = False   # and does not look out for anyone else either
     runner.slows_for_turns = False        # nor slow down for the corner
     state = {"victim": False, "runner": False, "victim_left_at": 0.0}
@@ -256,10 +259,10 @@ def _car_crash(seed: int = 4) -> Scenario:
         if not state["victim"]:
             ready = (
                 s._sim_time >= CRASH_WARMUP_S
-                and _about_to_turn_green(s, CRASH_NODE, CRASH_VICTIM_FROM, CRASH_DEPART_BEFORE_GREEN_S)
-                and _clear_ahead(s, victim, [(CRASH_VICTIM_FROM, CRASH_NODE), (CRASH_NODE, CRASH_VICTIM_TO)])
-                and _clear_ahead(s, runner, [(CRASH_RUNNER_FROM, CRASH_NODE), (CRASH_NODE, CRASH_RUNNER_TO)])
-                and _crosswalk_quiet(s, CRASH_NODE, CRASH_RUNNER_FROM)
+                and _about_to_turn_green(s, node, v_from, CRASH_DEPART_BEFORE_GREEN_S)
+                and _clear_ahead(s, victim, [(v_from, node), (node, v_to)])
+                and _clear_ahead(s, runner, [(r_from, node), (node, v_from)])
+                and _crosswalk_quiet(s, node, r_from)
                 and s._can_pull_out(runner)
             )
             if ready:
@@ -274,28 +277,27 @@ def _car_crash(seed: int = 4) -> Scenario:
 
 # ---- building-fire ------------------------------------------------------------
 
-FIRE_BUILDING_ID = "bld-01-03"   # block A, on the south street, 47 m from the camera at node 2
 FIRE_START_S = 10.0              # let the background traffic spread out first
 
 
-def _building_fire(seed: int = 7) -> Scenario:
+def _building_fire(seed: int = 7, world: WorldSpec | None = None) -> Scenario:
     """A building catches fire. Nothing else is staged: the smoke sensor, the camera, the witnesses on the
     street, the drivers and pedestrians who keep away, the truck that is called and puts it out, and the
     fire spreading to the buildings next to it if the truck is late, all come from the engine."""
-    sim = build_simulation(cars=6, pedestrians=12, runners=1, distracted=0, seed=seed)
+    sim = build_simulation(cars=6, pedestrians=12, runners=1, distracted=0, seed=seed, world=world)
+    building_id = anchors.building_fire(sim)   # on two blocks: bld-01-03, block A on the south street
     state = {"started": False}
 
     def script(s: sim_module.Simulation) -> None:
         if not state["started"] and s._sim_time >= FIRE_START_S:
-            state["started"] = s.ignite_building(FIRE_BUILDING_ID, cause="scenario")["status"] == "ignited"
+            state["started"] = s.ignite_building(building_id, cause="scenario")["status"] == "ignited"
 
-    return Scenario("building-fire", sim, script, {"building": FIRE_BUILDING_ID})
+    return Scenario("building-fire", sim, script, {"building": building_id})
 
 
 # ---- flood ---------------------------------------------------------------------
 
 FLOOD_DRIVER_ID = "flood_driver"
-FLOOD_FROM, FLOOD_THROUGH, FLOOD_TO = (6, 3), (3, 2), (2, 1)  # south on the east street, right into 3-2, west through the dip
 # a cloudburst: dry for 10 s, 120 mm/h from t = 30 to t = 150 s, dry again at t = 180 s
 FLOOD_RAIN = RainProfile(((10.0, 0.0), (30.0, 120.0), (150.0, 120.0), (180.0, 0.0)))
 # the driver sets off once the low point is this deep: by the time they reach it the water
@@ -308,11 +310,13 @@ FLOOD_WALKER_ID = "flood_walker"
 FLOOD_WALKER_RELEASE_DEPTH_M = 0.33
 
 
-def _flood(seed: int = 3) -> Scenario:
-    sim = build_simulation(cars=6, pedestrians=10, runners=1, distracted=0, seed=seed)
-    zone = sim.flood_zones[0]  # dip-2-3
+def _flood(seed: int = 3, world: WorldSpec | None = None) -> Scenario:
+    sim = build_simulation(cars=6, pedestrians=10, runners=1, distracted=0, seed=seed, world=world)
+    # on two blocks: dip-2-3, the driver south on the east street, right into 3-2 and west through the dip
+    spot = anchors.flood(sim)
+    zone = sim.flood_zones[spot.zone_index]
     zone.rain = FLOOD_RAIN     # over this street only: the drain works, it just cannot keep up
-    car, dest = _stage_car(sim, FLOOD_DRIVER_ID, FLOOD_FROM, FLOOD_TO)
+    car, dest = _stage_car(sim, FLOOD_DRIVER_ID, spot.start, spot.end)
     car.ignores_flood = True  # drives into the water the careful drivers stay out of
     walker = _stage_flood_walker(sim, zone)
     state = {"started": False}
@@ -322,19 +326,29 @@ def _flood(seed: int = 3) -> Scenario:
             walker.status, walker.finished = "walking", False  # does not look at the water
         if state["started"] or zone.depth_m < FLOOD_RELEASE_DEPTH_M:
             return
-        if _clear_ahead(s, car, [FLOOD_FROM, FLOOD_THROUGH]):
+        if _clear_ahead(s, car, [spot.start, spot.through]):
             state["started"] = s.start_trip(car, dest, force=True)
 
     return Scenario("flood", sim, script, {"car": FLOOD_DRIVER_ID, "pedestrian": FLOOD_WALKER_ID, "flood_zone": zone.id})
 
 
 def _stage_flood_walker(sim: sim_module.Simulation, zone) -> Pedestrian:
-    """A pedestrian who ignores the water, standing at the west end of the north sidewalk of the
-    flooded street, with a walk along all of it."""
-    side_y = zone.ay + zone.road_half_width_m + zone.sidewalk_width_m / 2
-    nodes = sorted((n for n in sim.walk.graph.nodes
-                    if abs(sim.walk.xy(n)[1] - side_y) < 0.5 and zone.ax < sim.walk.xy(n)[0] < zone.bx),
-                   key=lambda n: sim.walk.xy(n)[0])
+    """A pedestrian who ignores the water, standing at the start of the sidewalk on the left of the flooded
+    street (from its node u to v), with a walk along all of it. On two blocks: the north sidewalk of 2-3, west to east."""
+    ux, uy = zone.bx - zone.ax, zone.by - zone.ay
+    length = math.hypot(ux, uy) or 1.0
+    ux, uy = ux / length, uy / length
+    side = zone.road_half_width_m + zone.sidewalk_width_m / 2
+
+    def along(n: int) -> float:
+        x, y = sim.walk.xy(n)
+        return (x - zone.ax) * ux + (y - zone.ay) * uy
+
+    def lateral(n: int) -> float:
+        x, y = sim.walk.xy(n)
+        return -(x - zone.ax) * uy + (y - zone.ay) * ux
+
+    nodes = sorted((n for n in sim.walk.graph.nodes if abs(lateral(n) - side) < 0.5 and 0.0 < along(n) < length), key=along)
     x, y = sim.walk.xy(nodes[0])
     walker = Pedestrian(id=FLOOD_WALKER_ID, route_nodes=nodes, force=SocialForceState(x=x, y=y),
                         status="arrived", finished=True, loop=False, ignores_flood=True)
@@ -359,12 +373,7 @@ def build(name: str, seed: int | None = None, params: CityParams | None = None,
     if name not in SCENARIOS:
         raise ValueError(f"unknown scenario {name!r}; one of {', '.join(SCENARIOS)}")
     world = world or two_blocks_world()
-    if name == "city":
-        kwargs = {"params": params, "world": world}
-    elif world.name == "two-blocks":
-        kwargs = {}
-    else:
-        raise ValueError(f"scenario {name!r} is staged on the two-block map only")
+    kwargs = {"params": params, "world": world} if name == "city" else {"world": world}
     scenario = SCENARIOS[name](**({} if seed is None else {"seed": seed}), **kwargs)
     scenario.world = world
     return scenario
