@@ -113,9 +113,6 @@ def test_crosswalks_keep_their_band_where_a_narrower_street_joins():
     assert _walk_network_breaks(turned_world(NO_PARKING_ON_1_2)) == []
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "engine: parking.build_parking_spots makes spots on a street with parking_lane_m = 0, and a parked "
-    "car's centre then sits on the kerb line, half on the sidewalk and in the way of the lane (R6 seen)"))
 def test_no_parking_spot_without_a_parking_lane():
     world = turned_world(NO_PARKING_ON_1_2)
     geo = geometry(world)
