@@ -21,6 +21,8 @@ YELLOW_S = 3.0
 WALK_S = 6.0
 WALK_FLASH_S = 12.0  # someone stepping off at the last moment clears the 16 m of asphalt at 1.4 m/s
 
+MIN_PHASE_GAP_RAD = math.pi / 6   # approaches less than 30 degrees apart (modulo 180) share a phase
+
 WALK = "walk"
 WALK_FLASH = "flash"
 DONT_WALK = "dont_walk"
@@ -94,7 +96,9 @@ def build_traffic_lights(graph: nx.MultiDiGraph, signalised: set[int] | None = N
             dx, dy = nd["x"] - pd["x"], nd["y"] - pd["y"]
             bearings.append((pred, _bearing(dx, dy)))
 
-        # cluster into 2 phases: sort by bearing, split at the largest angular gap
+        # cluster into 2 phases: sort by bearing, then cut the circle of bearings at its two largest
+        # angular gaps. Bearings are taken modulo 180 degrees, so the two directions of one real
+        # street can come out near 0 and near 180: a single cut would put them in different phases.
         bearings.sort(key=lambda t: t[1])
         n = len(bearings)
         if n < 2:
@@ -102,11 +106,13 @@ def build_traffic_lights(graph: nx.MultiDiGraph, signalised: set[int] | None = N
         gaps = [
             (bearings[(i + 1) % n][1] - bearings[i][1]) % math.pi for i in range(n)
         ]
-        split_at = gaps.index(max(gaps))
+        widest = sorted(range(n), key=lambda i: -gaps[i])   # stable: the first of equal gaps first
+        lo, hi = sorted(widest[:2])
+        one_phase = gaps[widest[1]] < MIN_PHASE_GAP_RAD     # every approach runs (nearly) the same way
 
         approach_phase = {}
         for i, (pred, _) in enumerate(bearings):
-            approach_phase[pred] = 0 if i <= split_at else 1
+            approach_phase[pred] = 1 if not one_phase and lo < i <= hi else 0
 
         lights[node] = TrafficLight(
             node_id=node,
