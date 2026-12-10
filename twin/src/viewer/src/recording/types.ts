@@ -145,6 +145,26 @@ export interface BuildingData {
   /** outline corners [x, y] in sim metres, without the closing point; the four box corners on the two-block map;
    * missing in older recordings (the box x, y, width, depth then) */
   footprint?: [number, number][]
+  /** what it is, in a generated city (one of BUILDING_KINDS); missing on the two-block map and in older cities */
+  kind?: string
+  name?: string
+  /** how far to trust `height`: measured in the data, worked out from its floors, or guessed from its kind and size */
+  height_source?: 'data' | 'floors' | 'guess'
+  roof_shape?: string
+  /** "#rrggbb" */
+  roof_colour?: string
+  facade_colour?: string
+}
+
+/** The kinds a building can be, as the Twin sends them (twin/engine/buildings.py BUILDING_KINDS). */
+export const BUILDING_KINDS = ['residential', 'commercial', 'industrial', 'civic', 'education', 'religious', 'medical', 'emergency', 'hospitality', 'transport', 'other'] as const
+
+/** Flat ground under the city, from land use and water data (twin/world/spec.py GROUND_KINDS). */
+export interface GroundArea {
+  kind: 'water' | 'park' | 'wood' | 'grass' | 'farmland' | 'sand' | 'residential' | 'commercial' | 'industrial' | 'institutional' | 'other'
+  /** polygon corners [x, y] in sim metres, without the closing point */
+  outline: [number, number][]
+  name?: string
 }
 
 /** A named destination (home, cafe, clinic...) the road users choose from. */
@@ -171,6 +191,8 @@ export interface CityMap {
   stations?: StationData[]
   /** missing in recordings made before the engine knew its buildings; the viewer then draws its own ring */
   buildings?: BuildingData[]
+  /** flat areas under the city (water, parks, land use); only in a generated city */
+  ground?: GroundArea[]
   /** missing in recordings made before places were named */
   places?: PlaceData[]
   /** missing in recordings made before floods */

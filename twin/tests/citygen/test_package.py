@@ -64,3 +64,32 @@ def test_bad_slugs_and_other_formats_are_refused(tmp_path):
         package.load("old-city", root=tmp_path)
     with pytest.raises(package.PackageError, match="no city package"):
         package.load("missing", root=tmp_path)
+
+
+def test_what_a_building_is_and_the_ground_under_the_city_survive_saving(tmp_path):
+    import dataclasses
+
+    from twin.engine.buildings import Building
+    from twin.world.spec import GroundArea
+    world = _world()
+    first = world.buildings[0]
+    detailed = dataclasses.replace(first, kind="medical", name="Clinic", height_source="data", roof_shape="gabled",
+                                   roof_colour="#aa3322", facade_colour="#ddd5c0")
+    world = dataclasses.replace(world, buildings=(detailed, *world.buildings[1:]),
+                                ground=(GroundArea(kind="park", outline=((0, 0), (10, 0), (10, 10)), name="Belvedere"),))
+    package.save(world, "detailed", root=tmp_path)
+    back = package.load("detailed", root=tmp_path)
+    assert back.buildings[0] == detailed and isinstance(back.buildings[0], Building)
+    assert back.buildings[1].kind is None
+    assert back.ground == world.ground
+    assert "kind" not in back.buildings[1].as_dict()      # an unknown stays out of the payload
+    assert back.buildings[0].as_dict()["roof_colour"] == "#aa3322"
+
+
+def test_a_package_saved_before_ground_existed_still_loads(tmp_path):
+    package.save(_world(), "old", root=tmp_path)
+    path = tmp_path / "old" / package.WORLD_FILE
+    data = json.loads(path.read_text())
+    del data["ground"]
+    path.write_text(json.dumps(data))
+    assert package.load("old", root=tmp_path).ground == ()
