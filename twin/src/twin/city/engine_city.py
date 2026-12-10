@@ -93,6 +93,18 @@ class EngineCity:
         self.alerts: list[dict[str, Any]] = []   # public alerts broadcast this run
         self.run_id += 1
 
+    def load_world(self, world: WorldSpec, scenario: str | None = None, seed: int | None = None) -> None:
+        """Run another city from now on (a new run). All or nothing: when the scenario has no place in the new
+        city (world/anchors.py) this raises and the city keeps running the world it had."""
+        old = (self.world, self.zoning, self.scenario_name)
+        self.world = world
+        self.zoning = PolygonZoning(world.zones) if world.zones else TwoBlockZoning(world.graph)
+        try:
+            self.reset(scenario or self.scenario_name, seed)
+        except Exception:
+            self.world, self.zoning, self.scenario_name = old
+            raise
+
     def params_dict(self) -> dict[str, Any]:
         from twin.world.scenarios import CityParams  # noqa: PLC0415
         return (self.params or CityParams()).as_dict()
@@ -113,7 +125,13 @@ class EngineCity:
     def map(self) -> dict[str, Any]:
         """The recording's map section (roads, parking, walkways, stations), for the live viewer."""
         from twin.world.record import map_section  # noqa: PLC0415
-        return {"dt": self.dt, "map": map_section(self.sim)}
+        section = map_section(self.sim)
+        section["world"] = self.world.name
+        if self.world.geo is not None:   # a real city: where its x = 0, y = 0 is on Earth
+            section["geo"] = {"lat": self.world.geo.lat, "lon": self.world.geo.lon, "crs": self.world.geo.crs}
+        if self.world.attribution:
+            section["attribution"] = self.world.attribution
+        return {"dt": self.dt, "map": section}
 
     def units(self) -> list[dict[str, Any]]:
         """Emergency units as the dispatch centre sees them: kind, station, status, incident, ETA."""
