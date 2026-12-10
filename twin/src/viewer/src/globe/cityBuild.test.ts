@@ -46,6 +46,9 @@ describe('building a city for the globe', () => {
     const built = { slug: 'tunis-1km2', request: { query: 'Tunis, Tunisia', centre: [10.18, 36.8008] as [number, number], window_km2: 1 } }
     expect(findBuilt([built], tunis, 1)).toBe('tunis-1km2')
     expect(findBuilt([built], tunis, 0.5)).toBeNull()
+    expect(findBuilt([{ ...built, builder_version: 2 }], tunis, 1, 2)).toBe('tunis-1km2')
+    expect(findBuilt([{ ...built, builder_version: 1 }], tunis, 1, 2)).toBeNull()   // built by an older builder
+    expect(findBuilt([built], tunis, 1, 2)).toBeNull()                              // before versions existed
     const { deps, calls } = fakeTwin({
       'GET /cities': [json({ cities: [built] })],
       'POST /cities/tunis-1km2/load': [json({})],
@@ -92,7 +95,7 @@ describe('the loading bar', () => {
 
   it('marks each step done, running or waiting', () => {
     const s = stepStates('roads', 'build', false)
-    expect(s.map((x) => x.state)).toEqual(['done', 'done', 'done', 'done', 'running', 'waiting', 'waiting', 'waiting', 'waiting'])
+    expect(s.map((x) => x.state)).toEqual(['done', 'done', 'done', 'done', 'done', 'running', 'waiting', 'waiting', 'waiting', 'waiting'])
     expect(stepStates(null, 'load', false).every((x) => x.state === 'done')).toBe(true)
     expect(stepStates(null, 'build', true).every((x) => x.state === 'done')).toBe(true)
     expect(s).toHaveLength(BUILD_STEPS.length)

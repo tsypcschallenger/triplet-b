@@ -115,3 +115,8 @@ def test_an_unknown_city_or_a_scenario_with_no_place_there_is_refused_and_nothin
     r = client.post("/cities/no-signals/load", json={"scenario": "ped-hit"}, headers=OP)
     assert r.status_code == 422
     assert client.get("/live/status").json()["world"] == "two-blocks"
+
+
+def test_the_city_list_says_which_builder_version_is_current(client):
+    from twin.citygen.builder import BUILDER_VERSION
+    assert client.get("/cities").json()["builder_version"] == BUILDER_VERSION
