@@ -24,6 +24,7 @@ from shapely import STRtree
 from shapely.geometry import LineString, Point, Polygon
 from shapely.geometry.polygon import orient
 
+from twin.citygen.kinds import kind_of
 from twin.citygen.types import Outline, RawBuilding
 from twin.engine.buildings import Building
 from twin.engine.street_profile import building_line_offset
@@ -37,15 +38,26 @@ FIRE_STREET_M = 30.0          # the fire truck stands only on streets at least t
 FIRE_STREET_SLACK_M = 10.0    # a long street this much further away still wins over a short nearer one
 FLOOR_M = 3.2
 
-# floors (low, high) by building kind when the data gives no height: a plausible skyline, not a survey
-FLOORS_BY_KIND = {
+# floors (low, high) by the data's own word when it gives no height: a plausible skyline, not a survey. A word that
+# says what the building is (a house, an apartment block) is trusted whatever the footprint
+FLOORS_BY_WORD = {
     "house": (1, 2), "detached": (1, 2), "semidetached_house": (1, 2), "terrace": (2, 3), "bungalow": (1, 1),
     "residential": (2, 5), "apartments": (4, 8), "commercial": (2, 5), "office": (4, 10), "retail": (1, 3),
     "industrial": (1, 2), "warehouse": (1, 2), "garage": (1, 1), "garages": (1, 1), "shed": (1, 1),
     "hospital": (3, 7), "school": (2, 3), "university": (3, 5), "religious": (1, 3), "mosque": (1, 3),
     "church": (1, 3), "hotel": (4, 10), "civic": (2, 4), "government": (2, 5), "public": (2, 4),
 }
-STOREY_M_BY_KIND = {"industrial": 6.0, "warehouse": 7.0, "religious": 6.0, "mosque": 6.0, "church": 7.0}
+# floors by the engine kind, for kinds whose height does not follow the footprint
+FLOORS_BY_KIND = {
+    "industrial": (1, 2), "transport": (1, 2), "religious": (1, 3), "education": (2, 4), "medical": (3, 6),
+    "emergency": (1, 3), "civic": (2, 4),
+}
+# floors by footprint area (upper bound m2, low, high) for the kinds that follow it: a 40 m2 building is never a
+# tower and a 2000 m2 one is never a hut
+FLOORS_BY_AREA = ((60.0, 1, 2), (150.0, 2, 4), (400.0, 2, 5), (1000.0, 3, 7), (math.inf, 4, 9))
+MAX_FLOORS = 12
+STOREY_M_BY_WORD = {"industrial": 6.0, "warehouse": 7.0, "religious": 6.0, "mosque": 6.0, "church": 7.0}
+STOREY_M_BY_KIND = {"industrial": 6.0, "transport": 4.5, "religious": 6.0}
 
 
 @dataclass(frozen=True)
@@ -194,23 +206,35 @@ def _seed(rb: RawBuilding, poly: Polygon) -> int:
     return int.from_bytes(hashlib.sha256(key.encode()).digest()[:8], "big")
 
 
+def _floors_range(rb: RawBuilding, kind: str, area_m2: float) -> tuple[int, int]:
+    """(low, high) floors to draw from: the data's word, else the engine kind, else the footprint."""
+    word = (rb.kind or "").strip().lower()
+    if word in FLOORS_BY_WORD:
+        return FLOORS_BY_WORD[word]
+    if kind in FLOORS_BY_KIND:
+        return FLOORS_BY_KIND[kind]
+    low, high = next((lo, hi) for limit, lo, hi in FLOORS_BY_AREA if area_m2 < limit)
+    return (min(low + 1, high), high) if kind == "hospitality" else (low, high)
+
+
+def height_and_source(rb: RawBuilding, poly: Polygon) -> tuple[float, str]:
+    """The height and how far to trust it: "data" (measured), "floors" (floors x FLOOR_M), or "guess" (a plausible
+    height for the kind and footprint, the same for the same building on every run)."""
+    if rb.height_m is not None and rb.height_m > 0:
+        return float(rb.height_m), "data"
+    if rb.floors is not None and rb.floors > 0:
+        return rb.floors * FLOOR_M, "floors"
+    kind = kind_of(rb.kind)
+    low, high = _floors_range(rb, kind, poly.area)
+    floors = min(random.Random(_seed(rb, poly)).randint(low, high), MAX_FLOORS)
+    word = (rb.kind or "").strip().lower()
+    storey = STOREY_M_BY_WORD.get(word, STOREY_M_BY_KIND.get(kind, FLOOR_M))
+    return round(floors * storey, 1), "guess"
+
+
 def height_of(rb: RawBuilding, poly: Polygon) -> float:
     """The data's height, else its floors x FLOOR_M, else a plausible height for its kind and footprint."""
-    if rb.height_m is not None and rb.height_m > 0:
-        return float(rb.height_m)
-    if rb.floors is not None and rb.floors > 0:
-        return rb.floors * FLOOR_M
-    kind = (rb.kind or "").lower()
-    if kind in FLOORS_BY_KIND:
-        low, high = FLOORS_BY_KIND[kind]
-    elif poly.area < 80:
-        low, high = 1, 2
-    elif poly.area < 400:
-        low, high = 2, 4
-    else:
-        low, high = 3, 6
-    floors = random.Random(_seed(rb, poly)).randint(low, high)
-    return round(floors * STOREY_M_BY_KIND.get(kind, FLOOR_M), 1)
+    return height_and_source(rb, poly)[0]
 
 
 # ---- the street it faces ---------------------------------------------------------------------------
@@ -257,8 +281,11 @@ def _build(placed: list[tuple[Polygon, RawBuilding]], streets: list[_Street]) ->
     for i, (poly, rb) in enumerate(placed, start=1):
         street = facing_street(poly, streets, tree, widest)
         outline = [(float(x), float(y)) for x, y in poly.exterior.coords[:-1]]
-        out.append(Building.of_outline(id=f"bld-{i:04d}", outline=outline, height=height_of(rb, poly),
-                                       street=street.key, front=front_on(street, poly)))
+        height, source = height_and_source(rb, poly)
+        out.append(Building.of_outline(id=f"bld-{i:04d}", outline=outline, height=height, street=street.key,
+                                       front=front_on(street, poly), kind=kind_of(rb.kind, rb.name), name=rb.name,
+                                       height_source=source, roof_shape=rb.roof_shape, roof_colour=rb.roof_color,
+                                       facade_colour=rb.facade_color))
     return out
 
 

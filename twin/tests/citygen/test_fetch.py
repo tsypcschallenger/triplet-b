@@ -337,3 +337,26 @@ def test_a_request_goes_to_the_next_overpass_server_when_one_is_down(monkeypatch
             osm._call("streets", lambda: (_ for _ in ()).throw(requests.exceptions.Timeout("slow")))
     finally:
         ox.settings.overpass_url = saved
+
+
+def test_overture_buildings_read_subtype_roof_and_colours(monkeypatch, area):
+    rows = [
+        {"geometry": box(-10, -10, 10, 10), "id": "g1", "names": {"primary": "Dar"}, "height": None, "num_floors": None,
+         "class": "roof", "subtype": "civic", "roof_shape": "Gabled", "roof_color": "#C0392B", "facade_color": "beige"},
+        {"geometry": box(-5, 20, 5, 30), "id": "g2", "names": None, "height": None, "num_floors": None,
+         "class": float("nan"), "subtype": "residential", "roof_shape": None, "roof_color": "pinkish",
+         "facade_color": None},
+    ]
+    _mock_overture(monkeypatch, {"building": _lonlat_gdf(area, rows)})
+    first, second = overture.buildings(area)
+    assert (first.kind, first.roof_shape, first.roof_color, first.facade_color) == ("civic", "gabled", "#c0392b", "#f5f5dc")
+    assert (second.kind, second.roof_shape, second.roof_color, second.facade_color) == ("residential", None, None, None)
+
+
+def test_osm_buildings_read_roof_and_colours(monkeypatch, area):
+    rows = [{"geometry": box(-20, -10, 20, 10), "building": "yes", "height": None, "building:levels": None,
+             "name": None, "roof:shape": "Hipped", "roof:colour": "red", "building:colour": "#EEE"}]
+    idx = pd.MultiIndex.from_tuples([("way", 1)], names=["element", "id"])
+    _mock_features(monkeypatch, _lonlat_gdf(area, rows, idx))
+    (b,) = osm.buildings(area)
+    assert (b.kind, b.roof_shape, b.roof_color, b.facade_color) == (None, "hipped", "#ff0000", "#eeeeee")
