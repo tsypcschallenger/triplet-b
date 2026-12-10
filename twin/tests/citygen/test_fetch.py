@@ -295,3 +295,19 @@ def test_osmnx_caches_in_the_city_directory_and_its_servers_can_be_changed(tmp_p
         assert ox.settings.http_user_agent == USER_AGENT
     finally:
         ox.settings.cache_folder, ox.settings.overpass_url, ox.settings.http_user_agent = saved
+
+
+def test_connecting_gives_up_on_a_dead_address_quickly_but_reading_keeps_its_timeout(monkeypatch):
+    import socket
+
+    import urllib3.util.connection as connection
+
+    from twin.citygen.fetch import common
+    seen = []
+    monkeypatch.setattr(connection, "create_connection", lambda address, timeout=None, *a, **k: seen.append(timeout))
+    common.fail_over_quickly()
+    common.fail_over_quickly()   # twice does not wrap twice
+    connection.create_connection(("example.org", 443), 180)
+    connection.create_connection(("example.org", 443), 3)
+    connection.create_connection(("example.org", 443), socket._GLOBAL_DEFAULT_TIMEOUT)
+    assert seen == [common.CONNECT_TIMEOUT_S, 3, common.CONNECT_TIMEOUT_S]
