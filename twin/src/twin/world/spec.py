@@ -29,6 +29,16 @@ class Drain:
 
 
 @dataclass(frozen=True)
+class ZoneArea:
+    """A zone of a generated city: an area every sensor and actuator in it is filed under."""
+    id: str                                   # e.g. zone-r02-c03
+    name: str
+    outline: tuple[tuple[float, float], ...]  # polygon, metres
+    exit: bool                                # a road leaves the map from this zone
+    adjacent: tuple[str, ...]                 # zones sharing a side with it
+
+
+@dataclass(frozen=True)
 class GeoOrigin:
     """Where the map's x = 0, y = 0 is on Earth, and the projection its metres are in."""
     lat: float
@@ -44,6 +54,7 @@ class WorldSpec:
     stations: tuple[Station, ...] = ()
     drains: tuple[Drain, ...] = ()
     signalised_nodes: frozenset[int] | None = None   # None: every junction three streets drive into
+    zones: tuple[ZoneArea, ...] = ()   # empty: the two-block map's own zoning (city/zoning.py)
     geo: GeoOrigin | None = None
     attribution: str = ""          # whose data the city is made from, shown by the viewers
     meta: dict = field(default_factory=dict, compare=False)   # build parameters and sources, for the record
