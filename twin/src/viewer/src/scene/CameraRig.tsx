@@ -29,12 +29,15 @@ export function CameraRig({
   followDistance,
   cctv,
   focus,
+  maxDistance,
 }: {
   center: [number, number, number]
   followId: string | null
   followDistance: number
   cctv: CctvView | null
   focus: CameraFocus | null
+  /** how far the orbit may zoom out (metres); unlimited when missing (the two-block map) */
+  maxDistance?: number
 }) {
   const controls = useRef<OrbitControlsImpl>(null)
   const last = useRef<Vector3 | null>(null)
@@ -114,5 +117,5 @@ export function CameraRig({
     c.update()
   })
 
-  return <OrbitControls ref={controls} target={center} maxPolarAngle={Math.PI / 2.1} makeDefault />
+  return <OrbitControls ref={controls} target={center} maxPolarAngle={Math.PI / 2.1} maxDistance={maxDistance} makeDefault />
 }
