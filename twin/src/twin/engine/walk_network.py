@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 
 import networkx as nx
 
+from twin.engine.point_index import PointIndex
 from twin.engine.street_profile import (
     CROSSWALK_WIDTH_M,
     SIDEWALK_WIDTH_M,
@@ -48,6 +49,7 @@ class Crosswalk:
 class WalkNetwork:
     graph: nx.Graph                                   # walk nodes: x, y, kind; edges: length, kind, crosswalk
     crosswalks: dict[str, Crosswalk] = field(default_factory=dict)
+    _by_kind: dict[str, PointIndex] = field(default_factory=dict, init=False, repr=False)   # nearest_node's indexes
 
     def crosswalk_between(self, a: int, b: int) -> Crosswalk | None:
         cw_id = self.graph.edges[a, b].get("crosswalk") if self.graph.has_edge(a, b) else None
@@ -73,10 +75,11 @@ class WalkNetwork:
         return out
 
     def nearest_node(self, x: float, y: float, kind: str = "sidewalk") -> int:
-        return min(
-            (n for n, d in self.graph.nodes(data=True) if d["kind"] == kind),
-            key=lambda n: math.hypot(self.graph.nodes[n]["x"] - x, self.graph.nodes[n]["y"] - y),
-        )
+        index = self._by_kind.get(kind)
+        if index is None:   # built on first use: the network does not change after it is built
+            index = PointIndex((n, d["x"], d["y"]) for n, d in self.graph.nodes(data=True) if d["kind"] == kind)
+            self._by_kind[kind] = index
+        return index.nearest(x, y)
 
     def xy(self, node: int) -> tuple[float, float]:
         d = self.graph.nodes[node]
