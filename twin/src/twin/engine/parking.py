@@ -12,7 +12,7 @@ from dataclasses import dataclass
 
 import networkx as nx
 
-from twin.engine.street_profile import parking_offset
+from twin.engine.street_profile import parking_lane_width, parking_offset
 
 SPOT_SPACING_M = 12.0      # distance between spot centres along the kerb: a 5.5 m bay plus room
                            # to drive in forwards on a steered curve past the car parked behind
@@ -41,6 +41,8 @@ def build_parking_spots(graph: nx.MultiDiGraph) -> dict[str, ParkingSpot]:
             highway = highway[0] if highway else None
         if highway not in ELIGIBLE_HIGHWAY:
             continue
+        if parking_lane_width(graph, u, v) <= 0.0:
+            continue   # no parking lane: a parked car would stand half on the sidewalk
 
         length = data.get("length", 0.0)
         usable_start = INTERSECTION_CLEARANCE_M
