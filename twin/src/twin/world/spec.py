@@ -38,6 +38,18 @@ class ZoneArea:
     adjacent: tuple[str, ...]                 # zones sharing a side with it
 
 
+# what covers the ground between the streets and buildings, drawn flat by the viewers
+GROUND_KINDS = ("water", "park", "wood", "grass", "farmland", "sand", "residential", "commercial", "industrial",
+                "institutional", "other")
+
+
+@dataclass(frozen=True)
+class GroundArea:
+    kind: str                                  # one of GROUND_KINDS
+    outline: tuple[tuple[float, float], ...]   # polygon, metres, without the closing point
+    name: str | None = None
+
+
 @dataclass(frozen=True)
 class GeoOrigin:
     """Where the map's x = 0, y = 0 is on Earth, and the projection its metres are in."""
@@ -55,6 +67,7 @@ class WorldSpec:
     drains: tuple[Drain, ...] = ()
     signalised_nodes: frozenset[int] | None = None   # None: every junction three streets drive into
     zones: tuple[ZoneArea, ...] = ()   # empty: the two-block map's own zoning (city/zoning.py)
+    ground: tuple[GroundArea, ...] = ()   # water, parks and land use under the city; empty: plain ground
     geo: GeoOrigin | None = None
     attribution: str = ""          # whose data the city is made from, shown by the viewers
     meta: dict = field(default_factory=dict, compare=False)   # build parameters and sources, for the record

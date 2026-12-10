@@ -58,6 +58,17 @@ class RawBuilding:
     kind: str | None = None           # Overture class / OSM building=* value, e.g. "residential", "hospital"
     name: str | None = None
     source_id: str | None = None      # Overture GERS id or OSM "way/123"
+    roof_shape: str | None = None
+    roof_color: str | None = None     # "#rrggbb"
+    facade_color: str | None = None
+
+
+@dataclass(frozen=True)
+class RawGround:
+    """A piece of the ground that is not a street or a building: water, a park, a wood, farmland, an area of one use."""
+    outline: Outline                  # local metres
+    kind: str                         # one of twin.world.spec.GROUND_KINDS
+    name: str | None = None
 
 
 @dataclass(frozen=True)
