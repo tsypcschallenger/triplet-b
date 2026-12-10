@@ -10,6 +10,7 @@ export const BUILD_STEPS: { id: string; label: string }[] = [
   { id: 'streets', label: 'Fetching the streets and traffic lights' },
   { id: 'buildings data', label: 'Fetching the buildings' },
   { id: 'places', label: 'Fetching shops, schools and emergency services' },
+  { id: 'ground', label: 'Fetching parks, water and land use' },
   { id: 'roads', label: 'Fitting the streets to the simulation' },
   { id: 'buildings', label: 'Placing the buildings' },
   { id: 'facilities', label: 'Placing hospitals, police and fire stations' },
@@ -85,13 +86,16 @@ const post = (body?: unknown, signal?: AbortSignal): RequestInit => ({
 
 interface BuiltCity {
   slug: string
+  /** which version of the builder made it; an older one lacks what newer builds add */
+  builder_version?: number
   request?: { query?: string | null; centre?: [number, number] | null; window_km2?: number }
 }
 
 /** The slug of a city already built for this place and window, if there is one. */
-export function findBuilt(cities: BuiltCity[], city: City, windowKm2: number): string | null {
+export function findBuilt(cities: BuiltCity[], city: City, windowKm2: number, builderVersion?: number): string | null {
   const want = buildRequestOf(city, windowKm2)
   const same = cities.find((c) => {
+    if (builderVersion !== undefined && (c.builder_version ?? 0) < builderVersion) return false   // built by an older builder: build again
     const r = c.request
     return r && r.query === want.query && r.window_km2 === windowKm2 && r.centre?.[0] === city.lon && r.centre?.[1] === city.lat
   })
@@ -108,7 +112,7 @@ export async function prepareCity(
   deps: Deps = realDeps,
 ): Promise<string> {
   const listing = await call(deps, 'area', '/cities', { signal })
-  let slug = findBuilt(listing.cities ?? [], city, windowKm2)
+  let slug = findBuilt(listing.cities ?? [], city, windowKm2, listing.builder_version)
   const reused = slug !== null
   if (!slug) {
     let job = await call(deps, 'area', '/cities/builds', post(buildRequestOf(city, windowKm2), signal))

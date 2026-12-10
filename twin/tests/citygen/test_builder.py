@@ -31,8 +31,11 @@ def _steps(**overrides):
         "osm_buildings": step("osm_buildings", [RawBuilding(outline=((9, 0), (14, 0), (14, 5)), source="osm")]),
         "osm_places": step("osm_places", [RawPlace(x=10, y=10, category="hospital", source="osm")]),
         "overture_places": step("overture_places", []),
+        "ground_fetch": step("ground_fetch", []),
+        "ground": step("ground", ()),
         "roads": step("roads", (base.graph, {2, 5})),
         "buildings": step("buildings", list(base.buildings)),
+        "kinds": step("kinds", lambda buildings, places, ground: buildings),
         "facilities": step("facilities", (list(base.stations), [RawPlace(x=10, y=10, category="hospital")])),
         "zones": step("zones", ()),
         "drains": step("drains", base.drains),
@@ -46,7 +49,7 @@ def test_a_build_runs_every_step_in_order_and_reports_progress():
     seen = []
     world = builder.build(builder.Request(query="Test town"), progress=lambda step, done: seen.append((step, done)), steps=steps)
     assert calls == ["resolve", "streets", "overture_buildings", "osm_buildings", "osm_places", "overture_places",
-                     "roads", "buildings", "facilities", "zones", "drains"]
+                     "ground_fetch", "ground", "roads", "buildings", "kinds", "facilities", "zones", "drains"]
     assert [d for _, d in seen] == sorted(d for _, d in seen)        # progress only goes forward
     assert world.signalised_nodes == frozenset({2, 5}) and len(world.buildings) == 24
     assert world.geo.lat == 36.8 and "Overture" in world.attribution and "OpenStreetMap" in world.attribution
@@ -86,3 +89,34 @@ def test_a_city_whose_data_maps_no_signals_gets_the_engines_default_lights():
     world = builder.build(builder.Request(query="Test town"), steps=steps)
     assert world.signalised_nodes is None
     assert any("traffic signals" in n for n in world.meta["notes"])
+
+
+def test_the_ground_is_fetched_fitted_and_put_in_the_world():
+    from twin.citygen.types import RawGround
+    from twin.world.spec import GroundArea
+    piece = RawGround(outline=((0, 0), (40, 0), (40, 40), (0, 40)), kind="park")
+    seen = {}
+
+    def fit(raw, window):
+        seen["raw"], seen["window"] = raw, window
+        return [GroundArea(kind="park", outline=piece.outline)]
+    steps, _ = _steps(ground_fetch=lambda area: [piece], ground=fit)
+    world = builder.build(builder.Request(query="Test town"), steps=steps)
+    assert seen["raw"] == [piece] and seen["window"] == WINDOW
+    assert [g.kind for g in world.ground] == ["park"]
+
+
+def test_a_ground_failure_leaves_the_city_without_ground_and_says_so():
+    def down(_area):
+        raise ConnectionError("no route to host")
+    steps, _ = _steps(ground_fetch=down)
+    world = builder.build(builder.Request(query="Test town"), steps=steps)
+    assert world.ground == () and any("land use and water unavailable" in n for n in world.meta["notes"])
+
+
+def test_the_progress_weights_sum_to_one_and_name_the_ground_step():
+    assert abs(sum(w for _, w in builder._WEIGHTS) - 1.0) < 1e-9
+    steps, _ = _steps()
+    seen = []
+    builder.build(builder.Request(query="Test town"), progress=lambda s, d: seen.append(s), steps=steps)
+    assert seen.index("places") + 1 == seen.index("ground") and seen.index("ground") + 1 == seen.index("roads")

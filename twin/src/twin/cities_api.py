@@ -125,8 +125,10 @@ def cities_router(builds: CityBuilds, load_world: Callable, require_operator: Ca
 
     @router.get("/cities")
     def cities():
+        from twin.citygen.builder import BUILDER_VERSION  # noqa: PLC0415
+
         return {"cities": [{"slug": TWO_BLOCKS, "name": "two blocks (hand-built)", "geo": None}] + package.list_packages(),
-                "builds": builds.list()}
+                "builds": builds.list(), "builder_version": BUILDER_VERSION}
 
     @router.post("/cities/{slug}/load")
     async def load(slug: str, body: dict | None = None, x_operator_key: str | None = Header(default=None)):
