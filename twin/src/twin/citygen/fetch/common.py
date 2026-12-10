@@ -21,6 +21,31 @@ class FetchError(RuntimeError):
     """The open data could not be fetched, or came back unusable (no streets at all)."""
 
 
+CONNECT_TIMEOUT_S = 8.0   # per address: a host with a dead IPv4 or IPv6 route is skipped after this long
+
+
+def fail_over_quickly() -> None:
+    """Give up on one address of a host after CONNECT_TIMEOUT_S and try the next (IPv4 after IPv6 or the reverse).
+    OSMnx gives every request one timeout, 180 s, for connecting and for reading the answer, and the HTTP client
+    spends the whole of it on the first address: with one family dead, a lookup hangs for minutes though the
+    other answers in a second. Only the connecting is capped; waiting for a big answer keeps its long timeout."""
+    import socket  # noqa: PLC0415
+
+    import urllib3.util.connection as connection  # noqa: PLC0415
+
+    if getattr(connection.create_connection, "_twin_failover", False):
+        return
+    original = connection.create_connection
+
+    def create_connection(address, timeout=socket._GLOBAL_DEFAULT_TIMEOUT, *args, **kwargs):  # noqa: SLF001
+        if not isinstance(timeout, (int, float)) or timeout > CONNECT_TIMEOUT_S:
+            timeout = CONNECT_TIMEOUT_S
+        return original(address, timeout, *args, **kwargs)
+
+    create_connection._twin_failover = True  # type: ignore[attr-defined]
+    connection.create_connection = create_connection
+
+
 OVERPASS_URL_ENV = "TWIN_OVERPASS_URL"     # another Overpass server, e.g. https://overpass.kumi.systems/api
 NOMINATIM_URL_ENV = "TWIN_NOMINATIM_URL"
 
@@ -35,6 +60,7 @@ def configure_osmnx() -> None:
 
     from twin.citygen.package import city_dir  # noqa: PLC0415
 
+    fail_over_quickly()
     ox.settings.http_user_agent = USER_AGENT
     ox.settings.use_cache = True
     ox.settings.cache_folder = str(city_dir() / ".cache" / "osmnx")
