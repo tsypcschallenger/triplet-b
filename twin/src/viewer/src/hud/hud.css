@@ -1029,3 +1029,19 @@
   color: inherit;
   font-weight: 700;
 }
+
+/* ---- map data credit (a generated city), bottom right, under the dock ---- */
+
+.map-attribution {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  max-width: min(420px, 60vw);
+  padding: 1px 6px;
+  border-top-left-radius: 6px;
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.72);
+  font-size: 10px;
+  line-height: 14px;
+  pointer-events: auto;
+}

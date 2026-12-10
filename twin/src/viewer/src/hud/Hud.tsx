@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react'
 import type { PlaybackClock } from '../playback/clock'
 import type { BuildingData, FloodZoneData, Recording } from '../recording/types'
 import type { CctvView } from '../scene/cctv'
+import { Attribution } from './Attribution'
 import { CameraDrawer } from './CameraDrawer'
 import type { Incident } from './derive'
 import { Dock } from './Dock'
@@ -125,6 +126,7 @@ export function Hud({
       {selectedDrain && <DrainCard zone={selectedDrain} clock={clock} recording={recording} canFlood={live} onClose={onCloseDrain} />}
       {selectedBuilding && <SelectionCard building={selectedBuilding} canIgnite={live} onClose={onCloseBuilding} />}
       <Dock clock={clock} />
+      {recording.map.attribution && <Attribution text={recording.map.attribution} />}
     </div>
   )
 }

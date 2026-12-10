@@ -1,7 +1,6 @@
 import type { Street } from './cityLayout'
+import { ASPHALT, CENTRELINE as MARKING } from './surfaces'
 
-const ASPHALT = '#3b3d40'
-const MARKING = '#f2f0e6'
 const DASH_M = 3
 const GAP_M = 4
 

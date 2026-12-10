@@ -1,6 +1,6 @@
 import type { CrosswalkData } from '../recording/types'
+import { PAINT } from './surfaces'
 
-const PAINT = '#f4f2ea'
 const STRIPE_M = 0.6
 const GAP_M = 0.6
 

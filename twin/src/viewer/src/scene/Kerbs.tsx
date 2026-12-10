@@ -1,8 +1,5 @@
 import type { Street } from './cityLayout'
-
-const KERB = '#9a978f'
-const KERB_W = 0.25
-const KERB_H = 0.12
+import { KERB, KERB_H, KERB_W } from './surfaces'
 
 /**
  * Low kerb stones along both sides of a street. They stop `inset` metres short of
