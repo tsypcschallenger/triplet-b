@@ -21,6 +21,7 @@ log = logging.getLogger(__name__)
 
 ATTRIBUTION_OSM = "© OpenStreetMap contributors (ODbL)"
 ATTRIBUTION_OVERTURE = "Overture Maps Foundation"
+MIN_MAPPED_SIGNALS = 2   # fewer in the data and its signals are not mapped: the engine's own rule places them
 
 
 class BuildError(RuntimeError):
@@ -121,10 +122,13 @@ def build(request: Request, progress: Progress | None = None, steps: Steps | Non
     buildings = track.run("buildings", lambda: steps["buildings"](raw_buildings, graph, area.window))
     stations, places = track.run("facilities", lambda: steps["facilities"](graph, buildings, raw_places, area.window))
     zones, drains = track.run("zones and drains", lambda: _zones_and_drains(steps, area, graph))
+    if len(signals) < MIN_MAPPED_SIGNALS:
+        notes.append(f"OpenStreetMap maps {len(signals)} traffic signals here: lights are at every junction of three or more streets instead")
+        signals = None
     attribution = ATTRIBUTION_OSM + (", " + ATTRIBUTION_OVERTURE if "overture" in sources else "")
     world = WorldSpec(
         name=area.name, graph=graph, buildings=tuple(buildings), stations=tuple(stations), drains=tuple(drains),
-        signalised_nodes=frozenset(signals), zones=tuple(zones),
+        signalised_nodes=None if signals is None else frozenset(signals), zones=tuple(zones),
         geo=GeoOrigin(lat=area.origin_lat, lon=area.origin_lon, crs=area.crs), attribution=attribution,
         meta={"slug": area.slug, "built_at": datetime.now(UTC).isoformat(timespec="seconds"),
               "request": {"query": request.query, "centre": request.centre, "window_km2": request.window_km2,

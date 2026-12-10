@@ -79,3 +79,10 @@ def test_build_and_save_writes_a_package_that_loads(tmp_path):
                                   root=tmp_path)
     assert slug == "test-town-1km2" and done[-1] == "done"
     assert package.load(slug, root=tmp_path).name == "Test town"
+
+
+def test_a_city_whose_data_maps_no_signals_gets_the_engines_default_lights():
+    steps, _ = _steps(roads=lambda *a: (two_blocks_world().graph, set()))
+    world = builder.build(builder.Request(query="Test town"), steps=steps)
+    assert world.signalised_nodes is None
+    assert any("traffic signals" in n for n in world.meta["notes"])
