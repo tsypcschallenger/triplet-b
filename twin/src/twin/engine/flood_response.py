@@ -136,7 +136,7 @@ class FloodResponse:
                 self._reroute_around_closures()
 
     def water_depth_at(self, x: float, y: float) -> float:
-        return max((z.depth_at(x, y) for z in self.flood_zones), default=0.0)
+        return max((z.depth_at(x, y) for z in self.flood_zones if z.volume_m3 > 0.0), default=0.0)
 
     def flood_state(self) -> list[dict]:
         """Per zone: depth, wet length, flows, pump, whether careful drivers stay out."""
@@ -252,8 +252,12 @@ class FloodResponse:
             return depths
         depths = {}
         if any(z.depth_m > fl.KERB_HEIGHT_M for z in self.flood_zones):
+            wet = [z.reach for z in self.flood_zones if z.volume_m3 > 0.0]
             for u, v in self.walk.graph.edges:
                 (ax, ay), (bx, by) = self.walk.xy(u), self.walk.xy(v)
+                if not any(min(ax, bx) <= x1 and max(ax, bx) >= x0 and min(ay, by) <= y1 and max(ay, by) >= y0
+                           for x0, y0, x1, y1 in wet):
+                    continue   # nowhere near the water
                 deepest = max(self.water_depth_at(ax + (bx - ax) * k / EDGE_SAMPLES, ay + (by - ay) * k / EDGE_SAMPLES)
                               for k in range(EDGE_SAMPLES + 1))
                 if deepest > 0.0:

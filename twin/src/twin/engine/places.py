@@ -14,6 +14,7 @@ import random
 
 import networkx as nx
 
+from twin.engine.point_index import PointIndex
 from twin.engine.street_profile import lane_width
 
 TOTAL_PLACES = 100
@@ -135,10 +136,11 @@ def places_from_buildings(graph: nx.MultiDiGraph, buildings: list) -> list[dict]
     rng.shuffle(shares)
     counts: dict[str, int] = {}
     places = []
+    nodes = PointIndex((n, d["x"], d["y"]) for n, d in graph.nodes(data=True))
     for building, (category, label) in zip(buildings, shares):
         counts[category] = counts.get(category, 0) + 1
         fx, fy = building.front
-        nearest = min(graph.nodes, key=lambda n: (graph.nodes[n]["x"] - fx) ** 2 + (graph.nodes[n]["y"] - fy) ** 2)
+        nearest = nodes.nearest(fx, fy)
         places.append({
             "id": f"place_{len(places)}", "name": f"{label} {counts[category]}", "category": category,
             "x": fx, "y": fy, "nearest_node": nearest, "building_id": building.id,

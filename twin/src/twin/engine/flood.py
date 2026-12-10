@@ -153,6 +153,13 @@ class FloodZone:
         return 0.0
 
     @property
+    def reach(self) -> tuple[float, float, float, float]:
+        """(min x, min y, max x, max y) of everywhere `depth_at` can be above 0: the street and its sidewalks."""
+        pad = self.road_half_width_m + self.sidewalk_width_m
+        return (min(self.ax, self.bx) - pad, min(self.ay, self.by) - pad,
+                max(self.ax, self.bx) + pad, max(self.ay, self.by) + pad)
+
+    @property
     def centre_xy(self) -> tuple[float, float]:
         dx, dy = self.bx - self.ax, self.by - self.ay
         n = math.hypot(dx, dy) or 1.0

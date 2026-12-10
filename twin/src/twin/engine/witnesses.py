@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import math
 import random
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import networkx as nx
 
@@ -45,10 +45,25 @@ def true_category(accident: dict) -> str:
     return "medical"   # the caller asks for an ambulance; the City Brain reads a "police" call as a crime
 
 
+CORRIDOR_CELL_M = 20.0   # grid cell of the corridor index: a point is tested only against the streets near its cell
+
+
 @dataclass
 class Corridors:
-    """Street centrelines with the distance to their building line, for line of sight."""
+    """Street centrelines with the distance to their building line, for line of sight.
+
+    Indexed on a grid: each street is listed in every cell its corridor's bounding box touches,
+    so a real city's thousands of streets are not all tested for every sample of a sight line."""
     segments: list[tuple[float, float, float, float, float]]  # ax, ay, bx, by, half width
+    _cells: dict[tuple[int, int], list[int]] = field(init=False, repr=False, default_factory=dict)
+
+    def __post_init__(self) -> None:
+        for i, (ax, ay, bx, by, half) in enumerate(self.segments):
+            i0, i1 = _cell(min(ax, bx) - half), _cell(max(ax, bx) + half)
+            j0, j1 = _cell(min(ay, by) - half), _cell(max(ay, by) + half)
+            for ci in range(i0, i1 + 1):
+                for cj in range(j0, j1 + 1):
+                    self._cells.setdefault((ci, cj), []).append(i)
 
     @classmethod
     def of(cls, graph: nx.MultiDiGraph) -> "Corridors":
@@ -64,7 +79,8 @@ class Corridors:
         return cls(segs)
 
     def open_at(self, x: float, y: float) -> bool:
-        for ax, ay, bx, by, half in self.segments:
+        for i in self._cells.get((_cell(x), _cell(y)), ()):
+            ax, ay, bx, by, half = self.segments[i]
             dx, dy = bx - ax, by - ay
             length2 = dx * dx + dy * dy or 1.0
             t = max(0.0, min(1.0, ((x - ax) * dx + (y - ay) * dy) / length2))
@@ -75,6 +91,10 @@ class Corridors:
     def line_of_sight(self, x0: float, y0: float, x1: float, y1: float) -> bool:
         n = max(1, math.ceil(math.hypot(x1 - x0, y1 - y0) / SIGHT_SAMPLE_M))
         return all(self.open_at(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n) for i in range(n + 1))
+
+
+def _cell(v: float) -> int:
+    return math.floor(v / CORRIDOR_CELL_M)
 
 
 def report(accident: dict | None, x: float, y: float, rng: random.Random) -> dict:
