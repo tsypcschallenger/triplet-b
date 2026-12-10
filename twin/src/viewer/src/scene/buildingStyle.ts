@@ -22,6 +22,8 @@ export interface BuildingLook {
 
 export const FLOOR_M = 3.2
 export const GROUND_FLOOR_M = 4.0
+/** The tint and outline of the selected building. */
+export const SELECTED_COLOR = '#ffd400'
 
 const WALLS: { color: string; brick: boolean }[] = [
   { color: '#e8dcc4', brick: false },

@@ -1,7 +1,6 @@
 import { useMemo } from 'react'
 import { bayLines } from './bayMarkings'
-
-const PAINT = '#f4f2ea'
+import { PAINT } from './surfaces'
 
 /**
  * White markings of one parking bay. `heading` is the sim heading of the lane: rotating

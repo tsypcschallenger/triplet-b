@@ -2,7 +2,7 @@ import { Edges } from '@react-three/drei'
 import type { ThreeEvent } from '@react-three/fiber'
 import { useMemo } from 'react'
 import { MeshStandardMaterial } from 'three'
-import { buildingLook, FLOOR_M, GROUND_FLOOR_M, type BuildingLook } from './buildingStyle'
+import { buildingLook, FLOOR_M, GROUND_FLOOR_M, SELECTED_COLOR, type BuildingLook } from './buildingStyle'
 import { groundTexture, repeated, windowsTexture } from './facadeTextures'
 
 export interface BuildingSpec {
@@ -21,7 +21,7 @@ const ROOF = '#6d7175'
 const PARAPET_M = 0.5
 const CORNICE_M = 0.25
 const AWNING_DEPTH_M = 1.3
-const SELECTED = '#ffd400'
+const SELECTED = SELECTED_COLOR
 
 // BoxGeometry faces: +x, -x, +y, -y, +z, -z; the x faces are `depth` wide, the z faces `width`
 function sideMaterials(look: BuildingLook, width: number, depth: number, height: number, ground: boolean): MeshStandardMaterial[] {

@@ -1,4 +1,6 @@
+import { useMemo } from 'react'
 import type { CityMap } from '../recording/types'
+import { edgeIndex, sideProfile } from './cityLayout'
 import { headingToYaw } from './coords'
 import { TrafficLight } from './TrafficLight'
 
@@ -10,11 +12,17 @@ const POLE_BEYOND_KERB_M = 0.6
  */
 export function TrafficLights({ map }: { map: CityMap }) {
   const lit = new Set(map.roads.nodes.filter((n) => n.has_light).map((n) => n.id))
-  const kerb = map.profile.kerb_m
-  const laneMid = map.profile.driving_outer_m / 2
+  const edges = useMemo(() => edgeIndex(map), [map])
   const heads = map.stop_lines
     .filter((s) => lit.has(s.approach[1]))
     .map((s) => {
+      // this approach's own cross-section (a generated city's streets differ), else the map's
+      const profile = sideProfile(edges, map.profile, s.approach[0], s.approach[1])
+      const kerb = profile.kerb_m
+      // the stop line's centre: mid-lanes, which on a one-way street (lanes centred) is the centreline
+      const edge = edges.get(`${s.approach[0]}-${s.approach[1]}`)
+      const laneWidth = profile.lane_width_m
+      const laneMid = edge && laneWidth ? profile.driving_outer_m - (edge.lanes * laneWidth) / 2 : profile.driving_outer_m / 2
       const ux = Math.cos(s.heading)
       const uy = Math.sin(s.heading)
       const out = kerb + POLE_BEYOND_KERB_M - laneMid // stop line centre sits mid-lanes; move to the sidewalk
