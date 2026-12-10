@@ -28,7 +28,8 @@ import networkx as nx
 
 from twin.engine.flood import FloodZone
 from twin.engine.stations import Station
-from twin.engine.street_profile import kerb_offset, sidewalk_width
+from twin.world.buildings import build_buildings
+from twin.world.spec import Drain, WorldSpec
 
 BLOCK_M = 80.0          # centreline-to-centreline street spacing
 SPEED_KPH = 40.0
@@ -75,23 +76,23 @@ FLOOD_DIP = {"id": "dip-2-3", "street": (2, 3), "centre_s": 38.0, "half_length_m
 DRAIN_CENTRE_S = 40.0  # the other streets: a drain at mid-street, its dip clear of the crosswalks at both ends
 
 
-def _flood_dips() -> list[dict]:
+def _drains() -> list[Drain]:
     """A low point with a storm drain in every street. dip-2-3 comes first: the flood scenario's."""
     dips = [FLOOD_DIP]
     for u, v in STREETS:
         if (u, v) != FLOOD_DIP["street"]:
             dips.append({**FLOOD_DIP, "id": f"dip-{u}-{v}", "street": (u, v), "centre_s": DRAIN_CENTRE_S, "pump_id": f"pump-{u}-{v}"})
-    return dips
+    return [Drain(**dip) for dip in dips]
+
+
+def two_blocks_world() -> WorldSpec:
+    """The two-block map as a world: its streets, the ring of buildings, the three stations, a drain per street."""
+    graph = build_two_blocks_graph()
+    return WorldSpec(name="two-blocks", graph=graph, buildings=tuple(build_buildings(graph)), stations=tuple(STATIONS),
+                     drains=tuple(_drains()))
 
 
 def flood_zones(graph: nx.MultiDiGraph) -> list[FloodZone]:
     """The map's flood zones, one per street, dry. Rain over a zone (FloodZone.rain, or Simulation.rain
     over the whole city) is what fills them."""
-    zones = []
-    for dip in _flood_dips():
-        u, v = dip["street"]
-        a, b = graph.nodes[u], graph.nodes[v]
-        spec = {k: val for k, val in dip.items() if k != "street"}
-        zones.append(FloodZone(street=(u, v), ax=a["x"], ay=a["y"], bx=b["x"], by=b["y"],
-                               road_half_width_m=kerb_offset(graph, u, v), sidewalk_width_m=sidewalk_width(graph, u, v), **spec))
-    return zones
+    return WorldSpec(name="two-blocks", graph=graph, drains=tuple(_drains())).flood_zones(graph)

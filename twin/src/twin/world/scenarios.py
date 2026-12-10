@@ -33,7 +33,9 @@ import twin.engine.sim as sim_module
 from twin.engine.flood import RainProfile
 from twin.engine.pedestrian import Pedestrian
 from twin.engine.social_force import SocialForceState
+from twin.world.map import two_blocks_world
 from twin.world.scenario import DT, build_simulation, step
+from twin.world.spec import WorldSpec
 
 Script = Callable[[sim_module.Simulation], None]
 
@@ -47,6 +49,8 @@ class Scenario:
     actors: dict[str, str] = field(default_factory=dict)
     # chooses the places road users go to (twin.engine.decision.Decider); None = random places
     decider: Any = None
+    # the city it runs on (world/spec.py); set by build()
+    world: WorldSpec | None = None
 
     def step(self) -> None:
         self.script(self.sim)
@@ -85,9 +89,9 @@ class CityParams:
         return asdict(self)
 
 
-def _city(seed: int = 7, params: CityParams | None = None) -> Scenario:
+def _city(seed: int = 7, params: CityParams | None = None, world: WorldSpec | None = None) -> Scenario:
     params = params or CityParams()
-    return Scenario("city", build_simulation(
+    return Scenario("city", build_simulation(world=world,
         cars=params.cars, pedestrians=params.pedestrians, runners=round(params.pedestrians * RUNNER_SHARE), seed=seed,
         car_crash_risk=params.car_crash_risk, ped_hit_risk=params.ped_hit_risk, fire_risk=params.fire_risk,
         building_places=True,
@@ -347,14 +351,23 @@ SCENARIOS: dict[str, Callable[..., Scenario]] = {
 }
 
 
-def build(name: str, seed: int | None = None, params: CityParams | None = None) -> Scenario:
+def build(name: str, seed: int | None = None, params: CityParams | None = None,
+          world: WorldSpec | None = None) -> Scenario:
     """`seed` changes the background traffic only; the staged event adapts to it. `params` sizes
     the city scenario; the staged scenarios (ped-hit, car-crash, building-fire, flood) always stage exactly
-    their one event on a light, clean background."""
+    their one event on a light, clean background. `world`: the city (world/spec.py), two blocks by default."""
     if name not in SCENARIOS:
         raise ValueError(f"unknown scenario {name!r}; one of {', '.join(SCENARIOS)}")
-    kwargs = {"params": params} if name == "city" else {}
-    return SCENARIOS[name](**({} if seed is None else {"seed": seed}), **kwargs)
+    world = world or two_blocks_world()
+    if name == "city":
+        kwargs = {"params": params, "world": world}
+    elif world.name == "two-blocks":
+        kwargs = {}
+    else:
+        raise ValueError(f"scenario {name!r} is staged on the two-block map only")
+    scenario = SCENARIOS[name](**({} if seed is None else {"seed": seed}), **kwargs)
+    scenario.world = world
+    return scenario
 
 
 def run(name: str, seconds: float, seed: int | None = None, params: CityParams | None = None) -> Scenario:

@@ -202,7 +202,7 @@ def test_without_buildings_the_places_are_still_scattered_as_before():
     from twin.engine.sim import Simulation
     from twin.world.buildings import build_buildings  # noqa: F401  (buildings are what switches the rule)
     from twin.city.two_blocks import TwoBlocksCity  # noqa: F401
-    from twin.world.scenario import build_two_blocks_graph
+    from twin.world.map import build_two_blocks_graph
 
     sim = Simulation(graph=build_two_blocks_graph())
     assert len(sim.places) == TOTAL_PLACES and all("building_id" not in p for p in sim.places)
