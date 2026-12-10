@@ -5,7 +5,7 @@ commercial sources, so it fills gaps where OSM is thin. The client reads GeoParq
 window's lon/lat bounding box; the shapes that do not touch the window itself are dropped.
 
 Columns relied on (checked on release 2026-11-18.0, schema 2.0.0): building id, names.primary,
-height, num_floors, class; place id, names.primary, confidence, basic_category, taxonomy.hierarchy.
+height, num_floors, class, subtype, roof_shape, roof_color, facade_color (the colours are empty in most places); place id, names.primary, confidence, basic_category, taxonomy.hierarchy.
 """
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ import geopandas as gpd
 
 from twin.citygen.area import window_lonlat
 from twin.citygen.fetch.common import FetchError, outline_of, point_of, to_local_frame, window_polygon
+from twin.citygen.kinds import normalise_colour, specific_kind
 from twin.citygen.types import Area, RawBuilding, RawPlace
 
 MIN_PLACE_CONFIDENCE = 0.5   # Overture's own score that the place exists; below it many are stale or duplicates
@@ -88,15 +89,20 @@ def buildings(area: Area) -> list[RawBuilding]:
     """The Overture building footprints touching the window, in local metres."""
     gdf, geoms = _in_window(_read("building", area), area)
     out = []
-    for geom, row in zip(geoms, _rows(gdf, ("id", "names", "height", "num_floors", "class"))):
+    columns = ("id", "names", "height", "num_floors", "class", "subtype", "roof_shape", "roof_color", "facade_color")
+    for geom, row in zip(geoms, _rows(gdf, columns)):
         ring = outline_of(geom)
         if ring is None:
             continue
         height, floors = _num(row.get("height")), _num(row.get("num_floors"))
+        roof = _text(row.get("roof_shape"))
         out.append(RawBuilding(outline=ring, source="overture", height_m=height if height and height > 0 else None,
                                floors=int(floors) if floors and floors >= 1 else None,
-                               kind=_text(row.get("class")), name=primary_name(row.get("names")),
-                               source_id=_text(row.get("id"))))
+                               kind=specific_kind(_text(row.get("class")), _text(row.get("subtype"))),
+                               name=primary_name(row.get("names")), source_id=_text(row.get("id")),
+                               roof_shape=roof.lower() if roof else None,
+                               roof_color=normalise_colour(row.get("roof_color")),
+                               facade_color=normalise_colour(row.get("facade_color"))))
     return out
 
 
