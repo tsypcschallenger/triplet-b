@@ -49,12 +49,16 @@ Every value also has `sim_time_s`. `location` is metres on the map (x east, y no
 
 Readings are what a sensor would report, not the engine's truth (`src/twin/sensor_model.py`; `TWIN_REALISTIC_SENSORS=0` turns it off).
 Rain, air and cameras are means over a window, values wobble slightly, and `level_m` is a damped gauge in the drain shaft: the shaft fills first (0.8 m by the time 0.2 m stands on the road), then the road's water adds to it, so a flooded street peaks near 1.1 m and a dry one reads 0.
-A cloud covers the whole map, so every gauge reads the same rain, while only a street with a blocked drain floods. Smoke drifts over the whole map, so air quality flags it in every zone.
+A cloud covers the whole map, so every gauge reads the same rain, while only a street with a blocked drain floods. Smoke drifts over a fire's zone and the zones next to it, so air quality flags it there (on the two-block map, every zone).
 The call centre forwards at most 2 calls per incident and 5 per zone each minute; the rest repeat what it already reported.
 
 ## Layout
 
-`get_topology()` (MCP) or `GET /topology`: zones (`zone-01` block A, `zone-02` block B, `zone-03` streets, and `zone-dip-<u>-<v>`, the water level and pump of each street's drain, so that a dry street cannot close a flood on another) with `adjacency` and `exits`, `facilities` and `sensors`.
+`get_topology()` (MCP) or `GET /topology`: zones with `adjacency` and `exits`, `facilities` and `sensors`.
+On the two-block map: `zone-01` block A, `zone-02` block B, `zone-03` streets.
+In a real city (see "Real cities" below): a grid of about 250 m cells clipped to the simulated window, `zone-r<row>-c<col>` counted from the south-west, with no pole cameras.
+In both, `zone-dip-<u>-<v>` holds the water level and pump of each street's drain, adjacent to the zone it stands in, so that a dry street cannot close a flood on another.
+Loading another city changes the zones, sensors and facilities: read the topology again after a `live_city_loaded` event.
 Each station is a facility a dispatch is addressed to: `dispatch-hospital` (ambulance), `dispatch-police-station`, `dispatch-fire-station`, one unit each; the drainage pumps are facilities of `drainage-pumps-01`.
 
 ## Actuator calls (what the Twin receives)
@@ -101,13 +105,32 @@ Shared secrets from the environment, never code. No TLS yet.
 Our own door `POST /actuators/call` (every action, including the Guardian-only ones, catalog at `GET /actuators` with JSON Schemas) and the operator's demo controls (`X-Operator-Key`): scenarios (`POST /scenarios/{id}/run`), the fire and flood simulators (`POST /simulators/ignite_fire`, `/simulators/flood_street`), the live viewer and timeline.
 Read endpoints: `GET /health`, `/zones`, `/sensors`, `/units`, `/responses`, `/quarantine`, `/flood`, `/events` (no ground truth).
 
+## Real cities
+
+The Twin can rebuild a district of any city from open data (OpenStreetMap streets, signals and places; Overture Maps buildings, with OSM where Overture has none) and run it in place of the two-block map.
+Search, build and load need `X-Operator-Key`.
+
+| Call | Body | Answer |
+|---|---|---|
+| `POST /cities/search` | `{"query": "Tunis, Tunisia"}` or `{"centre": [lon, lat]}`, optional `window_km2` (0.25 to 4, default 1), `border` (`admin` or `box`), `box` `[west, south, east, north]` | `name`, `slug`, `centre`, `crs`, `border_kind`, `border` and `window` as `[lon, lat]` rings |
+| `POST /cities/builds` | the same as search | 202 and a job: `id`, `status` `queued` |
+| `GET /cities/builds/{id}` | | `status` `queued`, `running` (`step`, `progress` 0 to 1), `done` (`slug`) or `failed` (`failed_step`, `error`) |
+| `GET /cities` | | built cities (`slug`, `name`, `geo`, `attribution`, `counts`), `two-blocks` first, and recent builds |
+| `POST /cities/{slug}/load` | optional `{"scenario": "city"}` | the live status; a new run on that city. 404 unknown city, 409 during a scenario run, 422 when the scenario has no place in that city |
+
+Builds run one at a time, since Nominatim, Overpass and Overture limit how often they are asked.
+Packages are saved in `TWIN_CITY_DIR` (`cities/` in Docker) and load without the network.
+The staged scenarios find their place in any city (a signalised crosswalk, a left turn across a straight lane, a building near a camera, a drain on a through street).
+`GET /live/map` adds, for a real city, `geo` (`lat`, `lon`, `crs`: where x = 0, y = 0 is), `attribution` (to be shown with the map, as the licences ask) and `world`; each road edge has `oneway`, `highway` and its own `profile`, and each building its `footprint`.
+
 ## Mocks
 
 `mocks/guardian` and `mocks/brain` are stand-ins speaking the partners' real contracts, so `twin/` alone exercises what the real layers use: `POST /v1/readings`, `POST /v1/verdicts/request`, `POST /tools/{action}`, `GET /readings`. The mock City Brain sends its actions to `POST /actuators/call`, since its console works with the Twin's incident ids.
 
 ## Known limits
 
-The city is two blocks with one unit per station; no valves, grid switches or power meters yet.
+One unit per station; no valves, grid switches or power meters yet.
+A real city has no elevation yet: its drains are placed on long streets, not found from the terrain.
 The Twin cannot yet emit falsified readings, replays, silence or call floods, which the Guardian's scenarios need.
 The City Brain has no action for the drainage pump, so a flood drains only if someone starts it (`set_pump_state`).
 Read endpoints have no authentication.
