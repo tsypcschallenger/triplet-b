@@ -118,3 +118,16 @@ A failed step is named, with the Twin's own message, and Try again or Back to th
 The cities are a list in `cities.ts`; the land outline in `landRings.json` is Natural Earth 110 m (public domain), painted once to a canvas texture.
 All calls go through the `/twin` proxy, which adds the operator key (Vite in development, nginx in Docker).
 
+## A generated city's look
+
+A generated city (not the two-block grid) is drawn from what the map payload carries; every part falls back to a plain look when its data is missing.
+
+- Buildings: `kind`, `name`, `height_source`, `roof_shape`, `roof_colour` and `facade_colour` of each building. Each kind has its own wall, window and roof palette (`buildingKinds.ts`), varied per building id; small houses get gabled or hipped roofs, domes for religious buildings with that roof shape. Names show on walls only for the selected building and for public kinds within 120 m. The selection card shows the kind and whether the height is from the data, from its floors or estimated.
+- Ground: `map.ground` polygons (water, park, wood, grass, farmland, sand and land use) over a neutral base, drawn in data order. A sky gradient and haze hide the ground's edge.
+- Streets: asphalt by street class, centre lines by class, street names along the longest stretch of each named street when the camera is near and looking down.
+- Trees: instanced, in parks and woods and along residential sidewalks, never on asphalt or inside a building.
+- Accident and call markers are compact badges that stack when close and shrink to a dot at a distance.
+
+Layer order, bottom to top: ground, ground cover, sidewalks, asphalt, paint, street names (`layers.ts`).
+The data behind it is built by `twin/citygen` (building kinds from Overture and from the places and land use around each building, `enrich.py`; ground from Overture land use, land cover and water, `ground.py`). A city built by an older builder is built again when picked (`builder_version`).
+
