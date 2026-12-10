@@ -61,6 +61,12 @@ export interface RoadEdge {
   v: number
   length: number
   lanes: number
+  /** cars may only drive u -> v; missing in older recordings */
+  oneway?: boolean
+  /** the OpenStreetMap street class (residential, primary...), or null; missing in older recordings */
+  highway?: string | null
+  /** this street's own cross-section, right of travel u -> v; missing in older recordings (map.profile then) */
+  profile?: StreetProfileData
 }
 
 export interface ParkingSpot {
@@ -74,7 +80,10 @@ export interface ParkingSpot {
   width?: number
 }
 
+/** A street's cross-section, as offsets from its centreline to the right of travel (metres). */
 export interface StreetProfileData {
+  /** one driving lane; missing in older recordings */
+  lane_width_m?: number
   driving_outer_m: number
   parking_lane_m: number
   kerb_m: number
@@ -133,6 +142,9 @@ export interface BuildingData {
   street: [number, number]
   /** where people see it from, on its street face */
   front: [number, number]
+  /** outline corners [x, y] in sim metres, without the closing point; the four box corners on the two-block map;
+   * missing in older recordings (the box x, y, width, depth then) */
+  footprint?: [number, number][]
 }
 
 /** A named destination (home, cafe, clinic...) the road users choose from. */
@@ -165,6 +177,16 @@ export interface CityMap {
   flood_zones?: FloodZoneData[]
   /** the traffic (CCTV) cameras; missing in recordings made before they were listed */
   cameras?: CameraData[]
+  /** credit for the map data (a generated city: OpenStreetMap and others); shown in a corner when present */
+  attribution?: string
+  /** where a generated city is on Earth: the sim origin and the projection; missing on the two-block map */
+  geo?: GeoReference
+}
+
+export interface GeoReference {
+  lat: number
+  lon: number
+  crs: string
 }
 
 export interface CameraData {

@@ -37,3 +37,24 @@ describe('wallFaces', () => {
     }
   })
 })
+
+describe('wallFaces on a footprint', () => {
+  it('puts a sign on each of the longest walls of a turned building, just outside it, facing out', () => {
+    const c = Math.cos(0.5)
+    const s = Math.sin(0.5)
+    const footprint: [number, number][] = [[0, 0], [20, 0], [20, 8], [0, 8]].map(([x, y]) => [x * c - y * s + 100, x * s + y * c + 50])
+    const b = { x: 0, y: 0, width: 0, depth: 0, height: 12, footprint }
+    const faces = wallFaces(b)
+    expect(faces).toHaveLength(4)
+    const cx = footprint.reduce((t, p) => t + p[0], 0) / 4
+    const cz = -footprint.reduce((t, p) => t + p[1], 0) / 4
+    for (const f of faces) {
+      const out: [number, number] = [Math.sin(f.rotationY), Math.cos(f.rotationY)]
+      const away: [number, number] = [f.position[0] - cx, f.position[2] - cz]
+      expect(out[0] * away[0] + out[1] * away[1]).toBeGreaterThan(0)
+      expect(f.position[1] + f.height / 2).toBeLessThan(12)
+    }
+    // the two long walls get the wider signs
+    expect(faces.filter((f) => f.width > 10)).toHaveLength(2)
+  })
+})
