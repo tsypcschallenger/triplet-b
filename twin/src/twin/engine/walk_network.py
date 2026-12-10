@@ -120,6 +120,9 @@ class _Builder:
         self.edge(prev, b, "sidewalk", width=width)
 
 
+ALONG_TOLERANCE_M = 1e-6   # a corner this close to a crosswalk's line is on it
+
+
 def _arms(road: nx.MultiDiGraph, n: int) -> list[tuple[int, float, float]]:
     """Neighbours of n as (neighbour, unit dx, unit dy), counter-clockwise by angle."""
     nd = road.nodes[n]
@@ -189,13 +192,20 @@ def build_walk_network(road: nx.MultiDiGraph, signalised_nodes: set[int]) -> Wal
 
         for m, ux, uy in arms:
             for side, (px, py), w in (("L", (-uy, ux), w_left[m]), ("R", (uy, -ux), w_right[m])):
-                if (m, side) in inner:
-                    lx, ly = inner[(m, side)]
-                    kind = "corner"
+                end_x, end_y = ux * along[m] + px * w, uy * along[m] + py * w
+                if (m, side) not in inner:
+                    ends[(n, m, side)] = b.node(nx_ + end_x, ny_ + end_y, "sidewalk")
+                    continue
+                cx, cy = inner[(m, side)]
+                corner_node = b.node(nx_ + cx, ny_ + cy, "corner")
+                if cx * ux + cy * uy >= along[m] - ALONG_TOLERANCE_M:
+                    ends[(n, m, side)] = corner_node   # the corner is where this arm's crosswalk lands
                 else:
-                    lx, ly = ux * along[m] + px * w, uy * along[m] + py * w
-                    kind = "sidewalk"
-                ends[(n, m, side)] = b.node(nx_ + lx, ny_ + ly, kind)
+                    # a narrower street's corner nearer the junction than the crosswalk: the crosswalk stays square
+                    # across its arm, and the sidewalk runs on from the corner to its end
+                    end = b.node(nx_ + end_x, ny_ + end_y, "sidewalk")
+                    b.edge(corner_node, end, "sidewalk", width=width[m])
+                    ends[(n, m, side)] = end
 
         for ma, mb, corner in outer:
             a_end, b_end = ends[(n, ma, "L")], ends[(n, mb, "R")]

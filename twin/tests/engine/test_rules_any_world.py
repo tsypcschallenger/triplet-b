@@ -105,10 +105,6 @@ def test_walk_network_keeps_to_the_rules(cross_sections):
     assert _walk_network_breaks(turned_world(cross_sections)) == []
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "engine: where a narrower street joins a junction, the inner corner between it and a wider street "
-    "is nearer the junction than Crosswalk.along_m, and walk_network puts the crosswalk's end on that "
-    "corner, so the crosswalk across the wider street runs askew, on asphalt outside its band (R1, R1c, R1d)"))
 def test_crosswalks_keep_their_band_where_a_narrower_street_joins():
     assert _walk_network_breaks(turned_world(NO_PARKING_ON_1_2)) == []
 
