@@ -2,6 +2,7 @@
 import pytest
 
 from twin.world import scenarios
+from twin.world.anchors import NoAnchor
 from twin.world.map import STATIONS, build_two_blocks_graph, two_blocks_world
 from twin.world.scenario import build_simulation
 from twin.world.spec import Drain, WorldSpec
@@ -33,8 +34,10 @@ def test_each_simulation_gets_its_own_copy_of_the_streets():
     assert world.graph.has_edge(1, 2)
 
 
-def test_the_city_scenario_runs_on_any_world_and_the_staged_ones_on_two_blocks_only():
+def test_every_scenario_runs_on_any_world_that_has_a_place_for_it():
     other = WorldSpec(name="elsewhere", graph=build_two_blocks_graph())
     assert scenarios.build("city", seed=3, world=other).world is other
-    with pytest.raises(ValueError, match="two-block"):
-        scenarios.build("ped-hit", world=other)
+    assert scenarios.build("ped-hit", world=other).world is other
+    no_signals = WorldSpec(name="no signals", graph=build_two_blocks_graph(), signalised_nodes=frozenset())
+    with pytest.raises(NoAnchor):
+        scenarios.build("ped-hit", world=no_signals)
