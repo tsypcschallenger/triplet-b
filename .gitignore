@@ -1,1 +1,4 @@
 .env
+# city packages and the open data cache (see cities/README.md)
+cities/*
+!cities/README.md

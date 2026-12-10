@@ -21,13 +21,14 @@ services:
     environment:
       <<: *partners
       LOG_DIR: /logs # scenario runs leave their log in the triplet's logs/ (R2)
+      TWIN_CITY_DIR: /cities # real cities built from open data (cities/README.md)
       TWIN_BRAIN_API_KEY: ${TWIN_BRAIN_API_KEY:-dev-only-twin-brain-key}
       TWIN_GUARDIAN_API_KEY: ${TWIN_GUARDIAN_API_KEY:-dev-only-twin-guardian-key}
       TWIN_OPERATOR_KEY: ${TWIN_OPERATOR_KEY:-dev-only-operator-key}
       TWIN_SCENARIO: ${TWIN_SCENARIO:-city}
       TWIN_SEED: ${TWIN_SEED:-}
     ports: ["8001:8001"]
-    volumes: ["./logs:/logs"]
+    volumes: ["./logs:/logs", "./cities:/cities"]
     healthcheck:
       test:
         [

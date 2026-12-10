@@ -25,11 +25,15 @@ services:
     <<: *service
     build: .
     ports: ["${TWIN_PORT:-8001}:8001"]
+    volumes:   # replaces the shared list: the Twin alone keeps the cities it builds
+      - ../logs:/logs
+      - ../cities:/cities   # real cities built from open data (cities/README.md)
     healthcheck:
       <<: *python-health
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8001/health', timeout=2)"]
     environment:
       LOG_DIR: /logs
+      TWIN_CITY_DIR: /cities
       GUARDIAN_URL: ${GUARDIAN_URL:-http://mock-guardian:8000}
       BRAIN_URL: ${BRAIN_URL:-http://mock-brain:8000}
       GUARDIAN_INGEST_URL: ${GUARDIAN_INGEST_URL:-}
