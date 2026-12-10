@@ -1,9 +1,21 @@
 import { Edges } from '@react-three/drei'
 import { useEffect, useMemo } from 'react'
+import type { MeshStandardMaterial } from 'three'
 import type { BuildingData } from '../recording/types'
 import { SELECTED_COLOR } from './buildingStyle'
-import { facadeMaterial } from './facadeMaterials'
+import { facadeMaterial, roofMaterial } from './facadeMaterials'
 import { disposeBatches, footprintBatches } from './footprintBatches'
+
+/** A copy of a shared material (same texture) tinted yellow, drawn a hair in front of the merged city. */
+function tinted(base: MeshStandardMaterial): MeshStandardMaterial {
+  const m = base.clone()
+  m.emissive.set(SELECTED_COLOR)
+  m.emissiveIntensity = 0.18
+  m.polygonOffset = true
+  m.polygonOffsetFactor = -1
+  m.polygonOffsetUnits = -1
+  return m
+}
 
 /**
  * The selected footprint building drawn again over the merged city: its walls tinted yellow and outlined,
@@ -13,17 +25,10 @@ export function SelectedFootprint({ building }: { building: BuildingData }) {
   const batches = useMemo(() => footprintBatches([building]), [building])
   const materials = useMemo(
     () =>
-      batches.facades.map((f) => {
-        const m = facadeMaterial(f.look, f.part).clone() // shares the texture
-        m.emissive.set(SELECTED_COLOR)
-        m.emissiveIntensity = 0.18
-        m.polygonOffset = true
-        m.polygonOffsetFactor = -1
-        m.polygonOffsetUnits = -1
-        return m
-      }),
+      batches.facades.map((f) => tinted(facadeMaterial(f.look, f.part))),
     [batches],
   )
+  const roofTint = useMemo(() => tinted(roofMaterial()), [])
   useEffect(
     () => () => {
       disposeBatches(batches)
@@ -31,6 +36,7 @@ export function SelectedFootprint({ building }: { building: BuildingData }) {
     },
     [batches, materials],
   )
+  useEffect(() => () => roofTint.dispose(), [roofTint])
 
   return (
     <group>
@@ -39,6 +45,10 @@ export function SelectedFootprint({ building }: { building: BuildingData }) {
           <Edges color={SELECTED_COLOR} lineWidth={2} />
         </mesh>
       ))}
+      {/* the roof too, so a pitched roof is part of the highlight */}
+      <mesh geometry={batches.roofs.geometry} material={roofTint}>
+        <Edges color={SELECTED_COLOR} lineWidth={2} />
+      </mesh>
     </group>
   )
 }
