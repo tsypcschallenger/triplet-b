@@ -293,3 +293,19 @@ Units followed lights and queued behind cars. Time from dispatch to arrival, mea
 The `car-crash` ambulance got slower by 5 s; the cause was not traced (possibly the slowing for crosswalks with people near them).
 Hits by units over 24 stress runs, most with every pedestrian ignoring signals: 0 (4550 unit-seconds). A larger sweep of 120 runs was not repeated on the final code.
 Body overlaps with other vehicles remain, 87 ticks over 12 full-city runs, shallow brushes in dense traffic.
+
+## Crashes on real streets (2026-12-10)
+
+In a generated city (Tunis, 1 km2, 32 cars, 100 pedestrians, 3 minutes, 8 seeds) cars hit pedestrians and each other about once a run with nobody reckless, and 3 of 8 runs had a second crash into the wreck of the first.
+Causes found by classifying every accident: cars cutting the sidewalk corner of a turn on a 3 m street (a pedestrian walking there is hit by the flank, 15 of 18 accidents at no risk), the same cars swinging a metre wide on the way out, hairpin turns a car cannot follow (3 of the remaining 4 pedestrian hits), two lanes merging into one street inside a junction, a lane change on the curve of a node, a pedestrian stepping in front of the tail of a car that had just turned, and cars driving into wrecks standing in junctions (cascades).
+
+| 8 seeds, 180 s, accidents per run | Before | After |
+|---|---|---|
+| no reckless road users, every junction signalised | 0.88 | 0 |
+| ... with real signals at 40% of the junctions | 0.63 | 0 |
+| default risks (0.1), every junction signalised | 1.38 | 0.25 |
+| ... with real signals at 40% of the junctions | 2.88 | 0.25 |
+
+The two-block map is unchanged frame for frame (the staged scenarios, and 120 s of five longer runs with 5 to 46 cars).
+`tools/check_rules.py` now stops a junction box where the corner of a square of the two streets' widths would end: streets that meet at a shallow angle overlapped along a sliver 16 m long, so cars waiting at their stop line counted as standing in the junction (R5: 28566 ticks over 8 runs, 3025 after; the rest are cars queued behind a wreck).
+R6 (not crashes, 36 and 54 ticks over 8 runs): a car pulling out of a parking bay brushes the car parked behind it by 0.1 m. Not fixed.

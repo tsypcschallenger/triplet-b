@@ -19,14 +19,20 @@ import math
 from dataclasses import dataclass
 
 TURN_ZONE_M = 8.0          # about where the intersection square starts (kerb line of the cross street)
+MIN_TURN_ZONE_M = 3.0      # a car (rear axle radius 3.9 m at full lock) cannot follow a tighter corner
 ZONE_MAX_EDGE_SHARE = 0.45  # on short edges, keep the zones at both ends from overlapping
 SAMPLES = 24               # arc-length table resolution
 
 Point = tuple[float, float]
 
 
-def turn_zone(len_in: float, len_out: float) -> float:
-    return min(TURN_ZONE_M, ZONE_MAX_EDGE_SHARE * len_in, ZONE_MAX_EDGE_SHARE * len_out)
+def turn_zone(len_in: float, len_out: float, square_reach: float = TURN_ZONE_M) -> float:
+    """Metres either side of the node where the drawn path leaves the lane. `square_reach` is how far
+    the intersection square reaches from the node (the kerb line of the widest street there): on narrow
+    streets the square is small, and a path that starts further out cuts the corner over the kerb,
+    where pedestrians walk. The two-block map's square is TURN_ZONE_M, so it keeps that."""
+    reach = min(TURN_ZONE_M, max(MIN_TURN_ZONE_M, square_reach))
+    return min(reach, ZONE_MAX_EDGE_SHARE * len_in, ZONE_MAX_EDGE_SHARE * len_out)
 
 
 def _corner(p0: Point, d0: Point, p2: Point, d2: Point) -> Point:

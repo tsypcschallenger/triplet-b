@@ -6,10 +6,20 @@ would allow u -> v -> u: a U-turn inside a 5 m lane, which a 2.7 m wheelbase car
 cannot steer (minimum turning radius about 3.9 m). So routes are searched on the
 edge graph instead: one node per directed edge (u, v), linked to (v, w) for every
 w != u. A U-turn is kept only where it is the only way on (a dead end).
+A hairpin (a turn through more than SHARP_TURN_DEG, such as a Y junction taken the wrong way
+round) is nearly as bad: a car cannot follow it within a 3 m lane and swings across the corner
+and the oncoming lane. It stays possible, for one-way streets that need it, but costs
+SHARP_TURN_PENALTY_S, so routes avoid it where another way exists.
 """
 from __future__ import annotations
 
+import math
+
 import networkx as nx
+
+SHARP_TURN_DEG = 110.0
+SHARP_TURN_PENALTY_S = 120.0
+U_TURN_DEG = 170.0   # a turn this sharp is the dead-end turn round, not a hairpin
 
 Edge = tuple[int, int]
 
@@ -22,8 +32,18 @@ def build_turn_graph(road: nx.MultiDiGraph) -> nx.DiGraph:
         onward = [w for w in road.successors(v) if w != v]
         allowed = [w for w in onward if w != u] or onward  # dead end: turning round is the only way
         for w in allowed:
-            turns.add_edge((u, v), (v, w), weight=road.get_edge_data(v, w)[0].get("travel_time", 1.0))
+            cost = road.get_edge_data(v, w)[0].get("travel_time", 1.0) + _hairpin_penalty(road, u, v, w)
+            turns.add_edge((u, v), (v, w), weight=cost)
     return turns
+
+
+def _hairpin_penalty(road: nx.MultiDiGraph, u: int, v: int, w: int) -> float:
+    """SHARP_TURN_PENALTY_S for a turn u -> v -> w through more than SHARP_TURN_DEG (but not a U-turn)."""
+    a, b, c = road.nodes[u], road.nodes[v], road.nodes[w]
+    d0 = (b["x"] - a["x"], b["y"] - a["y"])
+    d1 = (c["x"] - b["x"], c["y"] - b["y"])
+    turn = abs(math.degrees(math.atan2(d0[0] * d1[1] - d0[1] * d1[0], d0[0] * d1[0] + d0[1] * d1[1])))
+    return SHARP_TURN_PENALTY_S if SHARP_TURN_DEG < turn < U_TURN_DEG else 0.0
 
 
 def route_between(
