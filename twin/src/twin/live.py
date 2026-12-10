@@ -115,11 +115,23 @@ class LiveRunner:
                 raise ValueError("action must be pause, resume, speed, reset or load")
         return self.status()
 
+    async def load_world(self, world, scenario: str | None = None) -> dict[str, Any]:
+        """Run another city (a WorldSpec) from now on: a new run, like a reset; viewers fetch /live/map again."""
+        async with self._lock:
+            self.city.load_world(world, scenario)
+            self.paused = False
+            self.engine_error, self._failed_ticks = None, 0
+            self.events.emit("live_city_loaded", f"live run {self.city.run_id}: city {world.name}",
+                             run_id=self.city.run_id, scenario=self.city.scenario_name, world=world.name)
+            self._publish("reset", {"instance": self.instance, "run_id": self.city.run_id,
+                                    "scenario": self.city.scenario_name})
+        return self.status()
+
     def status(self) -> dict[str, Any]:
         return {"instance": self.instance, "run_id": self.city.run_id, "scenario": self.city.scenario_name,
                 "seed": self.city.seed, "sim_time_s": self.city.sim_time, "paused": self.paused, "speed": self.speed,
                 "engine_error": self.engine_error, "scenarios": list(self.city.SCENARIOS),
-                "params": self.city.params_dict()}
+                "params": self.city.params_dict(), "world": getattr(getattr(self.city, "world", None), "name", None)}
 
     # ---- streaming ----------------------------------------------------------------------
 
