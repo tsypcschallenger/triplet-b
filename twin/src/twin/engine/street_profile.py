@@ -40,7 +40,10 @@ def _either_way(graph: nx.MultiDiGraph, u: int, v: int) -> dict:
 
 
 def is_oneway(graph: nx.MultiDiGraph, u: int, v: int) -> bool:
-    return bool(_edge(graph, u, v).get("oneway")) or not graph.has_edge(v, u)
+    """A street with an edge one way only, or tagged one-way; also asked from its far end."""
+    if not (graph.has_edge(u, v) and graph.has_edge(v, u)):
+        return True
+    return bool(_edge(graph, u, v).get("oneway"))
 
 
 def lane_width(graph: nx.MultiDiGraph, u: int, v: int) -> float:
@@ -60,7 +63,7 @@ def sidewalk_width(graph: nx.MultiDiGraph, u: int, v: int) -> float:
 
 def driving_outer_offset(graph: nx.MultiDiGraph, u: int, v: int) -> float:
     """Outer edge of the driving lanes of edge u->v (right of travel)."""
-    lanes = _edge(graph, u, v).get("lanes", 1)
+    lanes = _either_way(graph, u, v).get("lanes", 1)
     median = 0.0 if is_oneway(graph, u, v) else lanes / 2.0
     return (median + lanes / 2.0) * lane_width(graph, u, v)
 
