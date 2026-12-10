@@ -121,7 +121,8 @@ class NodeArea:
     the bands overlap and pave the inner corner themselves; on the outer side of a turn (a gap of
     more than 180 degrees between consecutive streets) the paving, and the sidewalk, reach on to
     where the two kerb lines (building lines) meet: that lobe, behind both streets, is added here.
-    A junction's box is the asphalt where two streets that are not in line cross."""
+    A junction's box is the asphalt where two streets that are not in line cross, as far out as the corner
+    of a square of their two widths (_box_radius)."""
     node: int
     x: float
     y: float
@@ -146,7 +147,15 @@ class NodeArea:
 
     def in_box(self, x: float, y: float) -> bool:
         inside = self._inside(x, y, 2, 0.0, strict=True)
-        return self.junction and any(inside[i] and inside[j] for i, j in self.crossings)
+        away = math.hypot(x - self.x, y - self.y)
+        return self.junction and any(inside[i] and inside[j] and away <= self._box_radius(i, j) for i, j in self.crossings)
+
+    def _box_radius(self, i: int, j: int) -> float:
+        """How far from the node two crossing bands count as its box. Streets that meet at a shallow angle
+        overlap along a long sliver (a 13 degree bend of a real street: 16 m), which is the bend, not a
+        junction; the box is as far out as the corner of the square two streets of these widths make at right
+        angles. (At right angles, as on the two-block map, that is the whole overlap.)"""
+        return math.hypot(max(self.arms[i][2]), max(self.arms[j][2])) + 1e-6
 
     def inside_building_line(self, x: float, y: float, radius: float) -> bool:
         inside = self._inside(x, y, 3, radius, strict=False)
