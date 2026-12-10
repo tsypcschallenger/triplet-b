@@ -19,6 +19,7 @@ from shapely import affinity
 
 from twin.citygen.area import crs_origin, window_lonlat
 from twin.citygen.fetch.common import FetchError, configure_osmnx, outline_of, overpass_servers, point_of, to_local_frame
+from twin.citygen.kinds import normalise_colour
 from twin.citygen.types import Area, Point, RawBuilding, RawPlace, RawStreets
 
 SIGNAL_SNAP_M = 25.0     # a light this close to a junction belongs to it (OSM often tags the stop line, not the node)
@@ -181,6 +182,12 @@ def _text(value: Any) -> str | None:
     return str(value)
 
 
+def _roof_shape(value: Any) -> str | None:
+    """The roof:shape tag lower-cased; None when missing."""
+    text = _text(value)
+    return text.strip().lower() or None if text else None
+
+
 def _source_id(index: Any) -> str | None:
     """OSMnx indexes features by (element, id), e.g. ("way", 123) -> "way/123"."""
     if isinstance(index, tuple) and len(index) == 2:
@@ -205,7 +212,8 @@ def buildings(area: Area) -> list[RawBuilding]:
     gdf = _features(area, {"building": True}, "buildings")
     out = []
     for idx, geom, tags in zip(gdf.index, _local_geoms(gdf, area),
-                               _rows(gdf, ("building", "height", "building:levels", "name"))):
+                               _rows(gdf, ("building", "height", "building:levels", "name", "roof:shape",
+                                           "roof:colour", "building:colour"))):
         ring = outline_of(geom)
         if ring is None:
             continue
@@ -213,7 +221,9 @@ def buildings(area: Area) -> list[RawBuilding]:
         out.append(RawBuilding(outline=ring, source="osm", height_m=parse_height(tags.get("height")),
                                floors=parse_floors(tags.get("building:levels")),
                                kind=None if kind == "yes" else kind, name=_text(tags.get("name")),
-                               source_id=_source_id(idx)))
+                               source_id=_source_id(idx), roof_shape=_roof_shape(tags.get("roof:shape")),
+                               roof_color=normalise_colour(tags.get("roof:colour")),
+                               facade_color=normalise_colour(tags.get("building:colour"))))
     return out
 
 
