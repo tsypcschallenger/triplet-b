@@ -131,6 +131,9 @@ class EngineCity:
             section["geo"] = {"lat": self.world.geo.lat, "lon": self.world.geo.lon, "crs": self.world.geo.crs}
         if self.world.attribution:
             section["attribution"] = self.world.attribution
+        if self.world.ground:   # flat areas under the city: [{kind, outline [[x, y]...], name?}]
+            section["ground"] = [{"kind": g.kind, "outline": [[round(x, 2), round(y, 2)] for x, y in g.outline],
+                                  **({"name": g.name} if g.name else {})} for g in self.world.ground]
         return {"dt": self.dt, "map": section}
 
     def units(self) -> list[dict[str, Any]]:

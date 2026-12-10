@@ -21,7 +21,7 @@ import networkx as nx
 
 from twin.engine.buildings import Building
 from twin.engine.stations import Station
-from twin.world.spec import Drain, GeoOrigin, WorldSpec, ZoneArea
+from twin.world.spec import Drain, GeoOrigin, GroundArea, WorldSpec, ZoneArea
 
 FORMAT_VERSION = 1
 CITY_DIR_ENV = "TWIN_CITY_DIR"
@@ -81,16 +81,21 @@ def graph_from_dict(data: dict) -> nx.MultiDiGraph:
 
 # ---- the rest of the world --------------------------------------------------------------------
 
+_BUILDING_DETAILS = ("kind", "name", "height_source", "roof_shape", "roof_colour", "facade_colour")
+
+
 def _building(d: dict) -> Building:
     return Building(id=d["id"], x=d["x"], y=d["y"], width=d["width"], depth=d["depth"], height=d["height"],
                     street=tuple(d["street"]), front=tuple(d["front"]),
-                    footprint=tuple(tuple(p) for p in d["footprint"]))
+                    footprint=tuple(tuple(p) for p in d["footprint"]), **{k: d.get(k) for k in _BUILDING_DETAILS})
 
 
 def _building_dict(b: Building) -> dict:
     # full precision: rounding moved fronts off their street corridors on a reload
-    return {"id": b.id, "x": b.x, "y": b.y, "width": b.width, "depth": b.depth, "height": b.height,
-            "street": list(b.street), "front": list(b.front), "footprint": [list(p) for p in b.footprint]}
+    out = {"id": b.id, "x": b.x, "y": b.y, "width": b.width, "depth": b.depth, "height": b.height,
+           "street": list(b.street), "front": list(b.front), "footprint": [list(p) for p in b.footprint]}
+    out.update({k: getattr(b, k) for k in _BUILDING_DETAILS if getattr(b, k) is not None})
+    return out
 
 
 def world_to_dict(world: WorldSpec) -> dict:
@@ -106,6 +111,7 @@ def world_to_dict(world: WorldSpec) -> dict:
         "zones": [{"id": z.id, "name": z.name, "outline": [list(p) for p in z.outline], "exit": z.exit,
                    "adjacent": list(z.adjacent)} for z in world.zones],
         "geo": None if world.geo is None else {"lat": world.geo.lat, "lon": world.geo.lon, "crs": world.geo.crs},
+        "ground": [{"kind": g.kind, "outline": [list(p) for p in g.outline], "name": g.name} for g in world.ground],
         "attribution": world.attribution,
         "meta": world.meta,
     }
@@ -128,6 +134,8 @@ def world_from_dict(data: dict) -> WorldSpec:
         signalised_nodes=None if signals is None else frozenset(signals),
         zones=tuple(ZoneArea(id=z["id"], name=z["name"], outline=tuple(tuple(p) for p in z["outline"]), exit=z["exit"],
                              adjacent=tuple(z["adjacent"])) for z in data["zones"]),
+        ground=tuple(GroundArea(kind=g["kind"], outline=tuple(tuple(p) for p in g["outline"]), name=g.get("name"))
+                     for g in data.get("ground", [])),
         geo=None if geo is None else GeoOrigin(lat=geo["lat"], lon=geo["lon"], crs=geo["crs"]),
         attribution=data["attribution"],
         meta=data["meta"],
