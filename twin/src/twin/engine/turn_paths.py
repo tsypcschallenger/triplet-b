@@ -31,12 +31,21 @@ def turn_zone(len_in: float, len_out: float) -> float:
 
 def _corner(p0: Point, d0: Point, p2: Point, d2: Point) -> Point:
     """Where the line through p0 along d0 meets the line through p2 along d2;
-    the midpoint if they are (nearly) parallel, e.g. going straight on."""
+    the midpoint if they are (nearly) parallel, e.g. going straight on. Also the midpoint
+    on a slight bend (less than a right angle) where they meet farther from it than p0 is
+    from p2: on a real street that bends by a fraction of a degree where its lane width or
+    lane count changes, the two lane lines meet hundreds of metres away, and a curve
+    through there runs backwards. (At a hairpin the corner is rightly far from p0 and p2.)"""
+    mid = (p0[0] + p2[0]) / 2, (p0[1] + p2[1]) / 2
     cross = d0[0] * d2[1] - d0[1] * d2[0]
     if abs(cross) < 1e-6:
-        return (p0[0] + p2[0]) / 2, (p0[1] + p2[1]) / 2
+        return mid
     a = ((p2[0] - p0[0]) * d2[1] - (p2[1] - p0[1]) * d2[0]) / cross
-    return p0[0] + d0[0] * a, p0[1] + d0[1] * a
+    corner = p0[0] + d0[0] * a, p0[1] + d0[1] * a
+    slight = d0[0] * d2[0] + d0[1] * d2[1] > 0.0
+    if slight and math.hypot(corner[0] - mid[0], corner[1] - mid[1]) > math.hypot(p2[0] - p0[0], p2[1] - p0[1]):
+        return mid
+    return corner
 
 
 @dataclass(frozen=True)
