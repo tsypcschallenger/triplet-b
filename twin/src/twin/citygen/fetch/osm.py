@@ -18,7 +18,7 @@ import numpy as np
 from shapely import affinity
 
 from twin.citygen.area import crs_origin, window_lonlat
-from twin.citygen.fetch.common import FetchError, outline_of, point_of, to_local_frame, configure_osmnx
+from twin.citygen.fetch.common import FetchError, configure_osmnx, outline_of, overpass_servers, point_of, to_local_frame
 from twin.citygen.types import Area, Point, RawBuilding, RawPlace, RawStreets
 
 SIGNAL_SNAP_M = 25.0     # a light this close to a junction belongs to it (OSM often tags the stop line, not the node)
@@ -51,15 +51,21 @@ def _call(what: str, request: Callable[[], T], *, empty: T | None = None) -> T:
     import requests
     from osmnx._errors import InsufficientResponseError, ResponseStatusCodeError
 
+    import osmnx as ox
+
     configure_osmnx()
-    try:
-        return request()
-    except InsufficientResponseError as e:
-        if empty is not None:
-            return empty
-        raise FetchError(f"OpenStreetMap has no {what} here") from e
-    except (requests.exceptions.RequestException, ResponseStatusCodeError) as e:
-        raise FetchError(f"could not fetch {what} from OpenStreetMap: {e}") from e
+    failures: list[str] = []
+    for server in overpass_servers():   # the next server when one is full or down
+        ox.settings.overpass_url = server
+        try:
+            return request()
+        except InsufficientResponseError as e:
+            if empty is not None:
+                return empty
+            raise FetchError(f"OpenStreetMap has no {what} here") from e
+        except (requests.exceptions.RequestException, ResponseStatusCodeError) as e:
+            failures.append(f"{server}: {e}")
+    raise FetchError(f"could not fetch {what} from OpenStreetMap: " + "; ".join(failures))
 
 
 def _features(area: Area, tags: dict, what: str, margin_m: float = 0.0) -> gpd.GeoDataFrame:

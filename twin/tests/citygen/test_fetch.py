@@ -284,7 +284,7 @@ def test_fetch_tunis_for_real(area):
 def test_osmnx_caches_in_the_city_directory_and_its_servers_can_be_changed(tmp_path, monkeypatch):
     import osmnx as ox
 
-    from twin.citygen.fetch.common import USER_AGENT, configure_osmnx
+    from twin.citygen.fetch.common import USER_AGENT, configure_osmnx, overpass_servers
     saved = (ox.settings.cache_folder, ox.settings.overpass_url, ox.settings.http_user_agent)
     monkeypatch.setenv("TWIN_CITY_DIR", str(tmp_path))
     monkeypatch.setenv("TWIN_OVERPASS_URL", "https://overpass.example/api/")
@@ -292,6 +292,7 @@ def test_osmnx_caches_in_the_city_directory_and_its_servers_can_be_changed(tmp_p
         configure_osmnx()
         assert ox.settings.cache_folder == str(tmp_path / ".cache" / "osmnx")
         assert ox.settings.overpass_url == "https://overpass.example/api"
+        assert overpass_servers() == ["https://overpass.example/api"]
         assert ox.settings.http_user_agent == USER_AGENT
     finally:
         ox.settings.cache_folder, ox.settings.overpass_url, ox.settings.http_user_agent = saved
@@ -311,3 +312,28 @@ def test_connecting_gives_up_on_a_dead_address_quickly_but_reading_keeps_its_tim
     connection.create_connection(("example.org", 443), 3)
     connection.create_connection(("example.org", 443), socket._GLOBAL_DEFAULT_TIMEOUT)
     assert seen == [common.CONNECT_TIMEOUT_S, 3, common.CONNECT_TIMEOUT_S]
+
+
+def test_a_request_goes_to_the_next_overpass_server_when_one_is_down(monkeypatch):
+    import osmnx as ox
+    import requests
+
+    from twin.citygen.fetch import osm
+    from twin.citygen.fetch.common import FetchError
+    monkeypatch.setenv("TWIN_OVERPASS_URL", "https://one.example/api, https://two.example/api")
+    tried = []
+
+    def request():
+        tried.append(ox.settings.overpass_url)
+        if len(tried) == 1:
+            raise requests.exceptions.ConnectionError("at capacity")
+        return "answer"
+
+    saved = ox.settings.overpass_url
+    try:
+        assert osm._call("streets", request) == "answer"
+        assert tried == ["https://one.example/api", "https://two.example/api"]
+        with pytest.raises(FetchError, match="one.example.*two.example"):
+            osm._call("streets", lambda: (_ for _ in ()).throw(requests.exceptions.Timeout("slow")))
+    finally:
+        ox.settings.overpass_url = saved
