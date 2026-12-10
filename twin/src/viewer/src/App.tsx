@@ -1,3 +1,4 @@
+import { Globe2 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { PlaybackClock } from './playback/clock'
 import type { Recording } from './recording/types'
@@ -12,6 +13,8 @@ import { CityScene } from './scene/CityScene'
 import { highlightOf } from './scene/placeLabels'
 import { CivilianDrawer } from './ui/CivilianDrawer'
 import { useAgents } from './ui/useAgents'
+import { CityPicker } from './globe/CityPicker'
+import { LoadingScreen } from './globe/LoadingScreen'
 import { TimelinePage } from './timeline/TimelinePage'
 
 const pickCars = (f: Recording['frames'][number]) => f.cars
@@ -131,7 +134,7 @@ function RecordedApp() {
 }
 
 /** The Twin's engine running now, streamed through the /twin proxy. */
-function LiveApp() {
+function LiveApp({ onFrames, quiet = false }: { onFrames?: () => void; quiet?: boolean }) {
   const state = useLiveRecording()
   const [hasFrames, setHasFrames] = useState(false)
   const recording = state.status === 'ready' ? state.recording : null
@@ -142,25 +145,63 @@ function LiveApp() {
     const id = window.setInterval(() => {
       if (recording.frames.length > 1) {
         setHasFrames(true)
+        onFrames?.()
         window.clearInterval(id)
       }
     }, 100)
     return () => window.clearInterval(id)
-  }, [recording])
+  }, [recording, onFrames])
 
   const problem = state.status === 'connecting' ? state.problem : null
   return (
     <LiveProvider>
       {state.status === 'ready' && hasFrames ? (
         <Viewer key={state.runKey} recording={state.recording} live streamDown={!state.connected} />
-      ) : (
+      ) : quiet ? null : (
         <p className="message">{problem ? `Waiting for the Twin, retrying (${problem})` : 'Connecting to the Twin...'}</p>
       )}
     </LiveProvider>
   )
 }
 
+/** Which city the Twin was last given from this tab: a reload goes straight back to the simulation. */
+const CITY_KEY = 'twin.city'
+
+/** The live Twin behind the city picker: choose a city on the globe, wait while it is prepared, then the simulation. */
+function LiveFlow() {
+  const [cityName, setCityName] = useState<string | null>(() => sessionStorage.getItem(CITY_KEY))
+  const [running, setRunning] = useState(cityName !== null)
+  const backToGlobe = () => {
+    sessionStorage.removeItem(CITY_KEY)
+    setRunning(false)
+    setCityName(null)
+  }
+
+  if (cityName === null) {
+    return (
+      <CityPicker
+        onPrepared={(name) => {
+          sessionStorage.setItem(CITY_KEY, name)
+          setCityName(name)
+        }}
+      />
+    )
+  }
+  return (
+    <>
+      <LiveApp quiet onFrames={() => setRunning(true)} />
+      {!running && <LoadingScreen cityName={cityName} progress={{ stage: 'start', step: null, overall: 1, reused: true }} onBack={backToGlobe} />}
+      {running && (
+        <button type="button" className="change-city" onClick={backToGlobe}>
+          <Globe2 size={15} />
+          Change city
+        </button>
+      )}
+    </>
+  )
+}
+
 export function App() {
   if (window.location.pathname === '/timeline') return <TimelinePage />
-  return new URLSearchParams(window.location.search).has('rec') ? <RecordedApp /> : <LiveApp />
+  return new URLSearchParams(window.location.search).has('rec') ? <RecordedApp /> : <LiveFlow />
 }

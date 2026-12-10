@@ -1,0 +1,418 @@
+/* The city picker and its loading screen: a dark Earth with the same rounded, friendly look as the HUD. */
+
+.picker,
+.loading-screen {
+  --ink: #eef3ff;
+  --muted: #9fb0d6;
+  --panel: rgba(14, 22, 44, 0.86);
+  --line: rgba(160, 185, 235, 0.22);
+  --accent: #7cf0c9;
+  --warn: #ff7a1a;
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  color: var(--ink);
+  font: 14px/1.4 ui-rounded, 'SF Pro Rounded', 'Nunito', 'Segoe UI Rounded', system-ui, sans-serif;
+}
+
+.picker {
+  background: #050914;
+}
+
+.picker canvas {
+  display: block;
+}
+
+.picker-title {
+  position: absolute;
+  top: 20px;
+  left: 24px;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  pointer-events: none;
+}
+
+.picker-title h1 {
+  margin: 0;
+  font-size: 22px;
+}
+
+.picker-title p {
+  margin: 2px 0 0;
+  color: var(--muted);
+}
+
+.picker-jump {
+  position: absolute;
+  top: 20px;
+  right: 24px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+}
+
+.picker-jump select,
+.picker button {
+  font: inherit;
+}
+
+.picker-jump select {
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 7px 10px;
+  max-width: 220px;
+}
+
+.globe-label {
+  transform: translateY(-26px);
+  padding: 5px 10px;
+  border-radius: 10px;
+  background: rgba(255, 122, 26, 0.95);
+  color: #fff;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+}
+
+.globe-label span {
+  margin-left: 6px;
+  font-weight: 500;
+  opacity: 0.85;
+}
+
+/* ---- the chosen city ---- */
+
+.picker-card {
+  position: absolute;
+  top: 80px;
+  right: 24px;
+  width: min(340px, calc(100vw - 48px));
+  box-sizing: border-box;
+  padding: 20px;
+  border-radius: 20px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(8px);
+  animation: card-in 0.25s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+}
+
+.picker-card h2,
+.loading-box h2 {
+  margin: 0 0 12px;
+  font-size: 28px;
+}
+
+.picker-kicker {
+  margin: 0 0 2px;
+  color: var(--accent);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-size: 12px;
+}
+
+.picker-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.picker-facts {
+  margin: 0 0 14px;
+  display: grid;
+  gap: 8px;
+}
+
+.picker-facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.picker-facts dt {
+  color: var(--muted);
+}
+
+.picker-facts dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+}
+
+.picker-window {
+  margin: 0 0 14px;
+  padding: 0;
+  border: 0;
+}
+
+.picker-window legend {
+  padding: 0;
+  margin-bottom: 6px;
+  color: var(--muted);
+}
+
+.picker-window [role='radiogroup'] {
+  display: flex;
+  gap: 6px;
+}
+
+.picker-window button {
+  flex: 1;
+  padding: 7px 0;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.picker-window button.on {
+  background: var(--accent);
+  color: #06241a;
+  border-color: var(--accent);
+  font-weight: 700;
+}
+
+.picker-window p {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.picker-what {
+  margin: 0 0 16px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.picker-proceed {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px;
+  border: 0;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #7cf0c9, #5aa8ff);
+  color: #06182a;
+  font-size: 16px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.15s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+.picker-proceed:hover {
+  transform: scale(1.03);
+}
+
+.picker-foot {
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  bottom: 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 12px;
+  pointer-events: none;
+}
+
+.picker-foot button {
+  pointer-events: auto;
+}
+
+.picker button.quiet,
+.loading-screen button.quiet {
+  padding: 6px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.picker button.quiet:hover,
+.loading-screen button.quiet:hover {
+  color: var(--ink);
+}
+
+/* ---- preparing the city ---- */
+
+.loading-screen {
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 50% 35%, #12254a, #050914 70%);
+}
+
+.loading-box {
+  width: min(460px, calc(100vw - 48px));
+}
+
+.loading-bar {
+  height: 10px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.loading-bar div {
+  height: 100%;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #7cf0c9, #5aa8ff);
+  transition: width 0.6s ease;
+}
+
+.loading-bar div.failed {
+  background: var(--warn);
+}
+
+.loading-time {
+  margin: 6px 0 16px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.loading-steps {
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.loading-steps li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+}
+
+.loading-steps li.done {
+  color: var(--ink);
+}
+
+.loading-steps li.done svg {
+  color: var(--accent);
+}
+
+.loading-steps li.running {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.loading-steps li.failed {
+  color: var(--warn);
+  font-weight: 700;
+}
+
+.loading-steps .dot {
+  width: 16px;
+  height: 16px;
+  display: grid;
+  place-items: center;
+}
+
+.loading-steps .dot::after {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.5;
+}
+
+.spin {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.loading-failure {
+  padding: 14px;
+  border-radius: 14px;
+  background: rgba(255, 122, 26, 0.12);
+  border: 1px solid rgba(255, 122, 26, 0.5);
+}
+
+.loading-failure p {
+  margin: 6px 0 12px;
+  color: var(--ink);
+  word-break: break-word;
+}
+
+.loading-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.loading-actions button:not(.quiet) {
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--accent);
+  color: #06241a;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+/* ---- back to the globe, once the Twin runs ---- */
+
+.change-city {
+  position: fixed;
+  top: 64px;
+  left: 16px;
+  z-index: 11;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.9);
+  color: #1f2540;
+  font: 600 13px ui-rounded, 'Nunito', system-ui, sans-serif;
+  box-shadow: 0 4px 12px rgba(31, 37, 64, 0.2);
+  cursor: pointer;
+}
+
+@media (max-width: 720px) {
+  .picker-card {
+    top: auto;
+    bottom: 56px;
+    right: 24px;
+  }
+
+  .picker-title p {
+    display: none;
+  }
+}
