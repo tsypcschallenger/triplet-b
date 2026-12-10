@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CIVIS Incident Desk</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 74rem; margin: 2rem auto; padding: 0 1rem; color: #192126; }
+  table { border-collapse: collapse; width: 100%; margin-bottom: 1rem; }
+  th, td { border-bottom: 1px solid #c8d1d8; padding: .45rem; text-align: left; vertical-align: top; }
+  input, select, button { font: inherit; padding: .35rem .6rem; }
+  input { max-width: 100%; }
+  pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+  details { margin: .5rem 0 1rem; }
+  #status { color: #394b57; }
+</style>
+<main>
+  <h1>CIVIS Incident Desk</h1>
+  <p id="status" role="status">Enter a Brain caller key to load the current Twin run.</p>
+  <form id="access" autocomplete="off">
+    <label>Brain caller key <input id="key" type="password" size="34" required></label>
+    <button>Refresh</button>
+  </form>
+  <h2>Response assessments</h2>
+  <div id="incidents"></div>
+  <h2>Area trends</h2>
+  <div id="areas"></div>
+</main>
+<script>
+  const byId = id => document.getElementById(id);
+  const el = (tag, value) => {
+    const e = document.createElement(tag);
+    if (value !== undefined) e.textContent = value;
+    return e;
+  };
+  function table(headings, rows) {
+    const t = el('table');
+    const header = t.createTHead().insertRow();
+    headings.forEach(v => header.append(el('th', v)));
+    const body = t.createTBody();
+    rows.forEach(row => {
+      const tr = body.insertRow();
+      row.forEach(value => tr.append(el('td', value ?? '')));
+    });
+    return t;
+  }
+  async function request(path, body) {
+    const headers = {Authorization: `Bearer ${byId('key').value}`};
+    if (body) headers['Content-Type'] = 'application/json';
+    const response = await fetch(path, {headers, method: body ? 'POST' : 'GET', body: body && JSON.stringify(body)});
+    const json = await response.json();
+    if (!response.ok) throw new Error(json.detail || `HTTP ${response.status}`);
+    return json;
+  }
+  function choices(assessment) {
+    const rows = assessment?.responses || [];
+    return rows.length ? rows.map(r => `${r.action}${r.params.unit_type ? ' (' + r.params.unit_type + ')' : ''} · ${r.status}`).join('\n') : 'No response proposed.';
+  }
+  function incidentPanel(incident) {
+    const panel = el('details');
+    panel.append(el('summary', `${incident.incident_id} · ${incident.assessment.location ?? 'unresolved zone'} · ${incident.assessment.lifecycle}`));
+    panel.append(table(['Objective'], incident.assessment.objectives.map(o => [o.goal])));
+    panel.append(table(['Response', 'Target', 'Unit', 'Status', 'Reason'], incident.responses.map(r => [
+      r.action, r.actuator_id, r.resource_id, r.status, r.reasons.join(' ')
+    ])));
+    panel.append(table(['Finding', 'Reason', 'Evidence ID'], [...incident.assessment.findings, ...incident.assessment.excluded]
+      .map(r => [r.code, r.reason, r.reading_ids.map(id => id.slice(0, 12)).join(', ')])));
+    panel.append(table(['Pending check', 'What would resolve it'], incident.assessment.conditions_for_reconsideration
+      .map(r => [r.code, r.condition])));
+    if (incident.reports.length) {
+      const options = el('select');
+      options.setAttribute('aria-label', 'Reading to remove from the comparison');
+      for (const report of incident.reports) {
+        const option = el('option', `${report.source} · ${report.sensor_id} #${report.sequence_no}`);
+        option.value = report.reading_id;
+        options.append(option);
+      }
+      const button = el('button', 'Compare without this reading');
+      const output = el('pre');
+      output.setAttribute('role', 'status');
+      button.onclick = async () => {
+        button.disabled = true;
+        try {
+          const result = await request(`/phase2/decisions/${encodeURIComponent(incident.decision_id)}/compare`,
+            {without_reading_ids: [options.value]});
+          const changes = result.other_incidents_changed.map(r => `${r.incident_id}\n${choices({responses: r.after})}`);
+          output.textContent = `Current response options\n${choices(result.original)}\n\nWithout that reading\n${choices(result.comparison)}`
+            + (changes.length ? `\n\nOther incidents affected\n${changes.join('\n')}` : '');
+        } catch (error) { output.textContent = error.message; }
+        finally { button.disabled = false; }
+      };
+      panel.append(options, ' ', button, output);
+    }
+    return panel;
+  }
+  byId('access').onsubmit = async event => {
+    event.preventDefault();
+    const button = event.target.querySelector('button');
+    button.disabled = true;
+    try {
+      const data = await request('/phase2/status');
+      byId('status').textContent = `Run ${data.run_id ?? 'pending'} · Twin ${data.twin} · Guardian ${data.guardian} · execution blocked`;
+      byId('incidents').replaceChildren(...(data.incidents.length ? data.incidents.map(incidentPanel) : [el('p', 'No current incident reports.')]));
+      const rows = data.area_assessments.map(r => [r.zone_id, r.sensor_id, r.condition,
+        r.delta === undefined ? `${r.value} ${r.unit}` : `${r.delta} ${r.unit} over ${r.elapsed_seconds} s`]);
+      byId('areas').replaceChildren(rows.length ? table(['Zone', 'Source', 'Trend', 'Observed change'], rows) : el('p', 'No current trends.'));
+    } catch (error) {
+      byId('status').textContent = error.message;
+      byId('incidents').replaceChildren();
+      byId('areas').replaceChildren();
+    } finally { button.disabled = false; }
+  };
+</script>
+</html>
