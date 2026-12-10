@@ -10,6 +10,8 @@ Operator  : POST /live/control, POST /scenarios/{id}/run, GET /scenarios, GET /s
             GET /timeline (ground truth included),
             POST /simulators/ignite_fire (set a building on fire)
             POST /simulators/flood_street (block a street's drain and bring a downpour over it)
+Cities    : POST /cities/search, POST /cities/builds, GET /cities/builds/{id}, GET /cities, POST /cities/{slug}/load
+            (any real city, built from open data: see cities_api.py and twin/citygen)
 """
 from __future__ import annotations
 
@@ -23,7 +25,9 @@ from fastapi.responses import JSONResponse, StreamingResponse
 
 from twin.actuation import Actuation, CallRefused
 from twin.actuators import describe
+from twin.cities_api import cities_router
 from twin.city.base import CitySource
+from twin.city_builds import CityBuilds
 from twin.city.two_blocks import TwoBlocksCity
 from twin.config import Settings
 from twin.contract import CONTRACT_VERSION, ActuatorCall
@@ -55,7 +59,13 @@ def make_city(settings: Settings) -> CitySource:
     return TwoBlocksCity(settings.scenario, settings.seed, params, decision=settings.decision)
 
 
-def create_app(settings: Settings | None = None, city: CitySource | None = None) -> FastAPI:
+def _build_city(request, progress) -> str:
+    from twin.citygen.builder import build_and_save  # noqa: PLC0415  (needs the city group)
+    return build_and_save(request, progress)
+
+
+def create_app(settings: Settings | None = None, city: CitySource | None = None, builds: CityBuilds | None = None,
+               resolve=None) -> FastAPI:
     settings = settings or Settings.from_env()
     city = city or make_city(settings)
     events = EventLog("twin", settings.log_dir)
@@ -84,6 +94,7 @@ def create_app(settings: Settings | None = None, city: CitySource | None = None)
         links.clear()
 
     runs = ScenarioRunner(live, events, partners, settings.log_dir, new_run, feeds) if live is not None else None
+    builds = builds or CityBuilds(_build_city)
     layer_keys = {"city_brain": settings.brain_api_key, "guardian": settings.guardian_api_key}
     auth_on = any(layer_keys.values())
 
@@ -114,6 +125,7 @@ def create_app(settings: Settings | None = None, city: CitySource | None = None)
             task.cancel()
             with suppress(asyncio.CancelledError):
                 await task
+        builds.shutdown()
 
     app = FastAPI(title="Twin Layer", version="0.1.0", lifespan=lifespan)
     app.state.emitter, app.state.events, app.state.city, app.state.live, app.state.runs = emitter, events, city, live, runs
@@ -326,6 +338,20 @@ def create_app(settings: Settings | None = None, city: CitySource | None = None)
             return JSONResponse(actuation.execute(call))
         except CallRefused as exc:
             raise HTTPException(exc.status_code, exc.detail)
+
+    # ---- the city picker: any real city, built from open data ---------------------------------
+
+    async def load_world(world, scenario: str | None):
+        if not hasattr(city, "load_world"):
+            raise HTTPException(404, "this city source runs one map only")
+        if runs is not None and runs.current is not None:
+            raise HTTPException(409, "a scenario run is in progress: load a city after it ends")
+        status = await live.load_world(world, scenario) if live is not None else city.load_world(world, scenario)
+        new_run()
+        return status or {"world": world.name, "run_id": city.run_id}
+
+    app.include_router(cities_router(builds, load_world, require_operator, resolve))
+    app.state.builds = builds
 
     # ---- the partners' own doors, after ours (POST /actuators/call must win over /actuators/{action}) ----
     app.include_router(brain_router(reading_log, city, brain_door))      # GET /readings, /topology, /capabilities, POST /actuators/{action}
