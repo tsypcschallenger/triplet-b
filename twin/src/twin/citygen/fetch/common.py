@@ -46,8 +46,20 @@ def fail_over_quickly() -> None:
     connection.create_connection = create_connection
 
 
-OVERPASS_URL_ENV = "TWIN_OVERPASS_URL"     # another Overpass server, e.g. https://overpass.kumi.systems/api
+OVERPASS_URL_ENV = "TWIN_OVERPASS_URL"     # Overpass servers, comma separated, tried in this order
 NOMINATIM_URL_ENV = "TWIN_NOMINATIM_URL"
+
+
+# Public Overpass servers are shared and often full or broken (the main one answers "at capacity" for minutes), so a
+# request goes to each in turn until one answers. A server of your own goes first in TWIN_OVERPASS_URL.
+DEFAULT_OVERPASS_SERVERS = ("https://overpass.openstreetmap.fr/api", "https://overpass-api.de/api")
+
+
+def overpass_servers() -> list[str]:
+    import os  # noqa: PLC0415
+
+    listed = [u.strip().rstrip("/") for u in os.environ.get(OVERPASS_URL_ENV, "").split(",") if u.strip()]
+    return listed or list(DEFAULT_OVERPASS_SERVERS)
 
 
 def configure_osmnx() -> None:
@@ -64,8 +76,7 @@ def configure_osmnx() -> None:
     ox.settings.http_user_agent = USER_AGENT
     ox.settings.use_cache = True
     ox.settings.cache_folder = str(city_dir() / ".cache" / "osmnx")
-    if os.environ.get(OVERPASS_URL_ENV):
-        ox.settings.overpass_url = os.environ[OVERPASS_URL_ENV].rstrip("/")
+    ox.settings.overpass_url = overpass_servers()[0]
     if os.environ.get(NOMINATIM_URL_ENV):
         ox.settings.nominatim_url = os.environ[NOMINATIM_URL_ENV]
 
