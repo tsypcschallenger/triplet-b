@@ -4,7 +4,9 @@ import { bayLines } from './bayMarkings'
 import { edgeIndex, streets, streetSides, type Street, type StreetSides } from './cityLayout'
 import type { Point } from './footprint'
 import { MeshBuilder } from './meshBuilder'
+import { ASPHALT_Y, PAINT_Y, SIDEWALK_Y } from './layers'
 import { KERB_H, KERB_W } from './surfaces'
+import { asphaltClass, markingKind, type MarkingKind } from './streetClass'
 
 // The streets of a map that is not a grid (a generated city), each with its own cross-section, merged
 // into four geometries: sidewalks, asphalt, kerbs and paint. A street is a strip from node to node, square
@@ -15,13 +17,12 @@ import { KERB_H, KERB_W } from './surfaces'
 // not bulge. Asphalt is drawn over the sidewalks, so where one street's sidewalk overlaps another's road
 // the road wins, as on a real junction.
 
-export const SIDEWALK_Y = 0.0
-export const ASPHALT_Y = 0.01
-export const PAINT_Y = 0.02
+export { ASPHALT_Y, PAINT_Y, SIDEWALK_Y }
 
 const DASH_M = 3
 const GAP_M = 4
 const DASH_W_M = 0.2
+const SOLID_W_M = 0.15
 const STRIPE_M = 0.6
 const STRIPE_GAP_M = 0.6
 const STOP_LINE_M = 0.4
@@ -163,7 +164,10 @@ export function crossedSidewalks(cw: CrosswalkData, at: Map<number, Junction>): 
 
 export interface StreetNetworkGeometry {
   sidewalks: BufferGeometry
+  /** residential and other minor streets */
   asphalt: BufferGeometry
+  /** motorways, trunk, primary and secondary streets: a lighter grey */
+  asphaltMajor: BufferGeometry
   kerbs: BufferGeometry
   paint: BufferGeometry
 }
@@ -190,10 +194,16 @@ function kerbStone(m: MeshBuilder, j: Junction, arm: Arm, far: Junction, back: A
   m.strip(at(start, offset), at(end, offset), KERB_W / 2, KERB_W / 2, KERB_H)
 }
 
-function dashes(m: MeshBuilder, j: Junction, arm: Arm, far: Junction) {
+function centreLine(m: MeshBuilder, j: Junction, arm: Arm, far: Junction, kind: Exclude<MarkingKind, 'none'>) {
   const trim = (k: Junction) => (k.arms.length >= 3 ? k.outerRadius : 0)
   const from = trim(j)
   const run = arm.length - from - trim(far)
+  if (kind === 'solid') {
+    if (run <= 1) return
+    const heading = Math.atan2(arm.uy, arm.ux)
+    m.rect(j.x + arm.ux * (from + run / 2), j.y + arm.uy * (from + run / 2), heading, run, SOLID_W_M, PAINT_Y)
+    return
+  }
   const n = Math.max(0, Math.floor(run / (DASH_M + GAP_M)))
   const first = from + (run - (n - 1) * (DASH_M + GAP_M)) / 2
   const heading = Math.atan2(arm.uy, arm.ux)
@@ -232,15 +242,20 @@ export function streetNetwork(map: CityMap): StreetNetworkGeometry {
 
   const sidewalks = new MeshBuilder()
   const asphalt = new MeshBuilder()
+  const asphaltMajor = new MeshBuilder()
   const kerbs = new MeshBuilder()
   const paint = new MeshBuilder()
 
+  const majorNodes = new Set<number>() // where a major street ends: its junction patch is major too
   list.forEach((st, i) => {
     const s = sides[i]
     const a: Point = [st.a.x, st.a.y]
     const b: Point = [st.b.x, st.b.y]
     sidewalks.strip(a, b, s.outerLeft, s.outerRight, SIDEWALK_Y)
-    asphalt.strip(a, b, s.kerbLeft, s.kerbRight, ASPHALT_Y)
+    const highway = (edges.get(`${st.a.id}-${st.b.id}`) ?? edges.get(`${st.b.id}-${st.a.id}`))?.highway
+    const major = asphaltClass(highway) === 'major'
+    if (major) majorNodes.add(st.a.id).add(st.b.id)
+    ;(major ? asphaltMajor : asphalt).strip(a, b, s.kerbLeft, s.kerbRight, ASPHALT_Y)
     const ja = at.get(st.a.id)
     const jb = at.get(st.b.id)
     const arm = ja?.arms.find((x) => x.to === st.b.id)
@@ -248,12 +263,13 @@ export function streetNetwork(map: CityMap): StreetNetworkGeometry {
     if (!ja || !jb || !arm || !back) return
     kerbStone(kerbs, ja, arm, jb, back, 1)
     kerbStone(kerbs, ja, arm, jb, back, -1)
-    if (s.twoWay) dashes(paint, ja, arm, jb)
+    const line = markingKind(highway, s.kerbLeft + s.kerbRight, s.twoWay)
+    if (line !== 'none') centreLine(paint, ja, arm, jb, line)
   })
-  for (const j of at.values()) {
+  for (const [id, j] of at) {
     if (j.arms.length < 2) continue // a dead end stays square
     sidewalks.flat(junctionPatch(j, 'outer'), SIDEWALK_Y)
-    asphalt.flat(junctionPatch(j, 'kerb'), ASPHALT_Y)
+    ;(majorNodes.has(id) ? asphaltMajor : asphalt).flat(junctionPatch(j, 'kerb'), ASPHALT_Y)
   }
 
   for (const cw of map.crosswalks) {
@@ -271,5 +287,5 @@ export function streetNetwork(map: CityMap): StreetNetworkGeometry {
     }
   }
 
-  return { sidewalks: sidewalks.toGeometry(), asphalt: asphalt.toGeometry(), kerbs: kerbs.toGeometry(), paint: paint.toGeometry() }
+  return { sidewalks: sidewalks.toGeometry(), asphalt: asphalt.toGeometry(), asphaltMajor: asphaltMajor.toGeometry(), kerbs: kerbs.toGeometry(), paint: paint.toGeometry() }
 }
