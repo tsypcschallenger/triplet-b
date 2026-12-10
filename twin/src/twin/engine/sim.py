@@ -10,6 +10,7 @@ import uuid
 import networkx as nx
 
 from twin.engine.accidents import MIN_IMPACT_SPEED_MS, car_hits_pedestrian
+from twin.engine.body_avoidance import BodyAvoidance
 from twin.engine.buildings import Building
 from twin.engine import cameras as cams
 from twin.engine import witnesses as wit
@@ -28,6 +29,7 @@ from twin.engine.flood_response import FloodResponse
 from twin.engine.crossing_rules import may_cross, pedestrian_in_path
 from twin.engine import vehicle_dynamics as vd
 from twin.engine.idm import idm_acceleration
+from twin.engine.lane_choice import LaneChoice
 from twin.engine.junctions import SAMPLES as JUNCTION_SAMPLES, JunctionBoxes, Movement
 from twin.engine.mobil import LaneChangeInputs, should_change_lane
 from twin.engine.models import Car
@@ -46,6 +48,7 @@ from twin.engine.street_profile import (
     STOP_LINE_GAP_M,
     driving_outer_offset,
     edge_profile,
+    kerb_offset,
     lane_width,
     parking_lane_width,
     sidewalk_width,
@@ -77,6 +80,8 @@ PULL_IN_STRAIGHT_M = 6.0         # ... ending this far before the stop, so it ro
 PARKING_SPEED_MS = 2.5           # pulls into a spot no faster than this (9 km/h)
 PARKING_DECEL_MS2 = 2.0          # comfortable braking down to the parking speed, started just in time
 PARKING_BRAKE_LEAD_S = 0.5       # ... counting on the brakes taking this long to bite
+TURN_ZONE_PAST_KERB_M = 1.5      # a turn curve starts this far before the cross street's kerb line (turn_paths.turn_zone)
+NARROW_LANE_M = 4.0              # lanes narrower than this are steered by their front axle (_on_narrow_lane)
 PARKING_STANLEY_GAIN = 1.0       # pulling out or in, steering lines the car up with the path (stanley_steer)
 PARKING_ARRIVAL_TOLERANCE_M = 0.15  # parked this close to the end of the trip (centred in the bay)
 PARKING_TRIP_MIN_M = PULL_OUT_M + PULL_IN_M + PULL_IN_STRAIGHT_M  # shortest trip from spot to spot
@@ -112,7 +117,7 @@ def _street_name(value) -> str:
     return str(value[0] if isinstance(value, (list, tuple)) else value)
 
 
-class Simulation(EmergencyDriving, IncidentResponse, FireResponse, FloodResponse):
+class Simulation(EmergencyDriving, BodyAvoidance, LaneChoice, IncidentResponse, FireResponse, FloodResponse):
     def __init__(
         self, graph: nx.MultiDiGraph | None = None, stations: list[Station] | None = None, incident_seed: int = 1,
         buildings: list[Building] | None = None, building_places: bool = False,
@@ -150,6 +155,7 @@ class Simulation(EmergencyDriving, IncidentResponse, FireResponse, FloodResponse
         self._place_walk_node = {p["id"]: self.walk.nearest_node(p["x"], p["y"]) for p in self.places}
         self.accidents: list[dict] = []          # car-pedestrian and car-car accidents, oldest first
         self._turn_curves: dict[tuple[int, int, int, int], TurnCurve] = {}  # drawn paths through nodes
+        self._turn_zones: dict[tuple[int, int, int], float] = {}
         self._boxes = JunctionBoxes(self._movements_at, self._movement_points)  # who may enter a junction
         self._crosswalk_waits: dict[str, dict[str, float]] = {}  # crosswalk id -> {vehicle id: waiting since}
         self._occupied_crosswalks: set[str] = set()  # crosswalk ids with someone on them, per tick
@@ -915,12 +921,24 @@ class Simulation(EmergencyDriving, IncidentResponse, FireResponse, FloodResponse
                 still_pending.append((kind, car_a_id, car_b_id))
         self.pending_crashes = still_pending
 
+    def _in_turn(self, car: Car) -> bool:
+        """The car's body is still on the turn curve of the node behind it: it is not in a lane yet."""
+        i = car.edge_index
+        if i == 0:
+            return False
+        zone = self._turn_zone(car.route_nodes[i - 1], car.route_nodes[i], car.route_nodes[i + 1])
+        return car.dist_on_edge - car.params.length < zone
+
     def _try_lane_change(
         self, groups: dict[tuple[int, int, int], list[Car]], car: Car, u: int, v: int, num_lanes: int
     ) -> None:
         if num_lanes < 2:
             return
         if self._sim_time - car.last_lane_change_time < LANE_CHANGE_COOLDOWN_S:
+            return
+        if self._in_turn(car):
+            return  # on the curve of the node it has just crossed, or about to enter the next one
+        if self._move_toward_turn_lane(groups, car, u, v, num_lanes):
             return
 
         cur_lead, cur_follower = self._leader_follower(groups, u, v, car.lane, car)
@@ -937,7 +955,7 @@ class Simulation(EmergencyDriving, IncidentResponse, FireResponse, FloodResponse
         )
 
         for target_lane in (car.lane - 1, car.lane + 1):
-            if target_lane < 0 or target_lane >= num_lanes:
+            if target_lane < 0 or target_lane >= num_lanes or self._lane_leads_away(car, u, v, num_lanes, target_lane):
                 continue
             # target lane cars are sorted leader-first (descending dist_on_edge); find where car would slot in
             tgt_lane_cars = groups.get((u, v, target_lane), [])
@@ -1056,7 +1074,7 @@ class Simulation(EmergencyDriving, IncidentResponse, FireResponse, FloodResponse
                 else:
                     accel = min(accel, self._junction_accel(car, groups, stop_line_dist))
                 accel = min(accel, self._priority_accel(car, stop_line_dist), self._crosswalk_caution_accel(car, u, v, edge_len))
-                accel = min(accel, self._path_block_accel(car), self._person_accel(car))
+                accel = min(accel, self._path_block_accel(car), self._person_accel(car), self._body_avoidance_accel(car))
                 accel = min(accel, self._crosswalk_yield_accel(car, u, v, edge_len))
                 accel = min(accel, self._yield_accel(car), self._closed_ahead_accel(car, edge_len, stop_line_dist))
                 accel = min(accel, self._curve_accel(car), self._route_end_accel(car, edge_len))
@@ -1161,7 +1179,7 @@ class Simulation(EmergencyDriving, IncidentResponse, FireResponse, FloodResponse
         traffic ahead to go on for EXIT_ROOM_LOOKAHEAD_S at its current speed and braking:
         entering must not leave it standing in the junction or on the crosswalk."""
         a = vehicle.route_nodes[vehicle.edge_index]
-        clear_of = turn_zone(self.edge_length(a, b), self.edge_length(b, c))
+        clear_of = self._turn_zone(a, b, c)
         exit_cw = self.walk.crosswalk_at(b, c)
         if exit_cw is not None:
             clear_of = max(clear_of, exit_cw.along_m + CROSSWALK_HALF_WIDTH_M)
@@ -1206,14 +1224,20 @@ class Simulation(EmergencyDriving, IncidentResponse, FireResponse, FloodResponse
             return idm_acceleration(vehicle.speed, 0.0, max(to_line, 0.01), vehicle.params)
         if to_line > braking + vehicle.speed * JUNCTION_BRAKE_LEAD_S + JUNCTION_DECIDE_MARGIN_M:
             return math.inf  # too far to decide yet: as late as it can still stop comfortably
-        clear = self._boxes.may_enter(movement) and self._exit_has_room(vehicle, groups, *movement[1:])
+        lanes = self._movement_lanes(vehicle, movement)
+        clear = self._boxes.may_enter(movement, lanes=lanes) and self._exit_has_room(vehicle, groups, *movement[1:])
         if to_line <= 0.0 or (clear and not crosswalk_busy):
-            self._boxes.reserve(vehicle.id, movement)  # past the line already: it can only go on
+            self._boxes.reserve(vehicle.id, movement, lanes)  # past the line already: it can only go on
             self._stop_waiting_for_crosswalks(vehicle.id)
             return math.inf
         if clear and crosswalk_busy and exit_cw is not None:  # only pedestrians in the way: they let it go in time
             self._crosswalk_waits.setdefault(exit_cw.id, {}).setdefault(vehicle.id, self._sim_time)
         return idm_acceleration(vehicle.speed, 0.0, max(to_line, 0.01), vehicle.params)
+
+    def _movement_lanes(self, vehicle, movement: Movement) -> tuple[int, int]:
+        """(lane it enters the box in, lane it leaves on): the same lane number, or the last one if the
+        street it leaves onto has fewer lanes (see _leader_across)."""
+        return vehicle.lane, min(vehicle.lane, self.edge_lanes(movement[1], movement[2]) - 1)
 
     def _stop_waiting_for_crosswalks(self, vehicle_id: str) -> None:
         for waits in self._crosswalk_waits.values():
@@ -1239,7 +1263,7 @@ class Simulation(EmergencyDriving, IncidentResponse, FireResponse, FloodResponse
             if here == (a, b):
                 continue  # still approaching or in the first half of the curve
             if here == (b, c):
-                zone = turn_zone(self.edge_length(a, b), self.edge_length(b, c))
+                zone = self._turn_zone(a, b, c)
                 if vehicle.dist_on_edge - vehicle.params.length < zone + 0.5:
                     continue
             self._boxes.release(vid)
@@ -1331,10 +1355,27 @@ class Simulation(EmergencyDriving, IncidentResponse, FireResponse, FloodResponse
 
     def _pedestrian_may_cross(self, cw: Crosswalk, ped: Pedestrian, start_node: int) -> bool:
         walk_state = self.traffic_lights[cw.node].walk_state if cw.signalised else None
-        if self._crosswalk_claimed_by_junction(cw):
+        if self._crosswalk_claimed_by_junction(cw) or self._car_on_crosswalk(cw):
             return False
         cars = self._vehicles_toward_crosswalk(cw, held_by_red=walk_state is not None)
         return may_cross(walk_state, cars)
+
+    def _car_on_crosswalk(self, cw: Crosswalk) -> bool:
+        """A car body is over the crosswalk's asphalt, e.g. the tail of one that has just turned, which
+        swings across the crosswalk it came over: nobody steps in front of it (or into its side)."""
+        (ax, ay), (bx, by) = self.walk.xy(cw.a), self.walk.xy(cw.b)
+        length = math.hypot(bx - ax, by - ay) or 1.0
+        ux, uy = (bx - ax) / length * CROSSWALK_HALF_WIDTH_M, (by - ay) / length * CROSSWALK_HALF_WIDTH_M
+        px, py = -uy, ux
+        rect = [(ax - px, ay - py), (bx - px, by - py), (bx + px, by + py), (ax + px, ay + py)]
+        cx, cy = (ax + bx) / 2, (ay + by) / 2
+        reach = length / 2 + 8.0
+        for vehicle in self._moving_vehicles():
+            if abs(vehicle.x - cx) > reach or abs(vehicle.y - cy) > reach or getattr(vehicle, "status", "") == "crashed":
+                continue
+            if overlap_depth(rect, body_corners(vehicle.x, vehicle.y, vehicle.heading, vehicle.params.length)) > 0.0:
+                return True
+        return False
 
     def _crosswalk_claimed_by_junction(self, cw: Crosswalk) -> bool:
         """A vehicle holding the junction that can no longer stop at its stop line will drive over this
@@ -1963,13 +2004,23 @@ class Simulation(EmergencyDriving, IncidentResponse, FireResponse, FloodResponse
         offset = (median_offset + lane_center_offset) * lane_width(self.graph, u, v)
         return nu["x"] + dx * t + perp_x * offset, nu["y"] + dy * t + perp_y * offset, ux, uy
 
+    def _turn_zone(self, a: int, b: int, c: int) -> float:
+        """Metres either side of node b where a vehicle driving a, b, c is on its turn curve (cached)."""
+        key = (a, b, c)
+        zone = self._turn_zones.get(key)
+        if zone is None:
+            reach = max(kerb_offset(self.graph, a, b), kerb_offset(self.graph, b, c)) + TURN_ZONE_PAST_KERB_M
+            zone = turn_zone(self.edge_length(a, b), self.edge_length(b, c), reach)
+            self._turn_zones[key] = zone
+        return zone
+
     def _turn_curve(self, a: int, b: int, c: int, lane: int) -> TurnCurve:
         """Drawn path through node b, from edge a->b onto edge b->c (cached: the graph is static)."""
         key = (a, b, c, lane)
         curve = self._turn_curves.get(key)
         if curve is None:
-            len_in, len_out = self.edge_length(a, b), self.edge_length(b, c)
-            zone = turn_zone(len_in, len_out)
+            len_in = self.edge_length(a, b)
+            zone = self._turn_zone(a, b, c)
             x0, y0, dx0, dy0 = self._lane_xy(a, b, lane, len_in - zone)
             x2, y2, dx2, dy2 = self._lane_xy(b, c, lane, zone)
             curve = TurnCurve.build((x0, y0), (dx0, dy0), (x2, y2), (dx2, dy2))
@@ -1982,11 +2033,11 @@ class Simulation(EmergencyDriving, IncidentResponse, FireResponse, FloodResponse
         u, v = route[i], route[i + 1]
         length = self.edge_length(u, v)
         if i + 2 < len(route):  # approaching a node with a next edge
-            zone = turn_zone(length, self.edge_length(v, route[i + 2]))
+            zone = self._turn_zone(u, v, route[i + 2])
             if dist > length - zone:
                 return self._turn_curve(u, v, route[i + 2], lane).at((dist - (length - zone)) / (2 * zone))
         if i > 0:  # just past a node, coming from a previous edge
-            zone = turn_zone(self.edge_length(route[i - 1], u), length)
+            zone = self._turn_zone(route[i - 1], u, v)
             if dist < zone:
                 return self._turn_curve(route[i - 1], u, v, lane).at((zone + dist) / (2 * zone))
         x, y, ux, uy = self._lane_xy(u, v, lane, dist)
@@ -2060,12 +2111,7 @@ class Simulation(EmergencyDriving, IncidentResponse, FireResponse, FloodResponse
         else:
             dist = (v0 + v1) / 2.0 * dt
         pose = (vehicle.x, vehicle.y, vehicle.heading)
-        if self._in_parking_manoeuvre(vehicle):
-            path = self._path_pose(vehicle, -spec.front_overhang)  # beside the front axle
-            wanted = vd.stanley_steer(pose, path, v0, spec, PARKING_STANLEY_GAIN)
-        else:
-            target = self._reference_ahead(vehicle, -spec.front_to_rear_axle + vd.lookahead(v0, spec))
-            wanted = vd.pure_pursuit_steer(pose, target[:2], spec)
+        wanted = self._steering_wish(vehicle, pose, v0, spec)
         vehicle.steer = vd.limit_steer(wanted, vehicle.steer, max(v0, v1), dt, spec)
         if dist > 0.0:
             pose = vd.advance(pose, dist, vehicle.steer, spec)
@@ -2077,6 +2123,15 @@ class Simulation(EmergencyDriving, IncidentResponse, FireResponse, FloodResponse
         rx, ry, rh = self._reference_ahead(vehicle, dist)
         along_error = (pose[0] - rx) * math.cos(rh) + (pose[1] - ry) * math.sin(rh)
         vehicle.dist_on_edge = max(vehicle.dist_on_edge, vehicle.dist_on_edge + dist + along_error)
+
+    def _steering_wish(self, vehicle, pose, speed: float, spec) -> float:
+        """The front-wheel angle the driver wants, before the limits: the front axle onto the path
+        when parking or on a narrow lane, otherwise the rear axle at the lane ahead (pure pursuit)."""
+        if self._in_parking_manoeuvre(vehicle) or self._on_narrow_lane(vehicle):
+            path = self._path_pose(vehicle, -spec.front_overhang)  # beside the front axle
+            return vd.stanley_steer(pose, path, speed, spec, PARKING_STANLEY_GAIN)
+        target = self._reference_ahead(vehicle, -spec.front_to_rear_axle + vd.lookahead(speed, spec))
+        return vd.pure_pursuit_steer(pose, target[:2], spec)
 
     def _curve_accel(self, vehicle) -> float:
         """Braking needed to enter the next turns at a comfortable speed (lateral accel within
@@ -2093,7 +2148,7 @@ class Simulation(EmergencyDriving, IncidentResponse, FireResponse, FloodResponse
             to_node += len_in
             if to_node > 80.0:
                 break
-            zone = turn_zone(len_in, len_out)
+            zone = self._turn_zone(route[j], route[j + 1], route[j + 2])
             to_curve = to_node - zone
             if to_curve < -2 * zone:
                 continue  # already through it
@@ -2102,8 +2157,7 @@ class Simulation(EmergencyDriving, IncidentResponse, FireResponse, FloodResponse
             if v > v_allow:
                 accel = min(accel, (v_allow * v_allow - v * v) / (2.0 * max(to_curve, 1.0)))
         if i > 0:  # still inside the turn just taken
-            len_in, len_out = self.edge_length(route[i - 1], route[i]), self.edge_length(route[i], route[i + 1])
-            if vehicle.dist_on_edge < turn_zone(len_in, len_out):
+            if vehicle.dist_on_edge < self._turn_zone(route[i - 1], route[i], route[i + 1]):
                 curve = self._turn_curve(route[i - 1], route[i], route[i + 1], vehicle.lane)
                 v_allow = vd.curve_speed(curve.max_curvature, spec)
                 if v > v_allow:
@@ -2117,6 +2171,14 @@ class Simulation(EmergencyDriving, IncidentResponse, FireResponse, FloodResponse
         rest = sum(self.edge_length(route[j], route[j + 1]) for j in range(i, last))
         end = self._route_end_dist(vehicle, self.edge_length(route[last], route[last + 1]))
         return rest + end - vehicle.dist_on_edge
+
+    def _on_narrow_lane(self, vehicle) -> bool:
+        """Driving on a lane too narrow to absorb a turn's tracking error. Pure pursuit aims the rear
+        axle at the path, so after a corner the front swings about a metre wide of it (and a 2 m car
+        needs it within 0.5 m to stay in a 3 m lane); steering the front axle onto the path (Stanley)
+        halves that. On wide lanes the error is harmless and pure pursuit stays, as on the two-block map."""
+        u, v = vehicle.route_nodes[vehicle.edge_index], vehicle.route_nodes[vehicle.edge_index + 1]
+        return lane_width(self.graph, u, v) < NARROW_LANE_M
 
     def _in_parking_manoeuvre(self, vehicle) -> bool:
         """Pulling out of the parking lane, or into it at the end of the trip."""
