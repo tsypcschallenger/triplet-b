@@ -105,3 +105,16 @@ Nobody has looked at it in a browser: check model scale and facing, kerb and cro
 - **Following** someone (Camera drawer, the People drawer, a unit chip) glides the camera in to 7 m from a person or 14 m from a vehicle over 0.8 s, keeping the compass direction it looked from; after that the orbit moves with them and the zoom is the user's (`scene/CameraRig.tsx`).
 - **CCTV:** the Camera drawer lists every traffic camera once per street it looks down (`map.cameras`, `scene/cctv.ts`). Picking one puts the camera on a 7 m pole at the junction's corner, wide-angle and fixed, with a recording badge (`hud/CctvBadge.tsx`); Free camera, following someone or looking at an incident leaves it.
 - **Timeline** (`/timeline`, `timeline/`): the three layers as a sequence diagram, oldest at the top: lifelines for the Twin, the Guardian and the City Brain, arrows for what passed between them (signed readings, verdicts, actuator calls and their answers, failed deliveries dashed red) and notes for what happened inside one (`timeline/sequence.ts` works out who said what to whom from each layer's own events). Switches show or hide routine events (periodic readings and notifications) and the engine's ground truth. It shows the live run, or any finished scenario run: the run banner links to `/timeline?run=N` while a scenario runs and once it ends, and a menu lists the last 20 runs.
+
+## The city picker
+
+The live viewer opens on a globe (`src/viewer/src/globe/`), then shows the simulation.
+Drag turns the Earth, scroll or pinch zooms, and a city under the pointer lights up with its name.
+A click opens its card: country, rough population, centre and the area to rebuild (0.25 to 2 km², default 1), with a Proceed button.
+Proceed finds the city if it was built before, else asks the Twin to build it from open data (`POST /cities/builds`), follows the job (`GET /cities/builds/{id}`), loads it (`POST /cities/{slug}/load`) and shows each step on the loading screen.
+A failed step is named, with the Twin's own message, and Try again or Back to the globe.
+"Skip: the two-block demo city" loads the hand-built map without building anything.
+"Change city" (top left, once the simulation runs) goes back to the globe; a reload stays in the simulation (`sessionStorage`).
+The cities are a list in `cities.ts`; the land outline in `landRings.json` is Natural Earth 110 m (public domain), painted once to a canvas texture.
+All calls go through the `/twin` proxy, which adds the operator key (Vite in development, nginx in Docker).
+
