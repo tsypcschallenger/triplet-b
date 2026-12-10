@@ -1,10 +1,12 @@
-import { Html } from '@react-three/drei'
+import { TriangleAlert } from 'lucide-react'
 import { useFrame } from '@react-three/fiber'
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import type { Mesh } from 'three'
 import { usePlayback } from '../playback/ClockContext'
 import { frameAt } from '../playback/frameAt'
 import type { Frame } from '../recording/types'
+import { accidentShort, STACK_STEP_PX, stackMarkers } from './markerLayout'
+import { SceneMarker } from './SceneMarker'
 
 type Active = Frame['accidents']
 
@@ -23,16 +25,23 @@ export function AccidentMarkers() {
     }
   })
 
+  const stacks = useMemo(() => stackMarkers(active.map((a) => ({ id: a[0], x: a[1], y: a[2] }))), [active])
+
   return (
     <>
       {active.map(([id, x, y, carId, otherId, kind]) => (
         <group key={id} position={[x, 0, -y]}>
           <PulsingRing />
-          <Html position={[0, 3, 0]} center>
-            <div className="accident-label">
-              ACCIDENT {id}: {accidentText(carId, otherId, kind)}
-            </div>
-          </Html>
+          <SceneMarker
+            position={[0, 3, 0]}
+            tone="accident"
+            icon={<TriangleAlert size={11} strokeWidth={3} />}
+            id={id}
+            text={accidentShort(kind)}
+            stack={stacks.get(id) ?? 0}
+            stackStepPx={STACK_STEP_PX}
+            title={`ACCIDENT ${id}: ${accidentText(carId, otherId, kind)}`}
+          />
         </group>
       ))}
     </>

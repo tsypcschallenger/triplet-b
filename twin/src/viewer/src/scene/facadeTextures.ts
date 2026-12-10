@@ -1,5 +1,6 @@
 import { CanvasTexture, RepeatWrapping, SRGBColorSpace, type Texture } from 'three'
-import type { BuildingLook } from './buildingStyle'
+import { GLASS_COLOR, type BuildingLook } from './buildingStyle'
+import { shifted } from './colour'
 
 // Facades are drawn once per look on a canvas, as a tile of 2 bays by 2 floors, and repeated over the
 // walls. Each wall gets its own copy of the texture (sharing the image) with its own repeat.
@@ -15,6 +16,11 @@ function canvas(): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const ctx = c.getContext('2d')
   if (!ctx) throw new Error('2D canvas not available')
   return [c, ctx]
+}
+
+/** The window glass tones of a look: the original dark blues, or tones of the look's own glass. */
+function glassTones(look: BuildingLook): string[] {
+  return look.glass === GLASS_COLOR ? GLASS : [look.glass, shifted(look.glass, 0, 0.05), shifted(look.glass, 0, -0.04)]
 }
 
 function wall(ctx: CanvasRenderingContext2D, look: BuildingLook) {
@@ -63,6 +69,7 @@ function texture(key: string, draw: (ctx: CanvasRenderingContext2D) => void): Ca
 export function windowsTexture(look: BuildingLook): CanvasTexture {
   return texture(`win|${look.textureKey}`, (ctx) => {
     wall(ctx, look)
+    const glass = glassTones(look)
     const cell = PX_PER_TILE / 2
     const w = cell * look.windowW
     const h = cell * look.windowH
@@ -72,7 +79,7 @@ export function windowsTexture(look: BuildingLook): CanvasTexture {
         const y = row * cell + (cell - h) / 2
         ctx.fillStyle = look.trim
         ctx.fillRect(x - 4, y - 4, w + 8, h + 8)
-        ctx.fillStyle = (row * 2 + col) % 4 === 1 ? LIT : GLASS[(row + col) % GLASS.length]
+        ctx.fillStyle = (row * 2 + col) % 4 === 1 ? LIT : glass[(row + col) % glass.length]
         ctx.fillRect(x, y, w, h)
         // a glint, and the mullion
         ctx.fillStyle = 'rgba(255,255,255,0.18)'
@@ -89,13 +96,14 @@ export function windowsTexture(look: BuildingLook): CanvasTexture {
 export function groundTexture(look: BuildingLook): CanvasTexture {
   return texture(`gnd|${look.shop}|${look.textureKey}`, (ctx) => {
     wall(ctx, look)
+    const glass = glassTones(look)
     const cell = PX_PER_TILE / 2
     if (!look.shop) {
       for (let col = 0; col < 2; col++) {
         const x = col * cell + cell * 0.25
         ctx.fillStyle = look.trim
         ctx.fillRect(x - 4, PX_PER_TILE * 0.35 - 4, cell * 0.5 + 8, PX_PER_TILE * 0.35 + 8)
-        ctx.fillStyle = GLASS[col]
+        ctx.fillStyle = glass[col]
         ctx.fillRect(x, PX_PER_TILE * 0.35, cell * 0.5, PX_PER_TILE * 0.35)
       }
       return

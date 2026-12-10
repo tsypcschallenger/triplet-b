@@ -1,8 +1,9 @@
 import type { BufferGeometry } from 'three'
 import type { BuildingData } from '../recording/types'
-import { buildingLook, FLOOR_M, GROUND_FLOOR_M, type BuildingLook } from './buildingStyle'
+import { buildingLook, GROUND_FLOOR_M, type BuildingLook } from './buildingStyle'
 import { outline } from './footprint'
 import { MeshBuilder } from './meshBuilder'
+import { chooseRoof, dome, orientedRect, pitchedRoof } from './roofs'
 
 // Buildings drawn from their footprints, merged so a city of thousands takes a few hundred draw calls at
 // most: one geometry per facade texture (the look's walls and windows, ground floor or upper floors), one
@@ -40,8 +41,8 @@ export interface FootprintBatches {
 }
 
 /** Height of the ground floor of a building this tall: the same split as the box buildings. */
-export function groundFloorHeight(height: number): number {
-  return Math.min(GROUND_FLOOR_M, height * 0.4)
+export function groundFloorHeight(height: number, groundM = GROUND_FLOOR_M): number {
+  return Math.min(groundM, height * 0.4)
 }
 
 export function facadeKey(look: BuildingLook, part: FacadePart): string {
@@ -50,7 +51,7 @@ export function facadeKey(look: BuildingLook, part: FacadePart): string {
 
 export function footprintBatches(buildings: BuildingData[]): FootprintBatches {
   const facades = new Map<string, { part: FacadePart; look: BuildingLook; mesh: MeshBuilder }>()
-  const roofs = new MeshBuilder()
+  const roofs = new MeshBuilder(false, true)
   const parapets = new MeshBuilder(false, true)
   const facade = (look: BuildingLook, part: FacadePart) => {
     const key = facadeKey(look, part)
@@ -63,20 +64,28 @@ export function footprintBatches(buildings: BuildingData[]): FootprintBatches {
   }
 
   buildings.forEach((b, i) => {
-    const look = buildingLook(b.id)
+    const look = buildingLook(b.id, b)
     const shape = outline(b)
-    const ground = groundFloorHeight(b.height)
+    const ground = groundFloorHeight(b.height, look.groundM)
     const uPer = 2 * look.bay
     const lower = facade(look, 'ground')
     lower.owner = i
     lower.walls(shape, 0, ground, uPer, [0, 1])
     const upper = facade(look, 'upper')
     upper.owner = i
-    upper.walls(shape, ground, b.height, uPer, [0, (b.height - ground) / (2 * FLOOR_M)])
+    upper.walls(shape, ground, b.height, uPer, [0, (b.height - ground) / (2 * look.floorM)])
     roofs.owner = i
+    roofs.color.set(look.roof)
+    const rect = orientedRect(shape)
+    const kind = chooseRoof(b, shape, rect)
+    if (rect && (kind === 'gabled' || kind === 'hipped')) {
+      pitchedRoof(roofs, rect, b.height, kind, look.wall) // eaves over the walls: no parapet
+      return
+    }
     roofs.flat(shape, b.height)
+    if (rect && kind === 'dome') dome(roofs, rect, b.height)
     parapets.owner = i
-    parapets.color.set(look.trim)
+    parapets.color.set(look.roofGiven ? look.roof : look.trim)
     parapets.walls(shape, b.height, b.height + PARAPET_M)
   })
 

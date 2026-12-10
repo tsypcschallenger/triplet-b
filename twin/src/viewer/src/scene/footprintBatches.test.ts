@@ -105,3 +105,54 @@ describe('footprintBatches for a city', () => {
     expect(maxU).toBeCloseTo(80 / (2 * f.look.bay), 5) // the L's perimeter is 80 m
   })
 })
+
+describe('footprintBatches with kinds and roofs', () => {
+  const rect = (x: number, w = 10, d = 8): Point[] => [[x, 0], [x + w, 0], [x + w, d], [x, d]]
+  const house = (id: string, x: number, extra: Partial<BuildingData> = {}): BuildingData => ({ ...building(id, rect(x), 6), kind: 'residential', roof_shape: 'gabled', ...extra })
+
+  it('puts a pitched roof on a small house, with no parapet, and keeps picking by owner', () => {
+    const city = [house('h0', 0), building('flat', rect(40), 6), house('h2', 80)]
+    const b = footprintBatches(city)
+    const roofs = triangles(b.roofs.geometry)
+    expect(roofs.length).toBe(b.roofs.owners.length)
+    const ownersOf = (id: string) => roofs.filter((_, i) => b.ids[b.roofs.owners[i]] === id)
+    expect(ownersOf('h0').length).toBe(6)
+    expect(ownersOf('h2').length).toBe(6)
+    expect(ownersOf('flat').length).toBe(2)
+    expect(Math.max(...ownersOf('h0').flatMap((t) => t.v.map((v) => v[1])))).toBeGreaterThan(6.5)
+    expect(ownersOf('h0').every((t) => t.v.every((v) => v[0] < 20))).toBe(true) // the roof sits on its own house
+    const parapetOwners = new Set(Array.from(b.parapets.owners).map((o) => b.ids[o]))
+    expect(parapetOwners).toEqual(new Set(['flat']))
+    expect(b.parapets.owners.length).toBe(8)
+  })
+
+  it('keeps a no-kind building exactly as before: flat roof, parapet, old colours', () => {
+    const b = footprintBatches([building('bld-x', L_SHAPE, 12)])
+    expect(b.roofs.geometry.getAttribute('position').count / 3).toBe(L_SHAPE.length - 2)
+    const col = b.roofs.geometry.getAttribute('color')
+    expect(col.getX(0)).toBeCloseTo(0.153, 2) // #6d7175 in linear space
+    for (const f of b.facades) expect(f.look.groundM).toBe(4)
+  })
+
+  it('never throws on degenerate outlines', () => {
+    const odd = [
+      house('line', 0, { footprint: [[0, 0], [5, 0], [10, 0]] }),
+      house('dup', 0, { footprint: [[0, 0], [0, 0], [0, 0]] }),
+      house('tiny', 0, { footprint: [[0, 0], [0.5, 0], [0.5, 0.5], [0, 0.5]] }),
+      house('spike', 0, { footprint: [[0, 0], [10, 0], [10, 0.01], [0, 0.02]] }),
+    ]
+    expect(() => footprintBatches(odd)).not.toThrow()
+  })
+
+  it('keeps the draw calls few for thousands of buildings of every kind', () => {
+    const kinds = ['residential', 'residential', 'residential', 'commercial', 'industrial', 'civic', 'education', 'religious', 'medical', 'emergency', 'hospitality', 'transport', 'other']
+    const city = Array.from({ length: 4000 }, (_, i) => {
+      const x = (i % 80) * 30
+      const y = Math.floor(i / 80) * 30
+      return { ...building(`way-${i}`, rect(x).map(([px, py]) => [px, py + y] as Point), 5 + (i % 17)), kind: kinds[i % kinds.length] } as BuildingData
+    })
+    const b = footprintBatches(city)
+    expect(b.facades.length).toBeLessThan(3 * 146)
+    expect(b.roofs.owners.length).toBeGreaterThan(4000 * 2)
+  })
+})

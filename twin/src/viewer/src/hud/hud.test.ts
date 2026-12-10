@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { BuildingData, Frame } from '../recording/types'
 import { hudSnapshot } from './derive'
 import { diffSnapshots } from './events'
-import { clockText, speedText } from './format'
+import { buildingSize, clockText, footprintText, heightText, speedText } from './format'
 
 const frame = (over: Partial<Frame> = {}): Frame => ({ t: 1, cars: [], pedestrians: [], lights: {}, accidents: [], ...over })
 const car = (id: string, status: string): Frame['cars'][number] => [id, 0, 0, 0, 0, status]
@@ -105,5 +105,21 @@ describe('hudSnapshot with floods', () => {
     const [car, walker] = hudSnapshot(f).incidents
     expect(car).toMatchObject({ kind: 'flood', title: 'Car stuck in a flood', detail: 'flood_driver stalled, driver trapped' })
     expect(walker).toMatchObject({ kind: 'flood', title: 'Pedestrian trapped in a flood', detail: 'flood_walker cannot get out' })
+  })
+})
+
+describe('building card text', () => {
+  const b = { x: 0, y: 0, width: 12, depth: 14, height: 9.6, footprint: undefined }
+
+  it('says where the height came from', () => {
+    expect(heightText({ height: 9.6, height_source: 'guess' })).toBe('Height: 9.6 m (estimated)')
+    expect(heightText({ height: 9.6, height_source: 'data' })).toBe('Height: 9.6 m (from the map data)')
+    expect(heightText({ height: 9.6, height_source: 'floors' })).toBe('Height: 9.6 m (from its floors)')
+    expect(heightText({ height: 9.6 })).toBe('Height: 9.6 m')
+  })
+
+  it('keeps the old size line, and splits the footprint out', () => {
+    expect(buildingSize(b)).toBe('12 by 14 m, 10 m tall')
+    expect(footprintText(b)).toBe('12 by 14 m')
   })
 })

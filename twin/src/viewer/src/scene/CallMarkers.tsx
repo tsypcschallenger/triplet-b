@@ -1,8 +1,13 @@
-import { Html } from '@react-three/drei'
+import { Phone } from 'lucide-react'
 import { useFrame } from '@react-three/fiber'
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { usePlayback } from '../playback/ClockContext'
 import { frameAt } from '../playback/frameAt'
+import { STACK_STEP_PX, stackMarkers } from './markerLayout'
+import { SceneMarker } from './SceneMarker'
+
+/** Call badges sit to the right of the accident badges, so the two do not cover each other. */
+const SHIFT_PX = 30
 
 interface Caller {
   id: string
@@ -34,14 +39,22 @@ export function CallMarkers() {
     )
   })
 
+  const stacks = useMemo(() => stackMarkers(callers.map((c) => ({ id: c.callId, x: c.x, y: c.y }))), [callers])
+
   return (
     <>
       {callers.map((c) => (
-        <Html key={c.callId} position={[c.x, c.kind === 'driver' ? 2.6 : 2.3, -c.y]} center>
-          <div className="call-label" title={`${c.id} calling (${c.callId})`}>
-            📞 {c.callId}
-          </div>
-        </Html>
+        <SceneMarker
+          key={c.callId}
+          position={[c.x, c.kind === 'driver' ? 2.6 : 2.3, -c.y]}
+          tone="call"
+          icon={<Phone size={10} strokeWidth={3} />}
+          id={c.callId}
+          stack={stacks.get(c.callId) ?? 0}
+          stackStepPx={STACK_STEP_PX}
+          shiftPx={SHIFT_PX}
+          title={`${c.id} calling (${c.callId})`}
+        />
       ))}
     </>
   )

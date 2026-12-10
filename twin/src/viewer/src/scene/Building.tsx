@@ -2,7 +2,7 @@ import { Edges } from '@react-three/drei'
 import type { ThreeEvent } from '@react-three/fiber'
 import { useMemo } from 'react'
 import { MeshStandardMaterial } from 'three'
-import { buildingLook, FLOOR_M, GROUND_FLOOR_M, SELECTED_COLOR, type BuildingLook } from './buildingStyle'
+import { buildingLook, FLOOR_M, ROOF_COLOR, GROUND_FLOOR_M, SELECTED_COLOR, type BuildingLook } from './buildingStyle'
 import { groundTexture, repeated, windowsTexture } from './facadeTextures'
 
 export interface BuildingSpec {
@@ -15,9 +15,12 @@ export interface BuildingSpec {
   id?: string
   /** the point on its street face (sim metres): where its shop's awning goes */
   front?: [number, number]
+  /** what it is and the map's colours for it (a generated city); none on the two-block map */
+  kind?: string
+  facade_colour?: string
+  roof_colour?: string
 }
 
-const ROOF = '#6d7175'
 const PARAPET_M = 0.5
 const CORNICE_M = 0.25
 const AWNING_DEPTH_M = 1.3
@@ -30,7 +33,7 @@ function sideMaterials(look: BuildingLook, width: number, depth: number, height:
   const face = (along: number) => new MeshStandardMaterial({ map: repeated(base, along / (2 * look.bay), up), roughness: 0.85 })
   const xFace = face(depth)
   const zFace = face(width)
-  const cap = new MeshStandardMaterial({ color: ground ? look.trim : ROOF, roughness: 0.9 })
+  const cap = new MeshStandardMaterial({ color: ground ? look.trim : ROOF_COLOR, roughness: 0.9 })
   return [xFace, xFace, cap, cap, zFace, zFace]
 }
 
@@ -49,7 +52,11 @@ function streetFace(spec: BuildingSpec): [number, number, number, number] | null
  * plant on the roof and a shop awning on its street face. Click it to select it (if it has an id). */
 export function Building({ spec, selected = false, onSelect }: { spec: BuildingSpec; selected?: boolean; onSelect?: (id: string) => void }) {
   const { id, width, depth, height } = spec
-  const look = useMemo(() => buildingLook(id ?? `${spec.x.toFixed(1)},${spec.y.toFixed(1)}`), [id, spec.x, spec.y])
+  const { kind, facade_colour, roof_colour } = spec
+  const look = useMemo(
+    () => buildingLook(id ?? `${spec.x.toFixed(1)},${spec.y.toFixed(1)}`, { kind, facade_colour, roof_colour }),
+    [id, spec.x, spec.y, kind, facade_colour, roof_colour],
+  )
   const ground = Math.min(GROUND_FLOOR_M, height * 0.4)
   const upper = height - ground
   const materials = useMemo(
@@ -91,7 +98,7 @@ export function Building({ spec, selected = false, onSelect }: { spec: BuildingS
       </mesh>
       <mesh position-y={height + PARAPET_M + 0.01} rotation-x={-Math.PI / 2}>
         <planeGeometry args={[width - 0.4, depth - 0.4]} />
-        <meshStandardMaterial color={ROOF} roughness={0.95} />
+        <meshStandardMaterial color={look.roof} roughness={0.95} />
       </mesh>
       {units.map((u, i) => (
         <mesh key={i} position={[u.x, height + PARAPET_M + u.size / 2, u.z]} castShadow>
