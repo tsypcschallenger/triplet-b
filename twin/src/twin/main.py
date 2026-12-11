@@ -7,7 +7,7 @@ Partners  : the City Brain's carriers, GET /readings, GET /topology, GET /capabi
             and the same as MCP tools at /mcp; the Guardian's POST /tools/{action} (see twin/partners/).
 Viewer    : GET /live/status, GET /live/map, GET /live/agents, GET /live/congestion, GET /stream/frames (SSE)
 Operator  : POST /live/control, POST /scenarios/{id}/run, GET /scenarios, GET /scenarios/runs[/{n}],
-            GET /timeline (ground truth included),
+            GET /timeline (ground truth included), GET /connection (the links to the partners),
             POST /simulators/ignite_fire (set a building on fire)
             POST /simulators/flood_street (block a street's drain and bring a downpour over it)
 Cities    : POST /cities/search, POST /cities/builds, GET /cities/builds/{id}, GET /cities, POST /cities/{slug}/load
@@ -31,6 +31,7 @@ from twin.city_builds import CityBuilds
 from twin.city.two_blocks import TwoBlocksCity
 from twin.config import Settings
 from twin.congestion_history import CongestionHistory
+from twin.connection import ConnectionMetrics
 from twin.contract import CONTRACT_VERSION, ActuatorCall
 from twin.devices import DeviceRegistry
 from twin.emitter import Emitter
@@ -73,11 +74,14 @@ def create_app(settings: Settings | None = None, city: CitySource | None = None,
     live = LiveRunner(city, events, settings.live_speed, history=CongestionHistory(settings.log_dir)) if settings.live else None
     devices = DeviceRegistry()
     links = IncidentLinks(city)
-    reading_log = ReadingLog()
+    connection = ConnectionMetrics()
+    wires = connection.links   # not `links`: that name is the incident links below
+    reading_log = ReadingLog(on_read=lambda n: wires["brain_pull"].succeeded(count=n))
     guardian_push = GuardianPush(settings.guardian_ingest_url, settings.guardian_push_api_key,
-                                 GuardianDialect(settings.hmac_key, settings.guardian_extended_types), events)
-    brain_timeline = BrainTimeline(settings.brain_events_url, settings.brain_push_token, events) if settings.brain_events_url else None
-    emitter = Emitter(settings, city, events, step_city=live is None, devices=devices, log=reading_log, guardian=guardian_push,
+                                 GuardianDialect(settings.hmac_key, settings.guardian_extended_types), events, link=wires["guardian"])
+    brain_timeline = (BrainTimeline(settings.brain_events_url, settings.brain_push_token, events, link=wires["brain_timeline"])
+                      if settings.brain_events_url else None)
+    emitter = Emitter(settings, city, events, step_city=live is None, devices=devices, log=reading_log, guardian=guardian_push, produced=connection.produced,
                       view=links.partner_view, timeline=brain_timeline)
     partners = {"guardian": settings.guardian_url, "city_brain": settings.brain_url}
     # the real Guardian streams its events (WS /v1/ws/timeline) instead of answering GET /events: keep what it says
@@ -131,6 +135,7 @@ def create_app(settings: Settings | None = None, city: CitySource | None = None,
     app = FastAPI(title="Twin Layer", version="0.1.0", lifespan=lifespan)
     app.state.emitter, app.state.events, app.state.city, app.state.live, app.state.runs = emitter, events, city, live, runs
     app.state.actuation, app.state.links, app.state.reading_log = actuation, links, reading_log
+    app.state.connection = connection
     app.state.mcp_server = mcp_server
 
     @app.get("/health")
@@ -283,6 +288,17 @@ def create_app(settings: Settings | None = None, city: CitySource | None = None,
     def flood():
         """Every street's flood zone: water depth, rain, drain and pump."""
         return {"contract_version": CONTRACT_VERSION, "zones": city.flood_state()}
+
+    @app.get("/connection")
+    def get_connection(x_operator_key: str | None = Header(default=None)):
+        """How the links to the Guardian and the City Brain are doing: round trips, reachability, throughput (connection.py)."""
+        require_operator(x_operator_key)
+        body = connection.as_dict()
+        configured = {"guardian": bool(settings.guardian_ingest_url), "brain_timeline": brain_timeline is not None,
+                      "brain_pull": True}
+        for name, link in body["links"].items():
+            link["configured"] = configured[name]
+        return body
 
     @app.get("/timeline")
     async def timeline(since: str = "", limit: int = 500, routine: bool = False, x_operator_key: str | None = Header(default=None)):

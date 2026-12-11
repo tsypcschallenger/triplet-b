@@ -23,12 +23,13 @@ class Emitter:
     def __init__(self, settings: Settings, city: CitySource, events: EventLog, step_city: bool = True,
                  devices: DeviceRegistry | None = None, log: ReadingLog | None = None,
                  guardian: GuardianPush | None = None, view: Callable[[dict[str, Any]], dict[str, Any]] | None = None,
-                 timeline: BrainTimeline | None = None) -> None:
+                 timeline: BrainTimeline | None = None, produced: Callable[[int], None] | None = None) -> None:
         """`log`: where readings are kept for readers that poll. `guardian`: the push in the Guardian's
         contract. `view`: applied to each reading before
         it is signed (unit_status as the partner that sent the unit knows it). `timeline`: our events on the
-        City Brain's screen."""
+        City Brain's screen. `produced(n)`: told how many readings each tick signed (connection.py)."""
         self.timeline = timeline
+        self.produced = produced
         self.cadence = ReadingCadence(dict(settings.reading_intervals), settings.emit_interval_s, call_limits=settings.realistic_sensors)
         self.sensors = SensorModel(settings.emit_interval_s, settings.seed) if settings.realistic_sensors else None
         self.settings = settings
@@ -77,6 +78,8 @@ class Emitter:
             kind = ev.pop("kind")  # not passed twice to emit (it raised TypeError before)
             self.events.emit(kind, ev.pop("message", kind), **ev)
         readings = self.build_readings()
+        if self.produced:
+            self.produced(len(readings))
         for reading in readings:
             self.latest[reading["sensor_id"]] = reading
             # the City Brain asks the Guardian about every reading it pulls, and one with no verdict costs it the whole

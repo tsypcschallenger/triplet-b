@@ -12,15 +12,18 @@ from __future__ import annotations
 
 import uuid
 from collections import deque
-from typing import Any
+from typing import Any, Callable
 
 DEFAULT_CAPACITY = 50_000   # about half an hour of the two-block city at one tick per second
 MAX_PAGE = 1000
 
 
 class ReadingLog:
-    def __init__(self, capacity: int = DEFAULT_CAPACITY, stream_id: str | None = None) -> None:
+    def __init__(self, capacity: int = DEFAULT_CAPACITY, stream_id: str | None = None,
+                 on_read: Callable[[int], None] | None = None) -> None:
+        """`on_read(n)`: told each time a reader takes a page of n readings (connection.py counts the City Brain's pulls)."""
         self.stream_id = stream_id or f"twin-{uuid.uuid4().hex[:12]}"
+        self.on_read = on_read
         self._kept: deque[dict[str, Any]] = deque(maxlen=capacity)
         self._first = 0   # absolute position of self._kept[0]
 
@@ -41,4 +44,6 @@ class ReadingLog:
         start = max(cursor, self._first)
         stop = max(start, min(self.end, start + min(limit, MAX_PAGE)))
         readings = [self._kept[i - self._first] for i in range(start, stop)]
+        if self.on_read:
+            self.on_read(len(readings))
         return {"readings": readings, "next_cursor": stop, "stream_id": self.stream_id}
