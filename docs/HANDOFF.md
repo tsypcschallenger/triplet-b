@@ -52,7 +52,8 @@ Fill in and keep current.
   CIVIS asks for `set_barrier_state` on incidents the Twin does not count as an accident, and the Twin refuses (`no_open_accident_at_incident`).
   Reproduced on 2026-12-11 on a Tunis T1 run started from the page: the Brain asked for `set_barrier_state` on `inc-0001`, the Guardian allowed it, the Twin answered `rejected no_open_accident_at_incident` and the Brain recorded it as rejected (nothing assumed done).
   Cause: the Twin closes a street only around an open accident with wrecks (`engine/incident_response.py`, `set_road_state`). In a pedestrian hit the car drives on, so there is none. On the two-block map the same call succeeded, so the plan is right only some of the time.
-  Fix needed in `brain/` (plan rule for police incidents: no street barrier unless the evidence is a collision between vehicles); then a test first.
+  Why the Brain asks: its `collision_control` goal (`brain/src/civis_brain/operations.py`) adds police plus a barrier for any CCTV collision, and a pedestrian hit and a car crash reach it as the same evidence (a `collision` camera anomaly and an emergency call). It cannot tell them apart, so the Twin's refusal is the correct safety net and the Brain records it as rejected.
+  A real fix needs one more signal from the Twin (for example the struck party in the camera anomaly) or the Brain asking the Twin whether the incident has wrecks first; that is a contract change for the layer owners, so it is left as a decision, not patched here.
 - **Scenarios on the Tunis package (Twin).**
   With the pattern above, T3 and T4 pass 9 of 9 there.
   T2 (car crash) cannot run: the Twin logs `no signalised junction where a left turn crosses a straight-on lane, with parking on every street`, the 0.45 km2 window has none.
