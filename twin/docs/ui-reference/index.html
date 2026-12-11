@@ -1,0 +1,1619 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>City Twin UI prototype</title>
+<style>
+:root{
+  --bg:#0a0a0e; --panel:rgba(26,26,34,.78); --panel2:rgba(255,255,255,.04); --line:rgba(255,255,255,.07);
+  --text:#e9e9f0; --mut:#8b8b9c; --dim:#5d5d6c; --acc:#6c7cff; --acc2:#8f9bff;
+  --red:#ff5a63; --amb:#ffb84d; --grn:#4ade80; --blu:#4f7cff;
+  --lw:320px; --rw:330px; --r:12px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);color:var(--text);font:12.5px/1.35 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+input,select{font:inherit;color:inherit;outline:none}
+svg{display:block}
+.app{position:fixed;inset:0;display:grid;grid-template-rows:58px 1fr;background:radial-gradient(1200px 600px at 50% 0,#14141c,#08080b)}
+/* header */
+header{display:grid;grid-template-columns:auto 1fr auto;align-items:center;padding:0 20px;position:relative;z-index:30}
+.brand{display:flex;align-items:center;gap:12px;font-size:15px;font-weight:500}
+.brand .grid9{width:16px;height:16px;opacity:.5}
+.tabs{display:flex;gap:26px}
+.tab{color:var(--mut);font-size:14px;padding:6px 2px;position:relative;transition:.15s}
+.tab:hover{color:var(--text)}
+.tab.on{color:#fff}
+.tab.on::after{content:"";position:absolute;left:50%;bottom:-8px;width:60px;height:2px;transform:translateX(-50%);background:radial-gradient(closest-side,var(--acc),transparent)}
+.hr{display:flex;justify-content:flex-end;align-items:center;gap:14px;position:relative}
+.chip{display:flex;align-items:center;gap:7px;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:20px;padding:6px 14px;font-size:12.5px}
+.bell{position:relative;width:32px;height:32px;display:grid;place-items:center;border-radius:50%}
+.bell:hover{background:rgba(255,255,255,.07)}
+.bell b{position:absolute;top:2px;right:2px;min-width:15px;height:15px;border-radius:8px;background:var(--red);font-size:9.5px;display:grid;place-items:center;font-weight:600}
+.avatar{width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,#3b4bd8,#7b3df0);display:grid;place-items:center;font-weight:600;font-size:12px;border:2px solid rgba(255,255,255,.15)}
+.pop{position:absolute;top:44px;right:0;width:330px;background:#15151d;border:1px solid var(--line);border-radius:var(--r);box-shadow:0 20px 50px #000a;padding:8px;z-index:50;max-height:420px;overflow:auto}
+.pop h4{font-weight:500;padding:6px 8px;color:var(--mut)}
+.hidden{display:none!important}
+/* stage */
+main{position:relative;overflow:hidden;margin:0 10px 10px;border-radius:16px;border:1px solid var(--line);background:#0b0b10}
+canvas#gl{position:absolute;inset:0;width:100%;height:100%}
+canvas#map{position:absolute;inset:0;width:100%;height:100%;cursor:grab}
+canvas#map.drag{cursor:grabbing}
+.vig{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 45%,rgba(0,0,0,.55));transition:.6s}
+#stage.day{--panel:rgba(19,19,27,.92);--panel2:rgba(36,36,48,.9)}
+#stage.day .scale{background:rgba(19,19,27,.8)}
+#stage.day .mb{background:rgba(19,19,27,.9)}
+#stage.day .vig{background:radial-gradient(ellipse at center,transparent 55%,rgba(30,40,70,.28))}
+.rail{position:absolute;left:12px;top:12px;bottom:12px;width:44px;background:var(--panel);backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:var(--r);display:flex;flex-direction:column;align-items:center;padding:8px 0;gap:6px;z-index:10}
+.rail .sp{flex:1}
+.rbtn{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;color:var(--mut);position:relative}
+.rbtn:hover{color:#fff;background:rgba(255,255,255,.07)}
+.rbtn.on{color:#fff;background:rgba(108,124,255,.22);box-shadow:inset 0 0 0 1px rgba(108,124,255,.5)}
+.rbtn[data-tip]:hover::after{content:attr(data-tip);position:absolute;left:42px;top:50%;transform:translateY(-50%);background:#000c;padding:4px 8px;border-radius:6px;white-space:nowrap;font-size:11px;color:#fff;z-index:60}
+.rbtn i{position:absolute;top:2px;right:2px;width:13px;height:13px;border-radius:4px;background:var(--red);display:grid;place-items:center}.rbtn i::after{content:"!";font:700 9px/1 system-ui;color:#fff}
+.left,.right{position:absolute;top:12px;bottom:12px;overflow:auto;z-index:8;display:flex;flex-direction:column;gap:10px;scrollbar-width:thin;scrollbar-color:#333 transparent}
+.left{left:68px;width:var(--lw)}
+.right{right:12px;width:var(--rw)}
+.card{background:var(--panel);backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:var(--r);padding:12px;flex:none}
+.card.flat{background:transparent;border:0;backdrop-filter:none;padding:0}
+.ct{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:500;margin-bottom:8px}
+.ct small{font-weight:400;color:var(--mut);font-size:11.5px}
+.mut{color:var(--mut)}.red{color:var(--red)}.amb{color:var(--amb)}.grn{color:var(--grn)}.acc{color:var(--acc2)}
+.row{display:flex;align-items:center;gap:8px}
+.between{justify-content:space-between}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:0}
+.stat{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:6px;min-height:72px}
+.stat .ic{color:var(--mut);height:16px}
+.stat .v{font-size:19px;font-weight:500}
+.stat .v small{font-size:11px;color:var(--mut);font-weight:400;margin-left:2px}
+.stat .l{color:var(--mut);font-size:11px}
+.big{font-size:30px;font-weight:500;line-height:1}
+.big small{font-size:12px;color:var(--mut);font-weight:400}
+.legend{display:flex;gap:12px;color:var(--mut);font-size:10.5px}
+.legend i{display:inline-block;width:6px;height:6px;border-radius:2px;margin-right:4px}
+.axis{display:flex;justify-content:space-between;color:var(--dim);font-size:10px;margin-top:2px}
+/* seg & dropdown */
+.seg{display:flex;gap:2px;background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:10px;padding:3px}
+.seg button{padding:5px 12px;border-radius:7px;color:var(--mut);font-size:12px}
+.seg button:hover{color:#fff}
+.seg button.on{background:rgba(255,255,255,.1);color:#fff}
+.scale{position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:9;background:rgba(0,0,0,.4);backdrop-filter:blur(10px);border-radius:20px;padding:3px;display:flex;gap:2px}
+.scale button{padding:6px 16px;border-radius:16px;color:var(--mut);font-size:13px}
+.scale button:hover{color:#fff}
+.scale button.on{background:rgba(255,255,255,.1);color:#fff}
+.sel{background:transparent;border:0;color:var(--mut);font-size:11.5px;cursor:pointer}
+.sel option{background:#15151d}
+.field{background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:8px;padding:7px 10px;width:100%}
+.field:focus{border-color:var(--acc)}
+select.field{appearance:none;background-image:linear-gradient(45deg,transparent 50%,#888 50%),linear-gradient(135deg,#888 50%,transparent 50%);background-position:calc(100% - 14px) 14px,calc(100% - 9px) 14px;background-size:5px 5px;background-repeat:no-repeat}
+select.field option{background:#15151d}
+.btn{padding:7px 12px;border-radius:8px;background:rgba(255,255,255,.07);border:1px solid var(--line)}
+.btn:hover{background:rgba(255,255,255,.12)}
+.btn.pri{background:var(--acc);border-color:transparent;color:#fff}
+.btn.pri:hover{background:#7d8bff}
+.btn.dan{background:rgba(255,90,99,.15);color:#ff8087;border-color:rgba(255,90,99,.3)}
+.btn.sm{padding:4px 9px;font-size:11.5px}
+.btn[disabled]{opacity:.4;pointer-events:none}
+/* severity bar */
+.sev{display:flex;height:5px;border-radius:3px;overflow:hidden;gap:2px;margin:8px 0 6px}
+.sev i{display:block;cursor:pointer;transition:.15s;opacity:.9}.sev i:hover{opacity:1;transform:scaleY(1.6)}
+.sevl{display:flex;justify-content:space-between;font-size:11px;color:var(--mut)}
+.sevl button{display:flex;gap:5px;align-items:center;color:var(--mut)}
+.sevl button.on{color:#fff}
+.sevl b{font-weight:500;color:var(--text)}
+.dot{display:inline-block;width:6px;height:6px;border-radius:50%}
+.si{display:inline-flex;vertical-align:-2px;margin-right:5px;flex:none}
+/* alerts */
+.alert{background:var(--panel);backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:grid;grid-template-columns:20px 1fr;gap:10px;cursor:pointer;transition:.15s;flex:none;position:relative}
+.alert:hover{background:rgba(40,40,52,.85)}
+.alert.sel{border-color:rgba(108,124,255,.6)}
+.alert .d{width:14px;height:14px;transform:rotate(45deg);border:1.5px solid;border-radius:3px;margin:3px 0 0 3px;position:relative}
+.alert .d::after{content:"";position:absolute;inset:3px;background:currentColor;border-radius:1px;opacity:.9}
+.alert .t{font-weight:500;margin-bottom:3px}
+.alert .s{color:var(--mut);font-size:11px;line-height:1.4}
+.alert .m{color:var(--dim);font-size:10.5px;margin-top:4px}
+.alert .acts{display:none;gap:6px;margin-top:8px}
+.alert.sel .acts{display:flex}
+.alert.ack{opacity:.5}
+/* thumbs */
+.thumb{position:relative;border-radius:10px;overflow:hidden;background:#111;border:1px solid var(--line)}
+.thumb canvas{width:100%;display:block}
+.thumb .tg{position:absolute;left:8px;top:7px;font-size:10.5px;display:flex;gap:5px;align-items:center;text-shadow:0 1px 3px #000}
+.thumb .bl{position:absolute;left:8px;bottom:6px;font-size:10.5px;text-shadow:0 1px 3px #000}
+.thumb .br{position:absolute;right:8px;bottom:6px;font-size:10.5px;text-shadow:0 1px 3px #000;color:#ccc}
+.thumb .tr{position:absolute;right:8px;top:7px;font-size:10.5px;text-shadow:0 1px 3px #000;display:flex;gap:4px;align-items:center}
+/* bottom bars */
+.bottom{position:absolute;bottom:12px;left:calc(var(--lw) + 92px);right:calc(var(--rw) + 84px);z-index:8}
+.timeline{background:var(--panel);backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:var(--r);padding:8px 12px 6px;position:relative;user-select:none}
+.timeline .tl-h{display:flex;justify-content:space-between;font-size:11px;color:var(--mut);margin-bottom:4px}
+.timeline svg{width:100%;height:54px;cursor:crosshair}
+.cards{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.scard{flex:0 0 210px;background:var(--panel);backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer;transition:.15s}
+.scard:hover{background:rgba(40,40,52,.9)}
+.scard.on{border-color:rgba(255,255,255,.35);background:rgba(50,50,66,.9)}
+.scard .h{display:flex;justify-content:space-between;margin-bottom:6px}
+.scard .a{color:var(--mut);font-size:10.5px;margin-bottom:8px;display:flex;gap:4px;align-items:center}
+.scard .kv{display:flex;gap:26px;font-size:11px}
+.scard .kv span{color:var(--mut);display:block;font-size:10px;margin-bottom:2px}
+/* map controls */
+.mctl{position:absolute;right:calc(var(--rw) + 28px);bottom:12px;display:flex;flex-direction:column;gap:8px;z-index:9}
+.mctl.low{bottom:104px}
+.mb{width:34px;height:34px;border-radius:50%;background:rgba(30,30,40,.8);border:1px solid var(--line);display:grid;place-items:center;color:#ddd;font-size:12px;backdrop-filter:blur(10px)}
+.mb:hover{background:rgba(70,70,90,.9)}
+.mb.on{background:var(--acc);border-color:transparent;color:#fff}
+.layers{position:absolute;right:calc(var(--rw) + 72px);bottom:12px;width:190px;background:#15151d;border:1px solid var(--line);border-radius:var(--r);padding:8px;z-index:12;box-shadow:0 16px 40px #000a}
+.layers.low{bottom:104px}
+.lrow{display:flex;justify-content:space-between;align-items:center;padding:6px 6px;border-radius:6px;cursor:pointer}
+.lrow:hover{background:rgba(255,255,255,.05)}
+.tog{width:30px;height:17px;border-radius:9px;background:#3a3a48;position:relative;transition:.15s;flex:none}
+.tog::after{content:"";position:absolute;left:2px;top:2px;width:13px;height:13px;border-radius:50%;background:#bbb;transition:.15s}
+.tog.on{background:var(--acc)}.tog.on::after{left:15px;background:#fff}
+.tip{position:absolute;pointer-events:none;background:#0d0d12ee;border:1px solid var(--line);padding:6px 9px;border-radius:8px;font-size:11.5px;z-index:40;white-space:nowrap;transform:translate(12px,-50%)}
+.toast{position:absolute;left:50%;bottom:90px;transform:translateX(-50%);background:#1b1b25;border:1px solid var(--line);padding:9px 16px;border-radius:20px;z-index:60;box-shadow:0 10px 30px #000a;transition:.25s;opacity:0}
+.toast.on{opacity:1}
+.banner{position:absolute;top:56px;left:50%;transform:translateX(-50%);z-index:9;background:rgba(255,184,77,.15);border:1px solid rgba(255,184,77,.4);color:var(--amb);padding:5px 14px;border-radius:16px;display:flex;gap:10px;align-items:center}
+/* detail panel (street) */
+.tabs2{display:flex;border-bottom:1px solid var(--line);margin:8px -12px 0}
+.tabs2 button{flex:1;padding:9px 0;color:var(--mut);position:relative}
+.tabs2 button.on{color:#fff}
+.tabs2 button.on::after{content:"";position:absolute;left:20%;right:20%;bottom:-1px;height:2px;background:var(--acc)}
+.hero{height:150px;display:grid;place-items:center;margin:10px -12px 0;background:radial-gradient(ellipse at 50% 30%,rgba(108,124,255,.12),transparent 70%)}
+details{border-top:1px solid var(--line);margin:0 -12px;padding:0 12px}
+details summary{list-style:none;padding:10px 0;display:flex;justify-content:space-between;cursor:pointer;color:var(--mut);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase}
+details summary::-webkit-details-marker{display:none}
+details[open] summary svg{transform:rotate(180deg)}
+.kv2{display:flex;justify-content:space-between;padding:5px 0;color:var(--mut)}
+.kv2 b{font-weight:400;color:var(--text)}
+.tbl{width:100%;border-collapse:collapse}
+.tbl th{font-size:10px;color:var(--dim);font-weight:400;text-align:left;padding:5px 4px;text-transform:uppercase;letter-spacing:.05em}
+.tbl td{padding:7px 4px;border-top:1px solid transparent}
+.tbl tr.r:hover td{background:rgba(255,255,255,.04);cursor:pointer}
+.tbl tr.r.sel td{background:rgba(108,124,255,.12)}
+.tbl tr.bad td{background:linear-gradient(90deg,rgba(255,90,99,.1),transparent)}
+.av{width:22px;height:22px;border-radius:50%;display:inline-grid;place-items:center;font-size:9px;font-weight:600;margin-right:8px;vertical-align:middle;border:1.5px solid}
+.sq{width:22px;height:22px;border-radius:6px;display:inline-grid;place-items:center;margin-right:8px;vertical-align:middle;border:1.5px solid #666;background:#2a2a35;color:#aaa}
+.search{display:flex;align-items:center;gap:8px;background:rgba(0,0,0,.25);border-radius:8px;padding:7px 10px;color:var(--mut)}
+.search input{background:none;border:0;flex:1;min-width:0}
+.pbar{height:5px;border-radius:3px;background:rgba(255,255,255,.1);overflow:hidden;display:flex}
+.pbar i{display:block;background:var(--acc)}
+/* dot slider */
+.dots{display:flex;gap:4.5px;align-items:center;height:16px;cursor:pointer;touch-action:none}
+.dots i{width:4px;height:4px;border-radius:50%;background:#4a4a58;flex:none}
+.dots i.f{background:var(--acc2)}
+.dots i.k{width:9px;height:9px;background:#fff;box-shadow:0 0 8px #fff8}
+.ac{padding:8px 0;border-top:1px solid var(--line)}
+.ac:first-child{border:0}
+.modes{display:flex;gap:10px;color:var(--dim)}
+.modes button{width:16px;height:16px;color:var(--dim);display:grid;place-items:center}
+.modes button.on{color:#fff}
+.floors{position:absolute;left:calc(var(--lw) + 96px);top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:6px;z-index:9}
+.floors button{width:34px;height:34px;border-radius:50%;color:var(--dim);font-size:12px}
+.floors button:hover{color:#fff}
+.floors button.on{background:rgba(255,255,255,.12);color:#fff}
+.minimap{position:absolute;left:calc(var(--lw) + 92px);bottom:12px;width:230px;height:92px;background:rgba(10,10,14,.8);border:1px solid var(--line);border-radius:8px;z-index:9;overflow:hidden}
+.minimap canvas{width:100%;height:100%}
+.pill{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:10px;font-size:10.5px;background:rgba(255,255,255,.07)}
+.pill.r{background:rgba(255,90,99,.16);color:#ff8087}.pill.g{background:rgba(74,222,128,.14);color:var(--grn)}.pill.a{background:rgba(255,184,77,.15);color:var(--amb)}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11px}
+.heat-legend{display:flex;align-items:center;gap:8px;font-size:10.5px;color:var(--mut)}
+.heat-legend i{display:block;height:6px;width:90px;border-radius:3px;background:linear-gradient(90deg,#4ade80,#ffb84d,#ff5a63)}
+.unit{display:grid;grid-template-columns:30px 1fr auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.unit:first-of-type{border:0}
+.uic{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;background:rgba(255,255,255,.06)}
+.log{padding:9px 0;border-top:1px solid var(--line);display:grid;grid-template-columns:auto 1fr;gap:10px}
+.log:first-child{border:0}
+.chev{cursor:pointer}
+.range{width:100%;accent-color:var(--acc)}
+
+#map,#banner,#mctl,#scale,.tip{user-select:none;-webkit-user-select:none}
+.banner{pointer-events:none;max-width:calc(100% - var(--lw) - var(--rw) - 190px);left:calc(var(--lw) + 92px + (100% - var(--lw) - var(--rw) - 92px - 24px) / 2);flex-wrap:wrap;justify-content:center;text-align:center;line-height:1.45}
+.banner.map{background:rgba(19,19,27,.9);border-color:rgba(108,124,255,.5);color:#c4cbff;top:62px;font-size:11.5px;padding:4px 14px;gap:4px 9px;border-radius:14px}
+.banner.map i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.scale button.off{opacity:.38;cursor:not-allowed}
+.attrib{position:absolute;bottom:4px;right:calc(var(--rw) + 14px);z-index:9;font-size:10px;color:#cfd3ee;background:rgba(19,19,27,.72);padding:2px 8px;border-radius:8px}
+.attrib a{color:#aab4ff}
+.pcard{position:absolute;left:calc(var(--lw) + 108px);bottom:178px;width:292px;z-index:13;background:var(--panel);backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:14px;padding:12px 14px;box-shadow:0 14px 36px #0008;font-size:12px}
+.pcard a{color:#aab4ff}
+.pc-h{display:flex;justify-content:space-between;gap:8px;margin-bottom:8px}
+.pc-t{font-size:13.5px;font-weight:600}.pc-s{color:var(--mut,#9a9aab);font-size:11.5px;margin-top:2px;direction:auto}
+.pc-x{background:none;border:0;color:#aaa;font-size:18px;line-height:1;cursor:pointer;padding:0 2px}
+.pc-r{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-top:1px solid var(--line)}.pc-r span{color:#9a9aab}
+.pc-n{color:#9a9aab;font-size:11px;padding:2px 0 5px;line-height:1.4}
+.pill-sim{font-size:10.5px;color:#ffb84d;border:1px solid rgba(255,184,77,.4);background:rgba(255,184,77,.1);padding:2px 8px;border-radius:10px;white-space:nowrap}
+.thumb .sim{position:absolute;right:8px;top:7px;font-size:9.5px;letter-spacing:.04em;color:#ffb84d;background:rgba(0,0,0,.45);padding:1px 6px;border-radius:6px}
+#locChip,#themeBtn{cursor:default;user-select:none;white-space:nowrap}.tabs,.tab{white-space:nowrap}
+@media (max-width:1500px){.banner.map .opt{display:none}}
+@media (max-width:1250px){#wx{display:none}}
+@media (max-width:1100px){.logo span,header .brand span{display:none}}.chip,#wx{white-space:nowrap}
+</style>
+<link rel="stylesheet" href="globe.css">
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <button class="gbtn" data-act="globe" title="Back to the globe: change the city" aria-label="Back to the globe"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 4.5 6 4.5 9S15 18 12 21c-3-3-4.5-6-4.5-9S9 6 12 3z"/></svg></button>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(0 24) scale(1 -1)"><path d="M3 11h18M6.2 11l1.4-5.1a1 1 0 011-.75h6.8a1 1 0 011 .75L17.8 11"/><circle cx="8" cy="16.6" r="2.6"/><circle cx="16" cy="16.6" r="2.6"/><path d="M10.6 16.2q1.4-1 2.8 0"/></g></svg>
+      <span>Onymous Twin</span>
+    </div>
+    <div></div>
+    <div class="hr">
+      <div class="chip" id="themeBtn" title="Follows the simulated clock"></div>
+      <div class="chip" id="locChip"></div>
+      <div class="spd" id="spd" title="Simulation speed"></div>
+      <div class="chip" style="background:none;border:0" id="wx"></div>
+    </div>
+  </header>
+  <main id="stage">
+    <canvas id="gl"></canvas>
+    <canvas id="map"></canvas>
+    <div class="vig"></div>
+    <div class="rail" id="rail"></div>
+    <div class="scale" id="scale"></div>
+    <div id="banner"></div>
+    <div class="left" id="left"></div>
+    <div class="right" id="right"></div>
+    <div class="floors hidden" id="floors"></div>
+    <div class="minimap hidden" id="minimap"><canvas id="mini"></canvas></div>
+    <div class="bottom" id="bottom"></div>
+    <div class="mctl" id="mctl"></div>
+    <div class="layers hidden" id="layers"></div>
+    <div class="tip hidden" id="tip"></div>
+    <div class="toast" id="toast"></div>
+    <div class="pcard hidden" id="pcard"></div>
+    <div class="attrib hidden" id="attrib">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a></div>
+  </main>
+</div>
+
+<script src="three.bundle.js"></script>
+<script src="data/real_map.js"></script>
+<script src="realmap.js"></script>
+<script src="walk.js"></script>
+<script src="feeds.js"></script>
+<script>
+"use strict";
+window.addEventListener("error", e => { const d = document.createElement("div"); d.style.cssText = "position:fixed;left:10px;bottom:10px;z-index:999;background:#400;color:#fff;padding:8px 12px;border-radius:8px;font:12px monospace;max-width:80vw"; d.textContent = "JS error: " + e.message + " @" + e.lineno; document.body.appendChild(d); });
+/* ==========================================================================
+   0. Utilities
+   ========================================================================== */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+function rng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const pad = n => String(n).padStart(2, "0");
+const SIM0 = Date.now();
+let SIMMS = 0, TICKACC = 0;
+let SIMBASE = 23 * 60; const CLOCKRATE = 60; // 1x = one simulated minute per second, so a day takes 24 minutes
+function simNow() { const base = SIMBASE * 60000, d0 = new Date(); d0.setHours(0, 0, 0, 0); return new Date(d0.getTime() + base + SIMMS); }
+const fmtT = d => { const t = new Date(d.getTime() + (simNow().getTime() - Date.now())); return pad(t.getHours()) + ":" + pad(t.getMinutes()); };
+const fmtRaw = (h, m) => pad(h) + ":" + pad(m);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+/* ==========================================================================
+   1. Icons
+   ========================================================================== */
+const IC = {
+  car: '<path d="M5 17v-5l2-5h10l2 5v5M3 17h18M7 20v-3M17 20v-3M7 13h.01M17 13h.01"/>',
+  radar: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12l6-6"/>',
+  siren: '<path d="M7 18v-6a5 5 0 0110 0v6M4 18h16M12 3v2M4.5 6.5L6 8M19.5 6.5L18 8"/>',
+  drop: '<path d="M12 3c4 5 6 8 6 11a6 6 0 01-12 0c0-3 2-6 6-11z"/>',
+  building: '<path d="M4 21V6l8-3 8 3v15M2 21h20M9 9h2M13 9h2M9 13h2M13 13h2M10 21v-4h4v4"/>',
+  brain: '<path d="M9 4a3 3 0 00-3 3 3 3 0 00-2 5 3 3 0 002 5 3 3 0 006 1V4a3 3 0 00-3 0zM15 4a3 3 0 013 3 3 3 0 012 5 3 3 0 01-2 5 3 3 0 01-6 1"/><path d="M12 8v8"/>',
+  users: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M16.5 14.2c2.8.2 4.5 2.2 4.5 5.3"/>',
+  shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',
+  net: '<circle cx="12" cy="5" r="2"/><circle cx="5" cy="18" r="2"/><circle cx="19" cy="18" r="2"/><path d="M12 7v4M12 11l-6 5M12 11l6 5"/>',
+  collapse: '<path d="M4 6h10M4 12h14M4 18h10M18 8l3 4-3 4"/>',
+  pin: '<path d="M12 21s7-6 7-11a7 7 0 10-14 0c0 5 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/>',
+  bell: '<path d="M6 17V11a6 6 0 1112 0v6l2 2H4zM10 21h4"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>',
+  cloud: '<path d="M7 18a4 4 0 010-8 5 5 0 019.5-1A4.5 4.5 0 0117 18z"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>', minus: '<path d="M5 12h14"/>',
+  full: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+  layers: '<path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/>',
+  chevd: '<path d="M6 9l6 6 6-6"/>', arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  search: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4-4"/>',
+  cam: '<path d="M3 8h12v9H3zM15 11l6-3v9l-6-3"/>',
+  road: '<path d="M7 3L4 21M17 3l3 18M12 4v3M12 11v3M12 18v3"/>',
+  warn: '<path d="M12 4l10 17H2zM12 10v5M12 18v.01"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  bulb: '<path d="M9 18h6M10 21h4M12 3a6 6 0 00-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0012 3z"/>',
+  snow: '<path d="M12 3v18M4 7.5l16 9M20 7.5l-16 9"/>',
+  fan: '<circle cx="12" cy="12" r="2"/><path d="M12 10c0-4 1-6 3-6s2 3-3 6zM14 12c4 0 6 1 6 3s-3 2-6-3zM12 14c0 4-1 6-3 6s-2-3 3-6zM10 12c-4 0-6-1-6-3s3-2 6 3z"/>',
+  rain: '<path d="M7 15a4 4 0 010-8 5 5 0 019.5-1A4.5 4.5 0 0117 15z"/><path d="M8 18l-1 2.5M12 18l-1 2.5M16 18l-1 2.5"/>',
+  moon: '<path d="M20 14A8 8 0 1110 4a7 7 0 0010 10z"/>',
+  heat: '<path d="M12 3v12a3 3 0 11-3 0M12 3a1.5 1.5 0 013 0v9"/>',
+  flame: '<path d="M12 3c1 4 5 5 5 10a5 5 0 01-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 1-9z"/>',
+  ambu: '<path d="M2 16V7h11v9M13 10h4l3 3v3M2 16h2M8 16h6M18 16h2M7 9v4M5 11h4"/>',
+  pump: '<circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 3"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>',
+  walk: '<circle cx="13" cy="4.5" r="1.8"/><path d="M9 21l2.5-6.5L9 12.5l1.5-4.5 3.2 1.4 2.3 3M11.5 14.5l3 2 1 4.5M10.5 8L7 10"/>',
+  box: '<path d="M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10"/>',
+  door: '<path d="M6 21V4h12v17M4 21h16M14 12h.01"/>',
+  check: '<path d="M5 12l5 5 9-10"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>',
+  bolt: '<path d="M13 2L5 14h6l-1 8 8-12h-6z"/>',
+  mega: '<path d="M3 10v4l11 4V6zM14 9a4 4 0 010 6M6 14l1 6h3l-1-5"/>',
+  barrier: '<path d="M3 8h18v5H3zM6 13v7M18 13v7M7 8l3 5M12 8l3 5"/>',
+  ai: '<path d="M12 3v3M12 18v3M3 12h3M18 12h3M7 7l2 2M15 15l2 2M17 7l-2 2M9 15l-2 2"/><circle cx="12" cy="12" r="3"/>',
+};
+const stIc = (c, sz = 13) => `<span class="si">${ic({ "#4ade80": "check", "#ff5a63": "warn", "#ffb84d": "warn", "#8b8b9c": "lock" }[c] || "check", sz, c, 2)}</span>`;
+const ic = (n, s = 16, c = "currentColor", sw = 1.6) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${IC[n] || ""}</svg>`;
+
+/* ==========================================================================
+   2. Mock data (shaped like the Twin's own: zones, sensors, units, incidents)
+   ========================================================================== */
+const R = rng(7);
+const STATIONS = {
+  hospital: { id: "dispatch-hospital", name: "Hospital", x: 392, y: 70, unit: "ambulance", ic: "ambu", col: "#5cc8ff" },
+  fire: { id: "dispatch-fire-station", name: "Fire station", x: 70, y: 70, unit: "fire truck", ic: "flame", col: "#ff8a4d" },
+  police: { id: "dispatch-police-station", name: "Police station", x: 110, y: 130, unit: "patrol car", ic: "shield", col: "#8f9bff" },
+};
+const ZONES = [
+  { id: "zone-01", name: "Block A", x: 130, y: 95 },
+  { id: "zone-02", name: "Block B", x: 350, y: 95 },
+  { id: "zone-03", name: "Streets", x: 240, y: 185 },
+  { id: "zone-dip-1-2", name: "Drain 1-2", x: 130, y: 258 },
+  { id: "zone-dip-2-3", name: "Drain 2-3", x: 370, y: 262 },
+];
+function mkSensor(id, type, zone, x, y, extra = {}) {
+  const h = Array.from({ length: 24 }, () => 0.3 + R() * 0.5);
+  return Object.assign({ id, type, zone, x, y, status: "trusted", interval: 10, seq: 1000 + Math.floor(R() * 4000), hist: h, uptime: 3600 * (2 + R() * 20), model: "TW-" + Math.floor(100 + R() * 900), signal: R() > .2 ? "Good" : "Weak" }, extra);
+}
+const SENSORS = [
+  mkSensor("cam-n2", "traffic_camera", "zone-03", 219, 166, { m: { congestion_score: 0.62, vehicle_count: 34, avg_speed_kmh: 22 } }),
+  mkSensor("cam-n5", "traffic_camera", "zone-03", 247, 205, { m: { congestion_score: 0.35, vehicle_count: 18, avg_speed_kmh: 38 } }),
+  mkSensor("cam-zone-01", "traffic_camera", "zone-01", 120, 164, { m: { congestion_score: 0.2, vehicle_count: 9, avg_speed_kmh: 44 } }),
+  mkSensor("cam-zone-02", "traffic_camera", "zone-02", 352, 164, { m: { congestion_score: 0.74, vehicle_count: 41, avg_speed_kmh: 14 } }),
+  mkSensor("cam-n2-cctv", "cctv_anomaly", "zone-03", 223, 172, { m: { anomaly_type: "none", confidence: 0.0 } }),
+  mkSensor("aq-zone-01", "air_quality", "zone-01", 150, 120, { interval: 10, m: { aqi: 42, pm25_ugm3: 9.1, pm10_ugm3: 18.3 } }),
+  mkSensor("aq-zone-02", "air_quality", "zone-02", 330, 140, { m: { aqi: 55, pm25_ugm3: 12.4, pm10_ugm3: 22.0 } }),
+  mkSensor("rain-dip-1-2", "rainfall", "zone-dip-1-2", 160, 250, { m: { mm_per_hr: 11.2 } }),
+  mkSensor("wl-dip-1-2", "water_level", "zone-dip-1-2", 118, 262, { interval: 5, m: { level_m: 0.62, road_depth_m: 0.31, pump_on: false } }),
+  mkSensor("wl-dip-2-3", "water_level", "zone-dip-2-3", 380, 268, { interval: 5, m: { level_m: 0.18, road_depth_m: 0.0, pump_on: false } }),
+  mkSensor("fire-b03", "building_fire", "zone-02", 322, 96, { interval: 5, m: { smoke_detected: true, temp_c: 71, co2_ppm: 1840 } }),
+  mkSensor("caller-ped0", "emergency_call", "zone-03", 150, 174, { interval: 0, m: { caller_confidence: 0.83, category: "medical" } }),
+  mkSensor("cam-b07", "traffic_camera", "zone-02", 388, 118, { status: "distrusted", m: { congestion_score: 0.95, vehicle_count: 2, avg_speed_kmh: 0 } }),
+];
+const KEYM = { traffic_camera: ["congestion_score", "Congestion", v => Math.round(v * 100) + "%"], cctv_anomaly: ["anomaly_type", "Anomaly", v => v], air_quality: ["aqi", "AQI", v => Math.round(v)], rainfall: ["mm_per_hr", "Rain", v => v.toFixed(1) + " mm/h"], water_level: ["level_m", "Level", v => v.toFixed(2) + " m"], building_fire: ["temp_c", "Temp", v => Math.round(v) + " °C"], emergency_call: ["caller_confidence", "Confidence", v => Math.round(v * 100) + "%"] };
+const TYPE_NAME = { traffic_camera: "Traffic camera", cctv_anomaly: "CCTV anomaly", air_quality: "Air quality", rainfall: "Rain gauge", water_level: "Water level", building_fire: "Fire sensor", emergency_call: "Emergency caller" };
+
+const S = {
+  theme: "night", tab: "Monitoring", scale: "District", domain: "traffic", speed: 1, czSel: null,
+  sel: "cam-n2", selTab: "Overview",
+  layers: { roads: true, traffic: true, sensors: true, people: true, zones: false, labels: true, real: false },
+  t2d: false, paused: false, cursorHour: null, sevFilter: null, sortBy: "Time",
+  alerts: [], units: [], logs: [], incidents: [],
+  barrier: false, pumps: { "dip-1-2": false, "dip-2-3": false }, broadcast: { zone: "zone-03", channel: "siren", msg: "Avoid the south street, accident in progress" },
+  dispatch: { incident: "", station: "hospital" },
+  congestion: 0.62, congHist: [], aqiHist: [], rainHist: [], verdicts: { trusted: 1284, distrusted: 17, quarantined: 2 },
+  forecastH: 0, hl: null, popOpen: null,
+  occQ: "", roomQ: "", floor: 6, area: "Inpatient Units", bsel: null, alarm: false,
+  simT: 0,
+};
+function mkAlert(sev, title, desc, loc, x, y, kind, minsAgo = 0) {
+  const d = new Date(Date.now() - minsAgo * 60000);
+  return { id: "al" + Math.random().toString(36).slice(2, 7), sev, title, desc, loc, x, y, kind, at: d, ack: false };
+}
+S.alerts = [
+  mkAlert("critical", "Pedestrian struck on the south street", "Emergency call from caller-ped0 (confidence 0.83). Guardian verdict: trusted. Ambulance requested.", "zone-03, x 150", 150, 174, "accident", 2),
+  mkAlert("critical", "Fire in building B-03", "Fire sensor reports 71 °C, smoke detected, CO2 1840 ppm. Fire truck not yet dispatched.", "zone-02, block B", 322, 96, "fire", 5),
+  mkAlert("warning", "Street flooding at drain 1-2", "Water level 0.62 m in the drain shaft with 0.31 m standing on the road. Pump is off.", "zone-dip-1-2", 118, 262, "flood", 9),
+  mkAlert("warning", "Heavy congestion east of the junction", "Average speed under 15 km/h on the eastbound lane for 6 minutes.", "zone-03, east", 330, 177, "traffic", 14),
+  mkAlert("warning", "Sensor cam-b07 distrusted", "Guardian flagged a frozen reading pattern. Station quarantine not applied yet.", "zone-02", 388, 118, "guardian", 21),
+  mkAlert("normal", "Ambulance amb1 returning to station", "Unit finished incident inc-0007 and is returning to the hospital.", "dispatch-hospital", 392, 70, "unit", 33),
+  mkAlert("normal", "Pump test completed", "Drainage pump at drain 2-3 ran for 30 s with normal flow.", "zone-dip-2-3", 370, 262, "unit", 48),
+];
+S.incidents = [
+  { id: "inc-0001", kind: "accident", label: "Pedestrian struck", x: 150, y: 174, sev: "critical" },
+  { id: "inc-0002", kind: "fire", label: "Building fire B-03", x: 322, y: 96, sev: "critical" },
+  { id: "inc-0003", kind: "flood", label: "Flooded street", x: 130, y: 258, sev: "warning" },
+  { id: "inc-0004", kind: "crash", label: "Car crash", x: 330, y: 193, sev: "warning" },
+];
+S.dispatch.incident = "inc-0001";
+S.units = [
+  { id: "amb1", type: "ambulance", st: "hospital", state: "idle", x: 392, y: 70, path: [], inc: null, eta: 0 },
+  { id: "fire1", type: "fire truck", st: "fire", state: "idle", x: 70, y: 70, path: [], inc: null, eta: 0 },
+  { id: "pol1", type: "patrol car", st: "police", state: "idle", x: 110, y: 130, path: [], inc: null, eta: 0 },
+];
+S.logs = [
+  { t: new Date(Date.now() - 6 * 60000), who: "City Brain", act: "dispatch_unit", txt: "Ambulance amb1 to inc-0001", trust: "verdict-000412", ok: true },
+  { t: new Date(Date.now() - 19 * 60000), who: "Guardian", act: "isolate_sensor", txt: "cam-b07 isolated, frozen readings", trust: "containment-0031", ok: true },
+  { t: new Date(Date.now() - 41 * 60000), who: "Operator", act: "set_pump_state", txt: "Pump dip-2-3 on, 30 s test", trust: "manual", ok: true },
+];
+for (let i = 0; i < 24; i++) { S.congHist.push(S.congestion); S.aqiHist.push(42); S.rainHist.push(11.2); }
+S.vehHist = []; S.spdHist = []; for (let i = 0; i < 24; i++) { const cs = camStats(); S.vehHist.push(cs.veh); S.spdHist.push(cs.spd); }
+S.link = { sent: 5230, acked: 5230, wsEvents: 1840, cursor: 5231, lag: 0, calls: 41, replayed: 3, rejected: 2, evOk: 912, evFail: 0 };   // sample counters, they grow with each tick
+const HOUR_BARS = Array.from({ length: 96 }, (_, i) => ({ h: 0.2 + R() * 0.8, c: R() > .86 ? "#ff5a63" : R() > .62 ? "#ffb84d" : "#5b5b6e" }));
+
+/* ==========================================================================
+   3. Chart components (SVG strings)
+   ========================================================================== */
+let _uid = 0;
+function lineChart(vals, { w = 280, h = 90, grad = true, color = "#6c7cff", cur = null, fill = true, min = 0, max = 1, labels = null } = {}) {
+  const id = "g" + (++_uid), n = vals.length;
+  const X = i => 6 + (w - 12) * i / (n - 1), Y = v => 6 + (h - 12) * (1 - (v - min) / (max - min));
+  const pts = vals.map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(" ");
+  const stroke = grad ? `url(#${id}s)` : color;
+  let g = `<defs><linearGradient id="${id}s" x1="0" y1="0" x2="0" y2="${h}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ff5a63"/><stop offset=".5" stop-color="#ffb84d"/><stop offset="1" stop-color="#4ade80"/></linearGradient><linearGradient id="${id}f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${grad ? "#ffb84d" : color}" stop-opacity=".22"/><stop offset="1" stop-color="${grad ? "#ffb84d" : color}" stop-opacity="0"/></linearGradient></defs>`;
+  for (let i = 0; i <= 4; i++) g += `<line x1="0" x2="${w}" y1="${6 + (h - 12) * i / 4}" y2="${6 + (h - 12) * i / 4}" stroke="#fff" stroke-opacity=".05"/>`;
+  if (fill) g += `<polygon points="${X(0)},${h - 6} ${pts} ${X(n - 1)},${h - 6}" fill="url(#${id}f)"/>`;
+  g += `<polyline points="${pts}" fill="none" stroke="${stroke}" stroke-width="1.8" stroke-linejoin="round"/>`;
+  if (cur != null) { const i = clamp(Math.round(cur * (n - 1)), 0, n - 1); g += `<line x1="${X(i)}" x2="${X(i)}" y1="0" y2="${h}" stroke="#fff" stroke-opacity=".55"/><circle cx="${X(i)}" cy="${Y(vals[i])}" r="3.4" fill="#fff"/>`; }
+  return `<svg viewBox="0 0 ${w} ${h}" style="width:100%">${g}</svg>`;
+}
+function barChart(vals, { w = 280, h = 110, color = "#5a6cf0", hi = -1, line = null } = {}) {
+  const n = vals.length, bw = (w - 20) / n, mx = Math.max(...vals) * 1.1;
+  let g = "";
+  for (let i = 0; i <= 4; i++) g += `<line x1="0" x2="${w}" y1="${8 + (h - 16) * i / 4}" y2="${8 + (h - 16) * i / 4}" stroke="#fff" stroke-opacity=".05"/>`;
+  vals.forEach((v, i) => { const bh = (h - 16) * v / mx; g += `<rect x="${10 + i * bw + bw * .2}" y="${h - 8 - bh}" width="${bw * .6}" height="${bh}" rx="1.5" fill="${i === hi ? "#fff" : color}" opacity="${i === hi ? 1 : .85}"/>`; });
+  if (line) g += `<polyline fill="none" stroke="#fff" stroke-opacity=".3" points="${line.map((v, i) => `${10 + i * bw + bw / 2},${h - 8 - (h - 16) * v / mx}`).join(" ")}"/>`;
+  return `<svg viewBox="0 0 ${w} ${h}" style="width:100%">${g}</svg>`;
+}
+function strips(rows, w = 280) {
+  const r2 = rng(11); let g = ""; const rh = 22;
+  rows.forEach((row, ri) => {
+    const y = 12 + ri * rh; let x = 6;
+    g += `<line x1="6" x2="${w - 6}" y1="${y}" y2="${y}" stroke="#fff" stroke-opacity=".05"/>`;
+    while (x < w - 10) { const len = 4 + r2() * (row.long ? 40 : 14); if (r2() > .12) g += `<line x1="${x}" x2="${Math.min(w - 6, x + len)}" y1="${y}" y2="${y}" stroke="${row.c}" stroke-width="${row.long ? 3 : 2.5}" stroke-linecap="round"/>`; x += len + 3 + r2() * 6; }
+  });
+  return `<svg viewBox="0 0 ${w} ${rows.length * rh + 4}" style="width:100%">${g}</svg>`;
+}
+function stepChart(vals, { w = 280, h = 80, color = "#6c7cff" } = {}) {
+  const id = "p" + (++_uid), n = vals.length, bw = (w - 16) / n;
+  let d = `M8,${h - 6}`;
+  vals.forEach((v, i) => { const y = h - 6 - (h - 14) * v; d += ` L${8 + i * bw},${y} L${8 + (i + 1) * bw},${y}`; });
+  d += ` L${8 + n * bw},${h - 6} Z`;
+  return `<svg viewBox="0 0 ${w} ${h}" style="width:100%"><defs><pattern id="${id}" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="5" stroke="${color}" stroke-width="1.5" stroke-opacity=".7"/></pattern></defs><path d="${d}" fill="url(#${id})" stroke="${color}" stroke-width="1.2"/></svg>`;
+}
+function donut(parts, { size = 120, thick = 14, center = "" } = {}) {
+  const tot = parts.reduce((a, p) => a + p.v, 0); let a0 = -Math.PI / 2, g = ""; const r = size / 2 - thick / 2, c = size / 2;
+  parts.forEach(p => { const a1 = a0 + 2 * Math.PI * p.v / tot - 0.04; const x0 = c + r * Math.cos(a0), y0 = c + r * Math.sin(a0), x1 = c + r * Math.cos(a1), y1 = c + r * Math.sin(a1); g += `<path d="M${x0},${y0} A${r},${r} 0 ${a1 - a0 > Math.PI ? 1 : 0} 1 ${x1},${y1}" stroke="${p.c}" stroke-width="${thick}" fill="none" stroke-linecap="round"/>`; a0 = a1 + 0.04; });
+  return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">${g}<text x="${c}" y="${c + 6}" text-anchor="middle" fill="#fff" font-size="19" font-weight="500">${center}</text></svg>`;
+}
+function spark(vals, color = "#6c7cff", w = 90, h = 26) {
+  const mn = Math.min(...vals), mx = Math.max(...vals) || 1;
+  return `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}"><polyline fill="none" stroke="${color}" stroke-width="1.5" points="${vals.map((v, i) => `${i * w / (vals.length - 1)},${h - 2 - (h - 4) * (v - mn) / ((mx - mn) || 1)}`).join(" ")}"/></svg>`;
+}
+
+/* ==========================================================================
+   4. UI components (HTML strings). Each does one job.
+   ========================================================================== */
+const Card = (title, body, { right = "", cls = "" } = {}) => `<section class="card ${cls}">${title ? `<div class="ct"><span>${title}</span>${right}</div>` : ""}${body}</section>`;
+const Stat = (icon, v, unit, label, bind = "") => `<div class="stat"><div class="ic">${ic(icon, 16)}</div><div class="v" ${bind ? `data-bind="${bind}"` : ""}>${v}<small>${unit}</small></div><div class="l">${label}</div></div>`;
+const Pill = (txt, c = "") => `<span class="pill ${c}">${txt}</span>`;
+const Toggle = (on, act, data = "") => `<button class="tog ${on ? "on" : ""}" data-act="${act}" ${data} aria-pressed="${on}"></button>`;
+const Search = (ph, key, val) => `<div class="search">${ic("search", 14)}<input data-input="${key}" placeholder="${ph}" value="${esc(val)}"></div>`;
+const DotSlider = (val, act, data, n = 30) => `<div class="dots" data-slider="${act}" ${data} data-n="${n}" data-val="${val}">${dotsInner(val, n)}</div>`;
+function dotsInner(val, n) { const k = Math.round(val * (n - 1)); return Array.from({ length: n }, (_, i) => `<i class="${i === k ? "k" : i < k ? "f" : ""}"></i>`).join(""); }
+const Seg = (items, cur, act) => `<div class="seg">${items.map(i => `<button class="${i === cur ? "on" : ""}" data-act="${act}" data-v="${i}">${i}</button>`).join("")}</div>`;
+const Select = (opts, cur, act, extra = "") => `<select class="sel" data-sel="${act}" ${extra}>${opts.map(o => `<option ${o === cur ? "selected" : ""}>${o}</option>`).join("")}</select>`;
+const SevColor = { critical: "#ff5a63", warning: "#ffb84d", normal: "#4ade80" };
+function AlertItem(a) {
+  const c = SevColor[a.sev];
+  const acts = a.kind === "accident" ? `<button class="btn sm pri" data-act="quickDispatch" data-id="${a.id}" data-st="hospital">Dispatch ambulance</button>` :
+    a.kind === "fire" ? `<button class="btn sm pri" data-act="quickDispatch" data-id="${a.id}" data-st="fire">Dispatch fire truck</button>` :
+    a.kind === "flood" ? `<button class="btn sm pri" data-act="pumpOn" data-id="dip-1-2">Start pump</button>` :
+    a.kind === "traffic" ? `<button class="btn sm pri" data-act="toggleBarrier">${S.barrier ? "Lift barrier" : "Close eastbound lane"}</button>` :
+    a.kind === "guardian" ? `<button class="btn sm pri" data-act="quarantine" data-id="cam-b07">Quarantine sensor</button>` : "";
+  return `<article class="alert ${S.hl === a.id ? "sel" : ""} ${a.ack ? "ack" : ""}" data-act="alertSel" data-id="${a.id}"><div class="d" style="color:${c}"></div><div><div class="t">${esc(a.title)}</div><div class="s">${esc(a.desc)}</div><div class="m">${esc(a.loc)} &nbsp;·&nbsp; ${fmtT(a.at)}</div><div class="acts">${acts}<button class="btn sm" data-act="ack" data-id="${a.id}">${a.ack ? "Un-acknowledge" : "Acknowledge"}</button><button class="btn sm" data-act="flyto" data-x="${a.x}" data-y="${a.y}">Locate</button></div></div></article>`;
+}
+function AlertsPanel(filterKinds) {
+  let list = S.alerts.filter(a => !filterKinds || filterKinds.includes(a.kind));
+  const cnt = { critical: 0, warning: 0, normal: 0 }; list.forEach(a => cnt[a.sev]++);
+  const tot = list.length || 1;
+  if (S.sevFilter) list = list.filter(a => a.sev === S.sevFilter);
+  list = [...list].sort(S.sortBy === "Time" ? (a, b) => b.at - a.at : (a, b) => "cwn".indexOf(a.sev[0]) - "cwn".indexOf(b.sev[0]));
+  const lab = { critical: "Critical", warning: "Warning", normal: "Normal" };
+  const bar = ["critical", "warning", "normal"].map(k => `<i data-act="sev" data-v="${k}" style="width:${Math.max(4, cnt[k] / tot * 100)}%;background:${SevColor[k]}"></i>`).join("");
+  const leg = ["critical", "warning", "normal"].map(k => `<button class="${S.sevFilter === k ? "on" : ""}" data-act="sev" data-v="${k}">${stIc(SevColor[k])}${lab[k]} <b>${cnt[k]}</b></button>`).join("");
+  return `<section class="card"><div class="ct"><span>Recent Alerts</span><span class="mut" style="font-size:11px">Sort by: ${Select(["Time", "Severity"], S.sortBy, "sort")}</span></div><div class="sev">${bar}</div><div class="sevl">${leg}</div></section>` +
+    (list.length ? list.map(AlertItem).join("") : `<div class="card mut" style="text-align:center">No alerts for this filter.</div>`);
+}
+function CamThumb(tag, label, { seed = 1, mood = "road", live = true, size = [320, 160], time = "", at = null, fm = "street" } = {}) {
+  return `<div class="thumb"><canvas data-cam="${mood}" data-seed="${seed}"${at ? ` data-at="${at[0]},${at[1]}" data-fm="${fm}"` : ""} width="${size[0]}" height="${size[1]}"></canvas><div class="tl tg" style="position:absolute;left:8px;top:7px">${stIc("#ff5a63")}${esc(tag)}</div><div class="bl">${esc(label)}</div><div class="br">${time}</div><div class="sim">SIMULATED</div></div>`;
+}
+function Timeline() {
+  const n = HOUR_BARS.length, nowIdx = 91;
+  const cur = S.cursorHour;
+  let g = "";
+  HOUR_BARS.forEach((b, i) => { const x = 4 + i * (100 - 8) / n; g += `<rect x="${(x).toFixed(2)}%" y="${(50 - b.h * 40).toFixed(1)}" width="0.55%" height="${(b.h * 40).toFixed(1)}" fill="${i > nowIdx ? "#2a2a34" : b.c}" rx="1"/>`; });
+  const px = cur == null ? null : (4 + cur * 92) + "%";
+  const hrs = [0, 4, 8, 12, 16, 20, 24].map(h => `<span>${pad(h % 24)}:00</span>`).join("");
+  return `<div class="timeline"><div class="tl-h"><span>Incident activity, last 24 h (sample)</span><span>${cur == null ? "Live" : "Replay " + fmtRaw(Math.floor(cur * 24), Math.round((cur * 24 % 1) * 60) % 60)}</span></div><svg id="tlsvg" viewBox="0 0 100 50" preserveAspectRatio="none" data-timeline>${g}${px ? `<line x1="${px}" x2="${px}" y1="0" y2="50" stroke="#ffb84d" stroke-width="1.4"/>` : ""}</svg><div class="axis">${hrs}</div></div>`;
+}
+function SensorCard(s) {
+  const km = KEYM[s.type], dotc = s.status === "trusted" ? "#4ade80" : s.status === "distrusted" ? "#ff5a63" : "#8b8b9c";
+  return `<div class="scard ${S.sel === s.id ? "on" : ""}" data-act="selSensor" data-id="${s.id}"><div class="h"><span>${s.id} ${stIc(dotc)}</span>${ic("arrow", 13, "#777")}</div><div class="a">${ic("pin", 11)} ${s.zone}</div><div class="kv"><div><span>${km[1]}</span><b data-bind="sc-${s.id}">${km[2](s.m[km[0]])}</b></div><div><span>Verdict</span><b class="${s.status === "trusted" ? "grn" : s.status === "distrusted" ? "red" : "mut"}">${s.status}</b></div></div></div>`;
+}
+function Occupant(p) {
+  const col = p.type === "Staff" ? "#6c7cff" : p.type === "Patient" ? "#e9e9f0" : p.type === "Visitor" ? "#8b8b9c" : "#666";
+  const alarm = p.alert;
+  const icon = p.type === "Asset" ? `<span class="sq">${ic("box", 12)}</span>` : `<span class="av" style="border-color:${alarm ? "#ff5a63" : col};background:${p.bg}">${p.ini}</span>`;
+  return `<tr class="r ${alarm ? "bad" : ""} ${S.bsel === p.id ? "sel" : ""}" data-act="selPerson" data-id="${p.id}"><td>${icon}${esc(p.name)}</td><td class="mut">${p.type}</td><td>${alarm ? `<span class="red">● Hall</span> <s class="mut">${esc(p.room)}</s>` : esc(p.room)}</td></tr>`;
+}
+
+/* ==========================================================================
+   5. Views. Each returns {left, right, bottom, low?:boolean (map controls up)}
+   ========================================================================== */
+/* cameras, links to the other layers, and what the Guardian judges (shared by the Traffic, Guardian and Brain tabs) */
+function camStats() {
+  const cams = SENSORS.filter(s => s.type === "traffic_camera" && s.status === "trusted");
+  return { cams, veh: cams.reduce((a, s) => a + s.m.vehicle_count, 0), spd: cams.length ? cams.reduce((a, s) => a + s.m.avg_speed_kmh, 0) / cams.length : 0 };
+}
+function camBars() {
+  const cams = camStats().cams, col = v => v > .66 ? "#ff5a63" : v > .4 ? "#ffb84d" : "#4ade80", row = "grid-template-columns:100px 1fr 34px";
+  return `<div class="mut" style="font-size:11px;margin-bottom:4px">Congestion</div>` + cams.map(s => `<div class="cz-bar" style="${row}"><span>${s.id}</span><u><s style="width:${s.m.congestion_score * 100}%;background:${col(s.m.congestion_score)}"></s></u><em>${Math.round(s.m.congestion_score * 100)}%</em></div>`).join("")
+    + `<div class="mut" style="font-size:11px;margin:10px 0 4px">Average speed, km/h</div>` + cams.map(s => `<div class="cz-bar" style="${row}"><span>${s.id}</span><u><s style="width:${Math.min(100, s.m.avg_speed_kmh / 60 * 100)}%;background:#6c7cff"></s></u><em>${Math.round(s.m.avg_speed_kmh)}</em></div>`).join("");
+}
+const ConnRow = (name, how, ok, detail) => `<div class="row between" style="padding:8px 0;border-top:1px solid var(--line);gap:12px;align-items:flex-start"><span class="row" style="min-width:0;align-items:flex-start;gap:8px">${stIc(ok ? "#4ade80" : "#ff5a63")}<span><div>${name}</div><div class="mut mono" style="font-size:10.5px;line-height:1.4">${how}</div></span></span><span class="mut" style="font-size:11px;text-align:right;white-space:nowrap">${detail}</span></div>`;
+const num = v => Math.round(v).toLocaleString("en-US");
+function guardianLink() {
+  const k = S.link, q = SENSORS.filter(s => s.status !== "trusted").length;
+  return ConnRow("Readings to the Guardian", "Twin to Guardian · POST /v1/readings, one batch per tick", true, `${num(k.sent)} sent<br>${num(k.acked)} answered`)
+    + ConnRow("Timeline stream", "Guardian to Twin · WebSocket /v1/ws/timeline", true, `${num(k.wsEvents)} events read`)
+    + ConnRow("Containment tools", "Guardian to Twin · POST /tools/quarantine_device, isolate_sensor, clear_quarantine", true, `${q} sensor${q === 1 ? "" : "s"} not trusted`)
+    + ConnRow("Signatures", "HMAC-SHA256 on every reading, sequence_no rises per sensor", true, `${SENSORS.length} sensors<br>sequence restarted once each`);
+}
+function brainLink() {
+  const k = S.link;
+  return ConnRow("Reading pull", "Brain to Twin · GET /readings?cursor= or MCP list_readings", true, `cursor ${num(k.cursor)}<br>${k.lag} readings behind`)
+    + ConnRow("Actions", "Brain to Twin · POST /actuators/{action} or MCP tools", true, `${k.calls} calls received<br>${k.replayed} repeated, ${k.rejected} refused`)
+    + ConnRow("Events for its timeline", "Twin to Brain · CloudEvents twin.&lt;kind&gt;", true, `${num(k.evOk)} delivered<br>${k.evFail} failed`)
+    + ConnRow("Verdict check", "The Brain asks the Guardian about every reading it pulls; each action must cite a verdict (trust_ref)", true, "required");
+}
+function verdictsByType() {
+  const types = [...new Set(SENSORS.map(s => s.type))], col = { trusted: "#4ade80", distrusted: "#ff5a63", quarantined: "#8b8b9c" };
+  return types.map(t => { const xs = SENSORS.filter(s => s.type === t), c = k => xs.filter(s => s.status === k).length;
+    return `<div style="padding:5px 0"><div class="row between" style="font-size:11.5px;margin-bottom:4px"><span>${TYPE_NAME[t]}</span><span class="mut">${xs.length}</span></div><div style="display:flex;height:7px;border-radius:4px;overflow:hidden;background:rgba(255,255,255,.07)">${["trusted", "distrusted", "quarantined"].map(k => c(k) ? `<i style="width:${c(k) / xs.length * 100}%;background:${col[k]}"></i>` : "").join("")}</div></div>`; }).join("")
+    + `<div class="legend" style="margin-top:6px"><span><i style="background:#4ade80"></i>Trusted</span><span><i style="background:#ff5a63"></i>Distrusted</span><span><i style="background:#8b8b9c"></i>Quarantined</span></div>`;
+}
+const SENT_TYPES = [["Emergency call", "emergency_call", 0, "category other is not sent"], ["Traffic camera", "traffic_camera", 0, ""], ["CCTV anomaly", "cctv_anomaly", 1, ""], ["Fire sensor", "building_fire", 1, ""], ["Air quality", "air_quality", 0, ""], ["Rain gauge", "rainfall", 0, "sent as rain_gauge"], ["Water level", "water_level", 0, "with a flow meter"], ["Unit status", "unit_status", 1, ""]];
+const sentCard = () => Card("What the Twin sends the Guardian", `<table class="tbl"><thead><tr><th>Sensor type</th><th>Status</th></tr></thead><tbody>${SENT_TYPES.map(([n, id, ext, note]) => `<tr><td>${n}<div class="mut mono" style="font-size:10.5px">${id}${note ? " · " + note : ""}</div></td><td>${ext ? Pill("when registered", "a") : Pill("sent", "g")}</td></tr>`).join("")}</tbody></table><div class="mut" style="font-size:11px;margin-top:6px">Types marked "when registered" go out only after the Guardian has registered them (GUARDIAN_EXTENDED_TYPES).</div>`);
+const trafficStats = () => {
+  const acc = S.incidents.filter(i => i.kind === "accident" || i.kind === "crash").length;
+  return { closures: S.barrier ? 1 : 0, acc, delay: Math.round(4 + S.congestion * 18) };
+};
+function viewTraffic() {
+  const t = trafficStats(), cong = Math.round(S.congestion * 100);
+  const hist = S.congHist.slice();
+  const left = [
+    Card(`<span class="mut" style="font-weight:400">Junction</span> &nbsp;Streets <span class="mut">→</span> Block B`, `<div class="grid2" style="grid-template-columns:110px 1fr;align-items:center"><div><div class="mut" style="margin-bottom:6px">${ic("car", 18)}</div><div class="big" data-bind="cong">${cong}<small> %</small></div><div class="mut" style="font-size:11px;margin-top:4px">Congestion level</div></div><div data-chart="congNow">${lineChart(hist, { h: 82, cur: .96 })}<div class="axis"><span>Earlier</span><span>Now</span></div></div></div>`),
+    `<div class="grid3">${Stat("barrier", t.closures, "", "Road closures", "closures")}${Stat("car", t.acc, "", "Accidents", "acc")}${Stat("clock", t.delay, "min", "Extra travel time", "delay")}</div>`,
+    Card("Vehicles seen by the cameras", `<div class="big" data-bind="vehN">${Math.round(camStats().veh)}</div><div data-chart="vehC">${lineChart(S.vehHist, { grad: false, color: "#40c9d9", h: 80, max: 160 })}</div><div class="axis"><span>Earlier</span><span>Now</span></div>`),
+    Card("Average speed", `<div class="big" data-bind="spdN">${Math.round(camStats().spd)}<small> km/h</small></div><div data-chart="spdC">${lineChart(S.spdHist, { grad: false, color: "#ffb84d", h: 80, max: 60 })}</div><div class="axis"><span>Earlier</span><span>Now</span></div>`),
+    Card("Cameras compared", `<div data-chart="camB">${camBars()}</div>`),
+    Card("Traffic cameras", `<table class="tbl"><thead><tr><th>Camera</th><th>Vehicles</th><th>Speed</th><th>Congestion</th></tr></thead><tbody>${SENSORS.filter(s => s.type === "traffic_camera" && s.status === "trusted").map(s => `<tr><td class="mono">${s.id}</td><td>${Math.round(s.m.vehicle_count)}</td><td>${Math.round(s.m.avg_speed_kmh)} km/h</td><td>${Math.round(s.m.congestion_score * 100)}%</td></tr>`).join("")}</tbody></table>`),
+    Card("On the road", `<div class="grid3">${Stat("car", SENSORS.filter(s => s.type === "traffic_camera" && s.status === "trusted").reduce((a, s) => a + Math.round(s.m.vehicle_count), 0), "", "Vehicles seen")}${Stat("user", PEDS.length, "", "Pedestrians")}${Stat("siren", S.units.filter(u => u.state !== "idle").length, "", "Units active")}</div>`),
+  ];
+  const hl = `${Card("Recent Highlights", CamThumb("Cam-01", "cam-n2 · Streets", { seed: 3, time: "Today, " + fmtT(new Date()), at: [219, 166] }) + `<div class="grid2" style="margin-top:8px">${CamThumb("Accident", "Pedestrian struck", { seed: 5, size: [160, 90], at: [150, 174], fm: "close" })}${CamThumb("Congestion", "Junction east", { seed: 9, size: [160, 90], at: [330, 177] })}</div>`)}`;
+  return { left: left.join(""), right: hl + AlertsPanel(), bottom: Timeline() };
+}
+function viewOverview() {
+  const open = S.incidents.length, active = S.units.filter(u => u.state !== "idle").length;
+  const total = SENSORS.length, trusted = SENSORS.filter(s => s.status === "trusted").length;
+  const L = (name, ok, ms, col) => `<div class="row between" style="padding:7px 0;border-top:1px solid var(--line)"><span class="row">${stIc(ok ? "#4ade80" : "#ff5a63")}${name}</span><span class="row"><span class="mut mono">${ms} ms</span>${spark(S.congHist.slice(-12), col, 60, 18)}</span></div>`;
+  const left = [
+    `<div class="grid2">${Stat("warn", open, "", "Open incidents", "ov-inc")}${Stat("siren", active + "/" + S.units.length, "", "Units deployed", "ov-units")}${Stat("shield", Math.round(trusted / total * 100), "%", "Sensors trusted", "ov-trust")}${Stat("clock", 4.2, "s", "Brain verdict time", "ov-lat")}</div>`,
+    Card("Layers", L("Twin (simulation)", true, 12, "#4ade80") + L("City Brain", true, 184, "#6c7cff") + L("Guardian", true, 61, "#ffb84d")),
+    Card("City congestion, last 24 h", `<div data-chart="congOv">${lineChart(S.congHist, { h: 90, cur: .96 })}</div><div class="axis"><span>00:00</span><span>12:00</span><span>Now</span></div>`),
+    Card("Incidents by type", barChart([4, 2, 3, 1, 5, 2, 6], { h: 90 }) + `<div class="axis"><span>Crash</span><span>Fire</span><span>Flood</span><span>Ped</span><span>Call</span><span>Sensor</span><span>Other</span></div>`),
+  ];
+  const right = `${Card("Recent Highlights", CamThumb("Cam-01", "cam-n2 · Streets", { seed: 3, time: "Today, " + fmtT(new Date()), at: [219, 166] }) + `<div class="grid2" style="margin-top:8px">${CamThumb("Fire", "Building B-03", { seed: 21, mood: "room", size: [160, 90], at: [322, 96], fm: "fire" })}${CamThumb("Flood", "Drain 1-2", { seed: 22, size: [160, 90], at: [118, 262], fm: "close" })}</div>`)}${AlertsPanel()}`;
+  return { left: left.join(""), right, bottom: Timeline() };
+}
+function viewSensors() {
+  const s = SENSORS.find(x => x.id === S.sel) || SENSORS[0];
+  const km = KEYM[s.type], dotc = s.status === "trusted" ? "#4ade80" : s.status === "distrusted" ? "#ff5a63" : "#8b8b9c";
+  const z = ZONES.find(z => z.id === s.zone);
+  const hero = s.type === "traffic_camera" || s.type === "cctv_anomaly" ? `<div class="hero" style="padding:0 12px;height:auto;margin-top:10px"><div style="width:100%">${CamThumb(s.id, TYPE_NAME[s.type], { seed: s.id.length * 7, size: [320, 150], at: [s.x, s.y], fm: "close" })}</div></div>` :
+    `<div class="hero"><div style="text-align:center"><div style="color:var(--acc2)">${ic(s.type === "air_quality" ? "cloud" : s.type === "building_fire" ? "flame" : s.type === "emergency_call" ? "siren" : "drop", 56, "currentColor", 1.1)}</div><div class="big" style="margin-top:8px" data-bind="hero">${km[2](s.m[km[0]])}</div><div class="mut" style="margin-top:4px">${km[1]}</div></div></div>`;
+  let body = "";
+  if (S.selTab === "Overview") {
+    body = hero + `<details open><summary>${ic("radar", 12)}&nbsp;Sensor ${ic("chevd", 12)}</summary>
+      <div class="kv2">Verdict<b class="${s.status === "trusted" ? "grn" : "red"}">${s.status === "trusted" ? "Trusted" : s.status === "distrusted" ? "Distrusted" : "Quarantined"}</b></div>
+      <div class="kv2">Type<b>${TYPE_NAME[s.type]}</b></div><div class="kv2">Zone<b>${z ? z.id : s.zone}</b></div>
+      ${Object.entries(s.m).map(([k, v]) => `<div class="kv2">${k}<b data-bind="m-${k}">${typeof v === "number" ? (Math.abs(v) < 5 && v % 1 ? v.toFixed(2) : Math.round(v * 10) / 10) : v}</b></div>`).join("")}
+      <div style="height:8px"></div></details>
+      <details open><summary>${ic("bolt", 12)}&nbsp;Reading history, 24 h ${ic("chevd", 12)}</summary><div data-chart="sensHist">${stepChart(s.hist)}</div><div class="axis"><span>00:00</span><span>12:00</span><span>18:00</span><span>Now</span></div><div style="height:8px"></div></details>
+      <details><summary>${ic("lock", 12)}&nbsp;Provenance ${ic("chevd", 12)}</summary>
+      <div class="kv2">Signal<b>${s.signal}</b></div><div class="kv2">sequence_no<b class="mono" data-bind="seq">${s.seq}</b></div><div class="kv2">Signed by<b>twin</b></div><div class="kv2">HMAC<b class="grn">valid</b></div><div style="height:8px"></div></details>`;
+  } else if (S.selTab === "Settings") {
+    body = `<div style="padding:14px 0;display:flex;flex-direction:column;gap:14px">
+      <div><div class="mut" style="margin-bottom:6px">Reading interval (set by configuration)</div><div>${s.interval ? s.interval + " seconds" : "When it happens"}</div></div>
+      <div class="row between"><div><div>Quarantine sensor</div><div class="mut" style="font-size:11px">Guardian isolate_sensor: readings are ignored</div></div>${Toggle(s.status === "quarantined", "quarantineToggle", `data-id="${s.id}"`)}</div>
+      
+      </div>`;
+  } else {
+    const rows = Array.from({ length: 8 }, (_, i) => `<tr><td class="mono">${s.seq - i}</td><td class="mut">${fmtT(new Date(Date.now() - i * s.interval * 1000 * 6))}</td><td>${km[2](clamp(s.m[km[0]] * (1 + Math.sin(i + s.seq) * .08), 0, 1e4))}</td><td class="grn">ok</td></tr>`).join("");
+    body = `<div style="padding:12px 0"><table class="tbl"><thead><tr><th>seq</th><th>time</th><th>${km[1]}</th><th>hmac</th></tr></thead><tbody>${rows}</tbody></table><button class="btn sm" style="margin-top:10px" data-act="export">Export CSV</button></div>`;
+  }
+  const left = `<section class="card" style="padding-bottom:0;display:flex;flex-direction:column;flex:1;overflow:auto"><div class="row between"><div class="row" style="font-size:14px;font-weight:500">${s.id} ${stIc(dotc)}</div><button class="mut" data-act="selSensor" data-id="">${ic("x", 14)}</button></div><div class="mut row" style="margin-top:6px">${ic("pin", 12)}${z ? z.name + ", " : ""}${s.zone}</div><div class="tabs2">${["Overview", "Settings", "Reports"].map(t => `<button class="${S.selTab === t ? "on" : ""}" data-act="selTab" data-v="${t}">${t}</button>`).join("")}</div>${body}</section>`;
+  const bottom = `<div class="cards" id="cardrow">${SENSORS.map(SensorCard).join("")}</div>`;
+  return { left, right: "", bottom, low: true, noright: true };
+}
+function viewEmergency() {
+  const inc = S.incidents;
+  const left = [
+    Card("Open incidents", inc.map(i => `<div class="unit" style="grid-template-columns:30px 1fr auto;cursor:pointer" data-act="flyto" data-x="${i.x}" data-y="${i.y}"><div class="uic" style="color:${SevColor[i.sev]}">${ic(i.kind === "fire" ? "flame" : i.kind === "flood" ? "drop" : i.kind === "accident" ? "user" : "car", 16)}</div><div><div>${i.label}</div><div class="mut mono">${i.id}</div></div>${Pill(i.sev, i.sev === "critical" ? "r" : "a")}</div>`).join("") || `<div class="mut">No open incidents.</div>`),
+  ];
+  const right = Card("Units", S.units.map(u => { const st = STATIONS[u.st]; return `<div class="unit"><div class="uic" style="color:${st.col}">${ic(st.ic, 16)}</div><div><div>${u.id} <span class="mut">· ${u.type}</span></div><div class="mut" style="font-size:11px">${u.state === "idle" ? "At " + st.name : u.state === "en_route" ? `En route to ${u.inc}, ETA <b data-bind="eta-${u.id}">${Math.ceil(u.eta)}</b> s` : u.state === "on_scene" ? `On scene at ${u.inc}` : "Returning to " + st.name}</div></div>${u.state === "idle" ? Pill("idle", "g") : `<button class="btn sm dan" data-act="recall" data-id="${u.id}">Recall</button>`}</div>`; }).join("")) + Card("Stations", Object.values(STATIONS).map(s => `<div class="row between" style="padding:6px 0">${s.name}<span class="row">${Pill(S.units.filter(u => STATIONS[u.st] === s).length + " unit", "g")}</span></div>`).join(""));
+  return { left: left.join(""), right: right + `<div class="card flat" style="flex:1"></div>`, bottom: Timeline() };
+}
+function viewEnvironment() {
+  const aq = SENSORS.filter(s => s.type === "air_quality"), wl = SENSORS.filter(s => s.type === "water_level"), rain = SENSORS.find(s => s.type === "rainfall");
+  const left = [
+    Card("Air quality (AQI)", `<div class="row between"><div class="big" data-bind="aqi">${Math.round(aq[0].m.aqi)}<small> AQI</small></div>${Pill(aq[0].m.aqi < 50 ? "good" : "moderate", aq[0].m.aqi < 50 ? "g" : "a")}</div><div data-chart="aqiC">${lineChart(S.aqiHist, { grad: false, color: "#4ade80", max: 100, h: 80 })}</div><div class="axis"><span>00:00</span><span>12:00</span><span>Now</span></div>`),
+    Card("Rainfall", `<div class="big" data-bind="rain">${rain.m.mm_per_hr.toFixed(1)}<small> mm/h</small></div><div data-chart="rainC">${barChart(S.rainHist.slice(-14), { h: 80, color: "#4f9cff" })}</div>`),
+  ];
+  const drain = Card("Drains and pumps", wl.map(s => { const k = s.id.replace("wl-", ""), lvl = s.m.level_m, on = S.pumps[k]; return `<div class="ac"><div class="row between"><div>${k}<div class="mut" style="font-size:11px">Road depth <span data-bind="rd-${s.id}">${s.m.road_depth_m.toFixed(2)}</span> m</div></div>${Toggle(on, "pump", `data-id="${k}"`)}</div><div class="row" style="margin-top:8px"><div class="pbar" style="flex:1"><i data-bind-w="lv-${s.id}" style="width:${clamp(lvl / 1.2 * 100, 0, 100)}%;background:${lvl > .5 ? "var(--red)" : "var(--acc)"}"></i></div><span class="mono" data-bind="lv-${s.id}">${lvl.toFixed(2)} m</span></div></div>`; }).join("") + `<div class="mut" style="font-size:11px;margin-top:6px">Pump toggles send set_pump_state to the Twin.</div>`);
+  return { left: left.join(""), right: drain + AlertsPanel(["flood"]), bottom: Timeline() };
+}
+function viewGuardian() {
+  const v = S.verdicts, tot = v.trusted + v.distrusted + v.quarantined;
+  const left = [
+    Card("Verdicts, last hour (sample)", `<div class="row" style="gap:18px">${donut([{ v: v.trusted, c: "#4ade80" }, { v: v.distrusted, c: "#ff5a63" }, { v: v.quarantined, c: "#8b8b9c" }], { center: Math.round(v.trusted / tot * 100) + "%" })}<div style="display:flex;flex-direction:column;gap:8px"><div>${stIc("#4ade80")} Trusted <b data-bind="vt">${v.trusted}</b></div><div>${stIc("#ff5a63")} Distrusted <b data-bind="vd">${v.distrusted}</b></div><div>${stIc("#8b8b9c")} Quarantined <b data-bind="vq">${v.quarantined}</b></div></div></div>`),
+    `<div class="grid2">${Stat("shield", v.trusted + v.distrusted + v.quarantined, "", "Verdicts, last hour (sample)")}${Stat("shield", SENSORS.filter(s => s.status !== "trusted").length, "", "Sensors contained")}</div>`,
+    Card("Verdicts by sensor type", verdictsByType()),
+  ];
+  const right = Card("Containment", SENSORS.map(s => `<div class="unit" style="grid-template-columns:16px 1fr auto">${stIc(s.status === "trusted" ? "#4ade80" : s.status === "distrusted" ? "#ff5a63" : "#8b8b9c")}<div><div class="mono">${s.id}</div><div class="mut" style="font-size:11px">${s.status}</div></div>${s.status === "trusted" ? `<button class="btn sm" data-act="quarantine" data-id="${s.id}">Quarantine</button>` : `<button class="btn sm pri" data-act="clearq" data-id="${s.id}">Clear</button>`}</div>`).join(""));
+  return { left: left.join(""), right: sentCard() + right + AlertsPanel(["guardian"]), bottom: Timeline() };
+}
+function viewPredictive() {
+  const H = S.forecastH, f = i => clamp(S.congestion + 0.25 * Math.sin((i + 2) / 2.4) + i * .015, 0.05, 1);
+  const series = Array.from({ length: 13 }, (_, i) => f(i / 2));
+  const risk = [["Drain 1-2", clamp(.72 + H * .03, 0, 1)], ["Drain 2-3", clamp(.25 + H * .02, 0, 1)], ["Building B-03", clamp(.81 - H * .04, 0, 1)], ["Junction east", clamp(.6 + .2 * Math.sin(H), 0, 1)]];
+  const left = [
+    Card("Congestion forecast", `<div class="row between"><div class="big">${Math.round(f(H) * 100)}<small> % at +${H} h</small></div>${Pill("confidence 86%", "g")}</div>${lineChart(series, { h: 100, cur: H / 6 })}<div class="axis"><span>Now</span><span>+2 h</span><span>+4 h</span><span>+6 h</span></div>`),
+    Card("Risk by place", risk.map(([n, v]) => `<div style="padding:7px 0"><div class="row between"><span>${n}</span><span style="color:${v > .7 ? "var(--red)" : v > .45 ? "var(--amb)" : "var(--grn)"}">${Math.round(v * 100)}%</span></div><div class="pbar" style="margin-top:5px"><i style="width:${v * 100}%;background:${v > .7 ? "var(--red)" : v > .45 ? "var(--amb)" : "var(--grn)"}"></i></div></div>`).join("")),
+  ];
+  const rec = [
+    { id: "r1", t: "Start the pump at drain 1-2", d: "Level will pass 0.9 m in about 40 min at the current rain rate.", conf: 91, act: "pumpOn", data: `data-id="dip-1-2"` },
+    { id: "r2", t: "Close the eastbound lane at the junction", d: "Crash queue forecast to reach the junction in 12 min.", conf: 78, act: "toggleBarrier", data: "" },
+    { id: "r3", t: "Pre-position a fire truck near block B", d: "Smoke trend suggests the fire will spread to B-04.", conf: 66, act: "quickDispatch", data: `data-st="fire" data-id="${S.alerts.find(a => a.kind === "fire").id}"` },
+  ].filter(r => !S.dismissed || !S.dismissed.includes(r.id));
+  const right = `<div class="card"><div class="ct"><span>${ic("ai", 14)}&nbsp; Recommended by the City Brain</span></div><div class="mut" style="font-size:11px">Each action goes through the Guardian before reaching the Twin.</div></div>` + rec.map(r => `<article class="alert" style="grid-template-columns:1fr;cursor:default"><div><div class="t">${r.t}</div><div class="s">${r.d}</div><div class="row between" style="margin-top:10px"><span class="pill g">${r.conf}% confidence</span><span class="row"><button class="btn sm" data-act="dismiss" data-id="${r.id}">Dismiss</button><button class="btn sm pri" data-act="${r.act}" ${r.data} data-rec="${r.id}">Approve</button></span></div></div></article>`).join("") + (rec.length ? "" : `<div class="card mut" style="text-align:center">No pending recommendations.</div>`);
+  const bottom = `<div class="timeline"><div class="tl-h"><span>Forecast horizon</span><span>Now ${H ? "+ " + H + " h" : ""}</span></div><input type="range" class="range" min="0" max="6" step="1" value="${H}" data-range="forecast"><div class="axis"><span>Now</span><span>+1 h</span><span>+2 h</span><span>+3 h</span><span>+4 h</span><span>+5 h</span><span>+6 h</span></div></div>`;
+  return { left: left.join(""), right, bottom };
+}
+function viewManagement() {
+  const left = [
+    Card("Dispatch", `<div style="display:flex;flex-direction:column;gap:8px"><select class="field" data-sel="dInc">${S.incidents.map(i => `<option value="${i.id}" ${S.dispatch.incident === i.id ? "selected" : ""}>${i.id} · ${i.label}</option>`).join("")}</select><select class="field" data-sel="dSt">${Object.entries(STATIONS).map(([k, v]) => `<option value="${k}" ${S.dispatch.station === k ? "selected" : ""}>${v.name} (${v.unit})</option>`).join("")}</select><button class="btn pri" data-act="dispatch">Dispatch unit</button></div>`),
+    Card("Barriers and pumps", `<div class="row between ac"><div>${ic("barrier", 14)}&nbsp; Eastbound lane barrier<div class="mut" style="font-size:11px">set_barrier_state</div></div>${Toggle(S.barrier, "toggleBarrier")}</div>` + Object.keys(S.pumps).map(k => `<div class="row between ac"><div>${ic("pump", 14)}&nbsp; Pump ${k}<div class="mut" style="font-size:11px">set_pump_state</div></div>${Toggle(S.pumps[k], "pump", `data-id="${k}"`)}</div>`).join("")),
+    Card("Broadcast alert", `<div style="display:flex;flex-direction:column;gap:8px"><div class="grid2"><select class="field" data-sel="bZone">${ZONES.map(z => `<option value="${z.id}" ${S.broadcast.zone === z.id ? "selected" : ""}>${z.name}</option>`).join("")}</select><select class="field" data-sel="bCh">${["siren", "sms", "app"].map(c => `<option ${S.broadcast.channel === c ? "selected" : ""}>${c}</option>`).join("")}</select></div><input class="field" data-input="bMsg" value="${esc(S.broadcast.msg)}"><button class="btn pri" data-act="broadcast">Send broadcast</button></div>`),
+  ];
+  const right = Card("Action audit", `<div id="logs">${S.logs.map(LogItem).join("")}</div>`) + `<div class="card flat" style="flex:1"></div>`;
+  return { left: left.join(""), right, bottom: Timeline() };
+}
+const LogItem = l => `<div class="log">${stIc(l.ok ? "#4ade80" : "#ff5a63")}<div><div><b style="font-weight:500">${l.act}</b> <span class="mut">· ${l.who}</span></div><div class="mut" style="font-size:11px">${esc(l.txt)}</div><div class="mut mono" style="font-size:10px;margin-top:2px">${fmtT(l.t)} · trust_ref ${l.trust}</div></div></div>`;
+
+/* ----- Building (hospital) data ----- */
+const ROOMS = [
+  { id: "lobby", name: "Lobby", x: 0, y: 0, w: 60, h: 50, cap: 30, area: "Admin" },
+  { id: "wait", name: "Waiting Room", x: 60, y: 0, w: 45, h: 50, cap: 10, area: "Admin" },
+  { id: "surg", name: "Surgery Room", x: 105, y: 0, w: 45, h: 50, cap: 6, area: "Inpatient Units" },
+  { id: "hall", name: "Hall", x: 0, y: 50, w: 150, h: 10, cap: 20, area: "Inpatient Units" },
+  { id: "mri", name: "MRI Station", x: 0, y: 60, w: 50, h: 45, cap: 2, area: "Imaging", cleaning: true },
+  { id: "r605", name: "Room 605", x: 50, y: 60, w: 40, h: 45, cap: 3, area: "Inpatient Units" },
+  { id: "rad", name: "Radiology Room", x: 90, y: 60, w: 60, h: 45, cap: 4, area: "Imaging" },
+];
+const AREAS = ["All areas", "Inpatient Units", "Imaging", "Admin"];
+const NAMES = ["Kelvin Hill", "Kyle Hawkins", "Quintas Everett", "Vicky Hickey", "Jewell Riddle", "Shannon Reeves", "Amira Ben Salah", "Youssef Trabelsi", "Leila Mansour", "Omar Jlassi", "Sana Gharbi", "Mehdi Cherif", "Ines Haddad", "Karim Sassi", "Nour Belhaj", "Rania Dridi", "Hatem Zouari", "Salma Bouaziz", "Walid Khelifi", "Dorra Mejri", "Fares Ayari", "Yasmine Tlili", "Anis Chaabane", "Mariem Ferchichi", "Slim Kallel", "Hela Jebali", "Bilel Mrad", "Emna Ouni", "Aymen Rekik", "Chaima Nasri", "Tarek Bouzid", "Olfa Sfar", "Nizar Hamdi", "Ghada Abid", "Marwen Selmi", "Rim Kacem", "Sofien Zaidi", "Amel Ketata", "Jawher Daoud", "Khouloud Jaziri", "Ahmed Bejaoui", "Lina Mabrouk", "Houssem Arfaoui", "Wafa Lakhal", "Rami Neffati"];
+const BGS = ["#3a4a8a", "#6a3a7a", "#2f6a62", "#7a5a2f", "#6a2f4a", "#2f5a7a"];
+const ROLES = ["Nurse", "Staff", "Staff", "Doctor"];
+let PEOPLE = [], BULBS = [], ACS = [], CAMS = [];
+function buildFloor(floor) {
+  const r = rng(floor * 97 + 3);
+  const slots = [["lobby", 24], ["wait", 5], ["surg", 8], ["r605", 3], ["hall", 5]];
+  const rooms = slots.flatMap(([id, n]) => Array(n).fill(id));
+  const order = ["lobby", "lobby", "wait", "surg", "r605", "hall"];
+  const types = [...Array(14).fill("Visitor"), ...Array(22).fill("Patient"), ...Array(9).fill("Staff")];
+  // visitors fill lobby, patients the rest, staff in clinical rooms
+  const lobbyQ = rooms.filter(x => x === "lobby"), others = rooms.filter(x => x !== "lobby");
+  const assign = [];
+  types.forEach((t, i) => { let room; if (t === "Visitor") room = lobbyQ.pop() || others.pop(); else if (t === "Patient") room = lobbyQ.length > 0 ? lobbyQ.pop() : others.shift(); else room = others.pop() || "hall"; assign.push(room); });
+  PEOPLE = types.map((t, i) => {
+    const name = NAMES[(i * 5 + floor) % NAMES.length], rm = ROOMS.find(x => x.id === assign[i]);
+    const role = t === "Staff" ? ROLES[i % 4] : t;
+    return { id: "p" + i, name, type: role === "Nurse" || role === "Doctor" ? role : t, grp: t, room: rm.name, rid: rm.id, ini: name.split(" ").map(w => w[0]).join(""), bg: BGS[i % BGS.length], x: rm.x + 6 + r() * (rm.w - 12), y: rm.y + 4 + r() * (rm.h - 8), tx: 0, ty: 0, alert: false, seed: i };
+  });
+  for (let i = 0; i < 18; i++) { const rm = ROOMS[(i * 3) % ROOMS.length]; PEOPLE.push({ id: "a" + i, name: ["Wheelchair", "Infusion pump", "Defibrillator", "Monitor", "Stretcher", "Ventilator"][i % 6] + " " + (i + 1), type: "Asset", grp: "Asset", room: rm.name, rid: rm.id, ini: "", bg: "#222", x: rm.x + 5 + r() * (rm.w - 10), y: rm.y + 4 + r() * (rm.h - 8), alert: false }); }
+  PEOPLE.forEach(p => { p.tx = p.x; p.ty = p.y; });
+  PEOPLE[3].alert = true; PEOPLE[3].type = "Patient";
+  PEOPLE[3].room = "Room 601"; PEOPLE[3].rid = "hall";
+  const hall = ROOMS.find(r => r.id === "hall"); PEOPLE[3].x = PEOPLE[3].tx = 70; PEOPLE[3].y = PEOPLE[3].ty = hall.y + 5;
+  BULBS = [["Bulb-01", "mri", .65], ["Bulb-01", "lobby", .44], ["Bulb-02", "mri", .54], ["Bulb-01", "rad", .03], ["Bulb-02", "rad", .29], ["Bulb-01", "hall", 1]].map(([n, rid, v], i) => ({ id: i, name: n, rid, v }));
+  ACS = [["AC 01", "mri", 24, true, "cool"], ["AC 02", "surg", 20, true, "dry"], ["AC 03", "hall", 18, false, "fan"], ["AC 04", "lobby", 21, true, "cool"]].map(([n, rid, t, on, m], i) => ({ id: i, name: n, rid, t, on, m }));
+  CAMS = [["Cam-01", "mri", 12, 70], ["Cam-02", "wait", 70, 8], ["Cam-03", "r605", 56, 74], ["Cam-04", "surg", 112, 8]].map(([n, rid, x, y]) => ({ n, rid, x, y }));
+}
+buildFloor(S.floor);
+const roomOf = id => ROOMS.find(r => r.id === id);
+const roomCount = r => PEOPLE.filter(p => p.rid === r.id && p.type !== "Asset").length;
+function roomStatus(r) {
+  const c = roomCount(r);
+  if (S.alarm && r.id === "mri") return { t: "Smoke alarm", c: "red", bad: true };
+  if (c > r.cap) return { t: "Overcrowded", c: "red", bad: true };
+  if (r.cleaning) return { t: "✓ Cleaning", c: "amb" };
+  if (c === 0) return { t: "Vacant", c: "mut" };
+  return { t: "In use - " + Math.round(c / r.cap * 100) + "%", c: "" };
+}
+function viewBuilding() {
+  const types = ["Visitor", "Patient", "Staff", "Asset"];
+  const cnt = t => PEOPLE.filter(p => p.grp === t).length;
+  const q = S.occQ.toLowerCase(), rq = S.roomQ.toLowerCase();
+  const list = PEOPLE.filter(p => !q || (p.name + p.type + p.room).toLowerCase().includes(q));
+  const inRooms = ROOMS.filter(r => r.id !== "hall" || true);
+  const occ = PEOPLE.filter(p => p.grp !== "Asset").length, capT = ROOMS.reduce((a, r) => a + r.cap, 0), pct = Math.min(100, occ / capT * 100);
+  const rl = ROOMS.filter(r => !rq || r.name.toLowerCase().includes(rq));
+  const areaOk = r => S.area === "All areas" || r.area === S.area;
+  const left = [
+    Card("Occupants", `<div class="grid4" style="background:var(--panel2);border-radius:10px;padding:10px 4px">${types.map(t => `<div style="text-align:center"><div style="font-size:18px">${cnt(t)}</div><div class="mut" style="font-size:11px">${t === "Staff" ? "Staff" : t + "s"}</div></div>`).join("")}</div><div style="height:8px"></div>${Search("Search...", "occQ", S.occQ)}<div style="max-height:216px;overflow:auto;margin-top:6px"><table class="tbl"><thead><tr><th>Name</th><th>Type</th><th>Location</th></tr></thead><tbody id="occrows">${list.map(Occupant).join("") || `<tr><td class="mut" colspan="3">No match</td></tr>`}</tbody></table></div>`),
+    Card("Occupancy", `<div class="row between" style="font-size:11px"><span><b style="font-size:13px">${occ}</b> pax - ${pct.toFixed(1)}%</span><span><b style="font-size:13px">${capT - occ}</b> pax - ${(100 - pct).toFixed(1)}%</span></div><div class="pbar" style="margin:8px 0 6px"><i style="width:${pct}%"></i></div><div class="row between mut" style="font-size:10.5px"><span>${stIc("#6c7cff")} Occupied</span><span>Vacant</span></div>`),
+    Card("", `${Search("Search...", "roomQ", S.roomQ)}<table class="tbl" style="margin-top:6px"><thead><tr><th>Name</th><th>Counter</th><th>Status</th></tr></thead><tbody>${rl.map(r => { const st = roomStatus(r); return `<tr class="r ${st.bad ? "bad" : ""}" data-act="selRoom" data-id="${r.id}"><td><span class="sq" style="${st.bad ? "border-color:var(--red);color:var(--red)" : st.c === "amb" ? "border-color:var(--amb);color:var(--amb)" : ""}">${ic("door", 12)}</span>${r.name}</td><td class="mut">${roomCount(r)} / ${r.cap}</td><td class="${st.c}">${st.t}</td></tr>`; }).join("")}</tbody></table>`),
+  ];
+  const aSel = `Area: ${Select(AREAS, S.area, "area")}`;
+  const camsR = CAMS.filter(c => areaOk(roomOf(c.rid)));
+  const bulbs = BULBS.filter(b => areaOk(roomOf(b.rid))), acs = ACS.filter(a => areaOk(roomOf(a.rid)));
+  const right = [
+    `<section class="card flat"><div class="ct"><span>Cameras</span><span class="mut" style="font-weight:400">${aSel}</span></div><div class="grid2">${camsR.map(c => CamThumb(c.n, roomOf(c.rid).name, { mood: "room", seed: c.n.length * 13 + c.x, size: [200, 120] })).join("") || `<div class="mut">No cameras here.</div>`}</div></section>`,
+    Card("Light Control", bulbs.map(b => `<div class="ac"><div class="row between"><span class="row"><span style="color:${b.v > .02 ? "#fff" : "#666"}">${ic("bulb", 16)}</span><span><b style="font-weight:500">${b.name}</b> <span class="mut">· ${roomOf(b.rid).name}</span></span></span><span data-bind="bv${b.id}">${Math.round(b.v * 100)}%</span></div><div style="margin:6px 0 0 24px">${DotSlider(b.v, "bulb", `data-id="${b.id}"`, 28)}</div></div>`).join("") || `<div class="mut">No lights in this area.</div>`, { right: `<span class="mut" style="font-weight:400">${aSel}</span>` }),
+    Card("HVAC", acs.map(a => `<div class="ac"><div class="row between"><span><b style="font-weight:500">${a.name}</b> <span class="mut">· ${roomOf(a.rid).name}</span></span><span data-bind="at${a.id}">${a.on ? a.t + " °C" : "--"}</span></div><div style="margin-top:6px">${DotSlider((a.t - 16) / 14, "ac", `data-id="${a.id}"`, 30)}</div><div class="row between" style="margin-top:8px"><div class="modes">${[["sun", "heat"], ["snow", "cool"], ["drop", "dry"], ["fan", "fan"], ["moon", "sleep"]].map(([i, m]) => `<button class="${a.m === m ? "on" : ""}" data-act="acMode" data-id="${a.id}" data-v="${m}" title="${m}">${ic(i, 14)}</button>`).join("")}</div>${Toggle(a.on, "acPower", `data-id="${a.id}"`)}</div></div>`).join("") || `<div class="mut">No HVAC in this area.</div>`, { right: `<span class="mut" style="font-weight:400">${aSel}</span>` }),
+  ];
+  const fl = `<div class="floors" id="floors2">${[9, 8, 7, 6, 5, 4, 3, 2].map(f => `<button class="${f === S.floor ? "on" : ""}" data-act="floor" data-v="${f}">${f}F</button>`).join("")}</div>`;
+  return { left: left.join(""), right: right.join(""), bottom: "", building: true, floors: fl };
+}
+
+/* ==========================================================================
+   6. Render pipeline: header, rail, panels, bottom
+   ========================================================================== */
+const TABS = ["Monitoring"];
+const SCALES = ["City", "District", "Street"];
+const RAIL = [["traffic", "car", "Traffic"], ["sensors", "radar", "Sensors"], ["emergency", "siren", "Emergency"], ["environment", "drop", "Environment"], ["guardian", "shield", "Guardian"], ["brain", "brain", "Brain"], ["citizens", "users", "Citizens"], ["connection", "net", "Connection"]];
+function currentView() {
+  if (S.domain === "brain" && typeof viewBrain === "function") return viewBrain();
+  if (S.domain === "citizens" && typeof viewCitizens === "function") return viewCitizens();
+  if (S.domain === "connection" && typeof viewConnection === "function") return viewConnection();
+  return ({ traffic: viewTraffic, sensors: viewSensors, emergency: viewEmergency, environment: viewEnvironment, guardian: viewGuardian }[S.domain] || viewTraffic)();
+}
+function renderChrome() {
+  $("#scale").innerHTML = SCALES.map(t => `<button class="${S.scale === t ? "on" : ""} " data-act="scale" data-v="${t}">${t}</button>`).join("");
+  $("#spd").innerHTML = `<button class="${S.paused ? "on" : ""}" data-act="paused" title="Pause or resume the simulation" aria-label="Pause">${S.paused ? "▶" : "❚❚"}</button>` + [1, 2, 4, 8].map(v => `<button class="${!S.paused && S.speed === v ? "on" : ""}" data-act="speed" data-v="${v}">${v}×</button>`).join("");
+  $("#rail").innerHTML = RAIL.map(([k, i, tip]) => `<button class="rbtn ${S.domain === k ? "on" : ""}" data-act="domain" data-v="${k}" data-tip="${tip}" aria-label="${tip}">${ic(i, 18)}${k === "emergency" && S.alerts.some(a => a.sev === "critical" && !a.ack) ? "<i></i>" : ""}</button>`).join("") + `<div class="sp"></div><button class="rbtn" data-act="collapse" data-tip="Collapse panels">${ic("collapse", 18)}</button>`;
+  $("#locChip").title = "Current location"; $("#locChip").innerHTML = `${ic("pin", 14)} ${S.layers.real ? ((window.REAL_MAP && REAL_MAP.place) || 'Real map').split(",")[0] : "Demo grid"}${window.SEEDED ? ` <span class="seedchip" title="Seeded scenario: the same seed replays the same run">${esc(window.SEEDED.name)} · seed ${window.SEEDED.seed}</span>` : ""}`;
+  $("#themeBtn").innerHTML = S.theme === "night" ? `${ic("moon", 14)} Night` : `${ic("sun", 14, "#ffb84d")} Morning`;
+  $("#stage").classList.toggle("day", S.theme === "morning");
+  const st = typeof REAL_MAP !== "undefined" ? REAL_MAP.stats : null;
+  $("#attrib").classList.toggle("hidden", !S.layers.real);
+  $("#banner").innerHTML = (S.cursorHour != null ? `<div class="banner" style="top:56px">${ic("clock", 13)} Replaying history <button class="btn sm" data-act="live">Back to live</button></div>` : "");
+}
+function render() {
+  const v = currentView();
+  const st = $("#stage").style;
+  const collapsed = S.collapsed;
+  $("#left").classList.toggle("hidden", !!collapsed);
+  $("#right").classList.toggle("hidden", !!collapsed || !v.right);
+  st.setProperty("--rw", (collapsed || !v.right) ? "0px" : (v.wide ? "540px" : "330px"));
+  st.setProperty("--lw", collapsed ? "0px" : "320px");
+  $("#left").innerHTML = v.left; $("#right").innerHTML = v.right; $("#bottom").innerHTML = v.bottom || "";
+  $("#bottom").style.left = `calc(${collapsed ? "0px" : "var(--lw)"} + 92px)`;
+  const fl = $("#floors"); fl.classList.toggle("hidden", !v.building); fl.innerHTML = v.building ? v.floors.replace(/^<div[^>]*>|<\/div>$/g, "") : "";
+  $("#minimap").classList.toggle("hidden", !v.building);
+  $("#bottom").classList.toggle("hidden", !!v.building || !v.bottom);
+  $("#mctl").classList.toggle("low", !!v.low);
+  $("#layers").classList.toggle("low", !!v.low);
+  $("#mctl").innerHTML = `<button class="mb" data-act="zoom" data-v="1" aria-label="Zoom in">${ic("plus", 14)}</button><button class="mb" data-act="zoom" data-v="-1" aria-label="Zoom out">${ic("minus", 14)}</button><button class="mb" data-act="reset" aria-label="Reset view">${ic("full", 14)}</button><button class="mb" data-act="rot" data-v="-1" aria-label="Rotate left">⟲</button><button class="mb" data-act="rot" data-v="1" aria-label="Rotate right">⟳</button><button class="mb ${S.t2d ? "on" : ""}" data-act="t2d">2D</button>${RM.on ? `<button class="mb ${RM.walk && RM.walk.on ? "on" : ""}" data-act="walk" title="Walk the streets" aria-label="Walk the streets">${ic("walk", 15)}</button>` : ""}<button class="mb ${S.layersOpen ? "on" : ""}" data-act="layersToggle" aria-label="Layers">${ic("layers", 14)}</button>`;
+  renderLayers();
+  renderChrome();
+  postRender();
+}
+function renderLayers() {
+  const el = $("#layers"); el.classList.toggle("hidden", !S.layersOpen);
+  const names = { roads: "Roads", traffic: "Vehicles", sensors: "Sensors", people: "Pedestrians", zones: "Zone borders", labels: "Labels", real: "Real map (OpenStreetMap)" };
+  el.innerHTML = Object.entries(names).map(([k, n]) => `<div class="lrow" data-act="layer" data-v="${k}">${n}${`<span class="tog ${S.layers[k] ? "on" : ""}"></span>`}</div>`).join("");
+}
+function postRender() {
+  $$("canvas[data-cam]").forEach(c => drawCam(c, c.dataset.cam, +c.dataset.seed));
+  if (typeof rmFeedsRefresh === "function") rmFeedsRefresh();
+}
+
+/* ==========================================================================
+   7. Camera feed thumbnails (small canvases)
+   ========================================================================== */
+function drawCam(c, mood, seed) {
+  const g = c.getContext("2d"), W = c.width, H = c.height, r = rng(seed + 1);
+  const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, "#1c1c28"); bg.addColorStop(1, "#0b0b10"); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  if (mood === "road") {
+    g.fillStyle = "#13131a"; g.beginPath(); g.moveTo(W * .35, 0); g.lineTo(W * .65, 0); g.lineTo(W, H); g.lineTo(0, H); g.fill();
+    for (let i = 0; i < 6; i++) { g.fillStyle = "#2b2b38"; g.fillRect(r() * W * .9, 0, 10 + r() * 30, H * (.15 + r() * .35)); }
+    g.strokeStyle = "#ffffff33"; g.setLineDash([8, 10]); g.beginPath(); g.moveTo(W / 2, 0); g.lineTo(W / 2, H); g.stroke(); g.setLineDash([]);
+    for (let i = 0; i < 26; i++) { const t = r(), y = H * (.2 + .78 * t), half = lerp(W * .1, W * .48, t), x = W / 2 + (r() * 2 - 1) * half, s = lerp(3, 14, t); const red = r() > .45; g.fillStyle = red ? "#d8434b" : "#e8e4c8"; g.shadowColor = g.fillStyle; g.shadowBlur = 6; g.fillRect(x - s, y, s * .5, s * .35); g.fillRect(x + s * .5, y, s * .5, s * .35); g.shadowBlur = 0; g.fillStyle = "#23232e"; g.fillRect(x - s, y - s * .5, s * 2, s * .5); }
+  } else {
+    const fl = g.createLinearGradient(0, H * .5, 0, H); fl.addColorStop(0, "#262634"); fl.addColorStop(1, "#16161e"); g.fillStyle = fl; g.fillRect(0, H * .45, W, H);
+    g.fillStyle = "#1e1e2a"; g.fillRect(0, 0, W, H * .45);
+    for (let i = 0; i < 5; i++) { g.fillStyle = `rgba(120,125,170,${.25 + r() * .3})`; const w = 18 + r() * 44, h = 12 + r() * 30; g.fillRect(r() * (W - w), H * .45 + r() * H * .4, w, h); }
+    g.fillStyle = "#3a3a4e"; g.beginPath(); g.arc(W * (.3 + r() * .4), H * .62, H * .16, 0, 6.3); g.fill();
+    g.fillStyle = "#9aa0ff55"; g.fillRect(W * .1, H * .5, 4, H * .3);
+  }
+  g.fillStyle = "rgba(0,0,0,.18)"; for (let y = 0; y < H; y += 3) g.fillRect(0, y, W, 1);
+  const vg = g.createRadialGradient(W / 2, H / 2, H * .3, W / 2, H / 2, W * .7); vg.addColorStop(0, "transparent"); vg.addColorStop(1, "rgba(0,0,0,.55)"); g.fillStyle = vg; g.fillRect(0, 0, W, H);
+}
+
+/* ==========================================================================
+   8. Map: projection, world, simulation, drawing
+   ========================================================================== */
+const cv = $("#map"), ctx = cv.getContext("2d");
+const mini = $("#mini"), mctx = mini.getContext("2d");
+let W = 0, H = 0, DPR = 1;
+const CAM = { x: 240, y: 150, z: 1.5, tx: 240, ty: 150, tz: 1.5, t2d: 0, tt2d: 0, az: Math.PI / 4, taz: Math.PI / 4, pol: .95, tpol: .95 };
+const BCAM = { x: 75, y: 52, z: 3.4, tx: 75, ty: 52, tz: 3.4 };
+const SCALE_CAM = { City: { x: 240, y: 180, z: 1.05 }, District: { x: 240, y: 175, z: 1.75 }, Street: { x: 170, y: 190, z: 3.0 } };
+function resize() {
+  const r = cv.getBoundingClientRect(); DPR = Math.min(2, window.devicePixelRatio || 1);
+  W = r.width; H = r.height; cv.width = W * DPR; cv.height = H * DPR;
+  const mr = mini.getBoundingClientRect(); mini.width = mr.width * DPR; mini.height = mr.height * DPR;
+  if (GL.ready) { GL.r.setPixelRatio(Math.min(DPR, 1.5)); GL.r.setSize(W, H, false); }
+  if (typeof drawNow === "function") drawNow(performance.now() / 1000);
+}
+addEventListener("resize", resize);
+function active() { return S.scale === "Building" ? BCAM : CAM; }
+function proj(x, y, z, cam) {
+  const k = cam.z, t = S.scale === "Building" ? CAM.t2d : CAM.t2d;
+  const ax = (x - y) * .866 * k, ay = (x + y) * .5 * k - z * k * .95 * (1 - t);
+  const bx = x * k * .95, by = y * k * .95 - 0;
+  return [lerp(ax, bx, t), lerp(ay, by, t)];
+}
+function Pb(x, y, z = 0) { // building interior still uses the flat isometric projection
+  const cam = active(), c = proj(cam.x, cam.y, 0, cam), p = proj(x, y, z, cam);
+  return [centerX() + p[0] - c[0], H * .5 + p[1] - c[1] - 20];
+}
+const _pv = typeof THREE !== "undefined" ? new THREE.Vector3() : null;
+const _pw = new THREE.Vector3();
+function P(x, y, z = 0) { // city: project through the real 3D camera (three X = x, Z = y, Y = up)
+  if (S.scale === "Building" || !GL.ready) return Pb(x, y, z);
+  _pv.set(x, z, y); if (RM.walk && RM.walk.on) { _pw.copy(_pv).applyMatrix4(GL.cam.matrixWorldInverse); if (_pw.z > -.3) return [-1e5, -1e5]; } _pv.project(GL.cam); return [(_pv.x + 1) / 2 * W, (1 - _pv.y) / 2 * H];
+}
+function currentRightWidth() { return $("#right").classList.contains("hidden") ? 0 : 330; }
+function unP(sx, sy) { // screen -> ground point
+  if (S.scale === "Building" || !GL.ready) { const cam = active(), k = cam.z, t = CAM.t2d, c0 = Pb(0, 0, 0), dx = sx - c0[0], dy = sy - c0[1];
+    const ix = (dx / (.866 * k) + dy / (.5 * k)) / 2, iy = (dy / (.5 * k) - dx / (.866 * k)) / 2; return [lerp(ix, dx / (k * .95), t), lerp(iy, dy / (k * .95), t)]; }
+  _pv.set(sx / W * 2 - 1, -(sy / H * 2 - 1), .5).unproject(GL.cam); const o = GL.cam.position, d = _pv.sub(o).normalize(), t = -o.y / d.y; return [o.x + d.x * t, o.z + d.z * t];
+}
+/* world */
+const WORLD = { w: 480, h: 360, H_Y0: 170, H_Y1: 200, V_X0: 225, V_X1: 255 };
+const BUILDINGS = [];
+(function () {
+  const r = rng(21); let id = 0;
+  const block = (x0, x1, y0, y1, nx, ny, name) => {
+    const bw = (x1 - x0) / nx, bd = (y1 - y0) / ny;
+    for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
+      const w = bw - 8 - r() * 6, d = bd - 8 - r() * 6;
+      BUILDINGS.push({ id: "B-" + pad(++id), x: x0 + i * bw + 4 + r() * 3, y: y0 + j * bd + 4 + r() * 3, w, d, h: 16 + Math.floor(r() * 70), shade: r() });
+    }
+  };
+  block(45, 215, 30, 160, 3, 2); block(265, 435, 30, 160, 3, 2);
+})();
+const B3 = BUILDINGS[BUILDINGS.length - 6 + 0]; // B-07 is the hospital
+BUILDINGS.forEach(b => { if (b.id === "B-07") { b.name = "Hospital"; b.h = 62; b.hosp = true; } });
+const FIRE_B = BUILDINGS.find(b => b.id === "B-08") || BUILDINGS[7];
+FIRE_B.fire = true; FIRE_B.name = "B-03";
+// retarget sensors and incident to the actual building
+{ const cx = FIRE_B.x + FIRE_B.w / 2, cy = FIRE_B.y + FIRE_B.d / 2; SENSORS.find(s => s.id === "fire-b03").x = cx; SENSORS.find(s => s.id === "fire-b03").y = cy; S.incidents.find(i => i.kind === "fire").x = cx; S.incidents.find(i => i.kind === "fire").y = cy; S.alerts.find(a => a.kind === "fire").x = cx; S.alerts.find(a => a.kind === "fire").y = cy; }
+const HOSP = BUILDINGS.find(b => b.hosp) || BUILDINGS[6];
+STATIONS.hospital.x = HOSP.x + HOSP.w / 2; STATIONS.hospital.y = HOSP.y + HOSP.d + 3; S.units[0].x = STATIONS.hospital.x; S.units[0].y = STATIONS.hospital.y;
+const LANES = [
+  { x0: 0, y0: 177, x1: 480, y1: 177, len: 480, group: "H", stop: 214, dir: 1 },
+  { x0: 480, y0: 193, x1: 0, y1: 193, len: 480, group: "H", stop: 480 - 266, dir: -1 },
+  { x0: 233, y0: 0, x1: 233, y1: 360, len: 360, group: "V", stop: 164, dir: 1 },
+  { x0: 247, y0: 360, x1: 247, y1: 0, len: 360, group: "V", stop: 360 - 206, dir: -1 },
+];
+const CARCOL = ["#e6e6ee", "#9aa0b4", "#5d6bd8", "#d9c07a", "#46b6c9", "#c9c9d2", "#7b5fd0"];
+const CARS = [];
+(function () {
+  const r = rng(5);
+  LANES.forEach((ln, li) => { const n = li < 2 ? 15 : 8; for (let i = 0; i < n; i++) CARS.push({ lane: li, s: (i + r() * .6) * ln.len / n, v: 0, vmax: 20 + r() * 8, len: 8, col: CARCOL[Math.floor(r() * CARCOL.length)], stopped: false }); });
+  // crash on the westbound lane near x=330 (stationary cars)
+  CARS.push({ lane: 1, s: 480 - 330, v: 0, vmax: 0, len: 8, col: "#d9434b", stopped: true, crash: 1 });
+  CARS.push({ lane: 1, s: 480 - 342, v: 0, vmax: 0, len: 8, col: "#d9434b", stopped: true, crash: 2 });
+})();
+const PEDS = Array.from({ length: 16 }, (_, i) => { const r = rng(i * 3 + 1); const horiz = i % 2 === 0; return { horiz, line: horiz ? (r() > .5 ? 167 : 203) : (r() > .5 ? 222 : 258), p: r() * (horiz ? 480 : 160), d: r() > .5 ? 1 : -1, v: 3 + r() * 3 }; });
+function lanePos(ln, s) { const t = s / ln.len; return [lerp(ln.x0, ln.x1, t), lerp(ln.y0, ln.y1, t)]; }
+function lightRed(group) { const ph = Math.floor(S.simT / 9) % 2; return group === "H" ? ph === 1 : ph === 0; }
+function simStep(dt) {
+  S.simT += dt;
+  const byLane = LANES.map(() => []); CARS.forEach(c => byLane[c.lane].push(c));
+  byLane.forEach((arr, li) => {
+    arr.sort((a, b) => a.s - b.s);
+    const ln = LANES[li];
+    // barrier on the eastbound lane
+    arr.forEach((c, i) => {
+      if (c.stopped) return;
+      const lead = arr.slice(i + 1).find(o => o.s > c.s) || null;
+      let gap = lead ? lead.s - lead.len - c.s : 999;
+      let vt = Math.min(c.vmax, Math.max(0, (gap - 5) * 1.1));
+      if (li === 0 && S.barrier) { const d = 395 - c.s; if (d > 0 && d < 400) vt = Math.min(vt, Math.max(0, (d - 6) * 1.1)); }
+      const dist = ln.stop - c.s;
+      if (dist > 0 && dist < 40 && lightRed(ln.group)) vt = Math.min(vt, Math.max(0, (dist - 3) * 1.4));
+      c.v += clamp(vt - c.v, -28 * dt, 9 * dt); c.s += c.v * dt;
+      if (c.s > ln.len) { c.s -= ln.len; c.v = c.vmax * .6; }
+    });
+  });
+  PEDS.forEach(p => { p.p += p.d * p.v * dt; const lim = p.horiz ? 480 : 160; if (p.p > lim || p.p < 0) p.d *= -1; });
+  // congestion measured on the eastbound lane east of the junction
+  const east = CARS.filter(c => c.lane === 0 && c.s > 255 && !c.stopped);
+  if (east.length) { const avg = east.reduce((a, c) => a + c.v / c.vmax, 0) / east.length; S.congestion = lerp(S.congestion, clamp(1 - avg + .1, 0, 1), dt * .4); }
+  // units
+  S.units.forEach(u => {
+    if (u.state === "idle" || !u.path.length) return;
+    if (RM.on && RM.built) { rmMoveUnit(u, dt); return; }
+    const tgt = u.path[0], dx = tgt[0] - u.x, dy = tgt[1] - u.y, d = Math.hypot(dx, dy), sp = 46 * dt;
+    if (d <= sp) { u.x = tgt[0]; u.y = tgt[1]; u.path.shift(); if (!u.path.length) arrive(u); } else { u.x += dx / d * sp; u.y += dy / d * sp; u.ang = Math.atan2(dy, dx); }
+    u.eta = u.path.reduce((a, p, i, arr) => a + Math.hypot(p[0] - (i ? arr[i - 1][0] : u.x), p[1] - (i ? arr[i - 1][1] : u.y)), 0) / 46;
+  });
+  // occupants wander
+  if (S.scale === "Building") PEOPLE.forEach(p => { if (p.type === "Asset" || p.alert) return; const rm = roomOf(p.rid); if (Math.hypot(p.tx - p.x, p.ty - p.y) < 1) { p.tx = rm.x + 5 + Math.random() * (rm.w - 10); p.ty = rm.y + 4 + Math.random() * (rm.h - 8); } const dx = p.tx - p.x, dy = p.ty - p.y, d = Math.hypot(dx, dy) || 1; p.x += dx / d * 3 * dt; p.y += dy / d * 3 * dt; });
+}
+function routeTo(u, x, y) {
+  const st = STATIONS[u.st], gate = [st.x, 185];
+  const road = [[u.x, 185], [x, 185]];
+  const first = Math.abs(u.y - 185) > 1 ? [[u.x, 185]] : [];
+  return [...first, [x, 185], [x, y]];
+}
+function arrive(u) {
+  const st = STATIONS[u.st];
+  if (u.state === "en_route") {
+    u.state = "on_scene"; toast(`${u.id} on scene at ${u.inc}`);
+    pushLog("Twin", "unit_status", `${u.id} on_scene ${u.inc}`, "n/a");
+    setTimeout(() => { u.state = "returning"; u.path = [[u.x, 185], [st.x, 185], [st.x, st.y]]; if (u.x === st.x) u.path = [[st.x, st.y]]; renderPanelsKeepFocus(); }, 4500);
+    // resolve the incident after a while
+    const inc = S.incidents.find(i => i.id === u.inc);
+    if (inc) setTimeout(() => { S.incidents = S.incidents.filter(i => i.id !== inc.id); S.alerts.filter(a => Math.hypot(a.x - inc.x, a.y - inc.y) < 12 && a.sev !== "normal").forEach(a => { a.sev = "normal"; a.title = "Resolved: " + a.title; }); if (inc.kind === "fire") FIRE_B.fire = false; renderPanelsKeepFocus(); }, 4400);
+    renderPanelsKeepFocus();
+  } else if (u.state === "returning") { u.state = "idle"; u.inc = null; renderPanelsKeepFocus(); }
+}
+/* ==========================================================================
+   8b. Real 3D city (three.js). The 2D canvas on top only draws markers.
+   World units are metres: three X = world x, three Z = world y, three Y = up.
+   ========================================================================== */
+const GL = { ready: false };
+function centerX() { return ((S.collapsed ? 0 : 390) + (W - (S.collapsed ? 0 : currentRightWidth() ? 342 : 0))) / 2; }
+function glowTexture() {
+  const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d");
+  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(.25, "rgba(255,255,255,.5)"); gr.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c);
+}
+function beamTexture() {
+  const c = document.createElement("canvas"); c.width = 64; c.height = 32; const g = c.getContext("2d");
+  const h = g.createLinearGradient(0, 0, 64, 0); h.addColorStop(0, "rgba(255,240,200,.9)"); h.addColorStop(1, "rgba(255,240,200,0)"); g.fillStyle = h; g.fillRect(0, 0, 64, 32);
+  g.globalCompositeOperation = "destination-in"; const v = g.createLinearGradient(0, 0, 0, 32); v.addColorStop(0, "rgba(0,0,0,0)"); v.addColorStop(.5, "rgba(0,0,0,1)"); v.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = v; g.fillRect(0, 0, 64, 32);
+  return new THREE.CanvasTexture(c);
+}
+const THEMES = {
+  night: { clear: 0x08080c, fogNear: 460, fogFar: 1500, exposure: 1.55, hemiSky: 0x8a9ae0, hemiGround: 0x1c1c28, hemiI: 1.5, ambC: 0x343858, ambI: .7, sunC: 0xa8b4ff, sunI: 2.4, sunX: -160, sunY: 340, sunZ: -120,
+    void: 0x07070a, slab: 0x0d0d14, road: 0x2a2a36, kerb: 0x3a3a4a, pad: 0x1d1d28, park: 0x16301f, crown: 0x2f6a48, canal: 0x0a1a38, canalEm: 0x0b2a66, canalEmI: .3,
+    bldg: 0x34364a, hosp: 0x4a6a92, fire: 0x4a2a30, rroad: 0x7a7ea6, rpath: 0x9a9fc8, bandI: 1.6, edge: 0x6c7cff, edgeOp: .18, mark: 0x8a8aa0, markEm: 0x4a4a62, zebra: 0xcfd0e0, zebraEm: 0x606078, lamp: 1, pools: .32, carL: 1, beams: .55 },
+  morning: { clear: 0xb8c8de, fogNear: 700, fogFar: 2100, exposure: 1.0, hemiSky: 0xe6efff, hemiGround: 0xb9a98e, hemiI: 1.25, ambC: 0xfff1e0, ambI: .45, sunC: 0xffd6a0, sunI: 3.4, sunX: -250, sunY: 175, sunZ: -190,
+    void: 0xa7b6cc, slab: 0xc9cdd6, road: 0x70747f, kerb: 0xc4c7d0, pad: 0xe4e6ec, park: 0xa3cc9d, crown: 0x68a56a, canal: 0x7bb0e0, canalEm: 0x000000, canalEmI: 0,
+    bldg: 0xf2f3f7, hosp: 0xdcebff, fire: 0xe09a9a, rroad: 0x6a6e7a, rpath: 0xaeb2bc, bandI: .12, edge: 0x7f88a6, edgeOp: .4, mark: 0xf2f2f2, markEm: 0x000000, zebra: 0xffffff, zebraEm: 0x000000, lamp: 0, pools: 0, carL: .2, beams: 0 },
+};
+const THEME_COLORS = new Set(["clear", "hemiSky", "hemiGround", "ambC", "sunC", "void", "slab", "road", "kerb", "pad", "park", "crown", "canal", "canalEm", "bldg", "hosp", "fire", "edge", "mark", "markEm", "zebra", "zebraEm", "rroad", "rpath"]);
+function themeStep(dt, snap) { // ease the current look toward the chosen theme, then push it into the scene
+  const T = THEMES[S.theme], k = snap ? 1 : 1 - Math.exp(-dt * 4);
+  if (!GL.cur) { GL.cur = {}; GL.tc = new THREE.Color(); for (const key in T) GL.cur[key] = THEME_COLORS.has(key) ? new THREE.Color(T[key]) : T[key]; }
+  const c = GL.cur; for (const key in T) { if (THEME_COLORS.has(key)) c[key].lerp(GL.tc.set(T[key]), k); else c[key] += (T[key] - c[key]) * k; }
+  const R = GL.reg, sc = GL.scene;
+  GL.r.setClearColor(c.clear); sc.fog.color.copy(c.clear); sc.fog.near = c.fogNear * (GL.fogMul || 1); sc.fog.far = c.fogFar * (GL.fogMul || 1); GL.r.toneMappingExposure = c.exposure;
+  GL.hemi.color.copy(c.hemiSky); GL.hemi.groundColor.copy(c.hemiGround); GL.hemi.intensity = c.hemiI; GL.amb.color.copy(c.ambC); GL.amb.intensity = c.ambI;
+  GL.sun.color.copy(c.sunC); GL.sun.intensity = c.sunI; GL.sun.position.set(c.sunX, c.sunY, c.sunZ);
+  ["void", "slab", "road", "kerb", "pad", "park", "crown", "bldg", "hosp", "fire", "mark", "zebra"].forEach(n => R[n].color.copy(c[n]));
+  if (R.rroad) { R.rroad.color.copy(c.rroad); R.rpath.color.copy(c.rpath); }
+  R.canal.color.copy(c.canal); R.canal.emissive.copy(c.canalEm); R.mark.emissive.copy(c.markEm); R.zebra.emissive.copy(c.zebraEm);
+  ["band", "bandHosp", "bandFire"].forEach(n => R[n].emissiveIntensity = c.bandI);
+  R.edge.color.copy(c.edge); R.edge.opacity = c.edgeOp; R.slabEdge.color.copy(c.edge); R.slabEdge.opacity = c.edgeOp * 1.5;
+  R.lampPts.opacity = c.lamp; R.pools.opacity = c.pools; R.carLights.opacity = c.carL; R.beams.opacity = c.beams;
+  GL.poles.visible = true;
+  rmTheme(k, snap);
+}
+function initGL() {
+  if (typeof THREE === "undefined") { toast("three.bundle.js is missing next to index.html"); return; }
+  const canvas = $("#gl");
+  const r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+  r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
+  r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.55; r.setClearColor(0x08080c, 1);
+  const scene = new THREE.Scene(); scene.fog = new THREE.Fog(0x08080c, 460, 1500);
+  const cam = new THREE.PerspectiveCamera(34, 1, 2, 4000);
+  Object.assign(GL, { r, scene, cam, canvas }); GL.reg = {}; const reg = (k, m) => (GL.reg[k] = m);
+  GL.hemi = new THREE.HemisphereLight(0x8a9ae0, 0x1c1c28, 1.5); scene.add(GL.hemi);
+  GL.amb = new THREE.AmbientLight(0x343858, .7); scene.add(GL.amb);
+  const moon = new THREE.DirectionalLight(0xa8b4ff, 2.4); moon.position.set(-160, 340, -120); moon.target.position.set(240, 0, 180);
+  GL.sun = moon; moon.castShadow = true; moon.shadow.mapSize.set(2048, 2048);
+  Object.assign(moon.shadow.camera, { left: -330, right: 330, top: 290, bottom: -290, near: 10, far: 950 }); moon.shadow.bias = -.0004; moon.shadow.normalBias = .6;
+  scene.add(moon, moon.target);
+
+  const M = (c, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: .92, metalness: .05 }, o));
+  const box = (grp, x0, z0, w, d, y0, h, mat, shadow = true) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x0 + w / 2, y0 + h / 2, z0 + d / 2); m.receiveShadow = shadow; grp.add(m); return m; };
+  const glow = glowTexture(), beam = beamTexture();
+
+  // the void under the model, and the model's base slab (a diorama)
+  const voidP = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000).rotateX(-Math.PI / 2), reg("void", M(0x07070a))); voidP.position.set(240, -8, 180); scene.add(voidP);
+  const roads = new THREE.Group(); scene.add(roads); GL.roads = roads;
+  const slab = box(roads, -14, -14, 508, 388, -7.6, 7.6, reg("slab", M(0x0d0d14))); slab.castShadow = false;
+  const slabEdge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(508, 7.6, 388)), reg("slabEdge", new THREE.LineBasicMaterial({ color: 0x6c7cff, transparent: true, opacity: .25 }))); slabEdge.position.set(240, -3.8, 180); roads.add(slabEdge);
+  const parkM = reg("park", M(0x16301f)); box(roads, -14, 205, 508, 70, 0, .12, parkM);                  // park
+  const canalMat = new THREE.MeshStandardMaterial({ color: 0x0a1a38, roughness: 1, metalness: 0, emissive: 0x0b2a66, emissiveIntensity: .3 });
+  const canal = new THREE.Mesh(new THREE.PlaneGeometry(508, 40).rotateX(-Math.PI / 2), canalMat); canal.position.set(240, .08, 295); roads.add(canal); GL.canal = reg("canal", canalMat);
+  box(roads, -14, 315, 508, 59, 0, .12, parkM);                   // far bank
+  const roadM = reg("road", M(0x2a2a36, { roughness: .96 })), kerbM = reg("kerb", M(0x3a3a4a)), padM = reg("pad", M(0x1d1d28));
+  box(roads, -14, 170, 508, 30, 0, .3, roadM); box(roads, 225, -14, 30, 388, 0, .26, roadM);
+  [[-14, 239], [255, 235]].forEach(([x, w]) => { box(roads, x, 163, w + (x < 0 ? 0 : 0), 7, 0, .8, kerbM); box(roads, x, 200, w, 7, 0, .8, kerbM); });
+  [[-14, 184], [200, 174]].forEach(([z, d]) => { box(roads, 219, z, 6, d, 0, .82, kerbM); box(roads, 255, z, 6, d, 0, .82, kerbM); });
+  box(roads, 38, 22, 184, 141, 0, .5, padM); box(roads, 258, 22, 184, 141, 0, .5, padM);
+  // lane marks
+  const markM = reg("mark", new THREE.MeshStandardMaterial({ color: 0x8a8aa0, emissive: 0x4a4a62, roughness: .8 }));
+  const marks = []; for (let x = -10; x < 490; x += 12) if (x < 222 || x > 252) marks.push([x + 3, 185, 0]); for (let z = -10; z < 370; z += 12) if (z < 166 || z > 198) marks.push([240, z + 3, 1]);
+  const mk = new THREE.InstancedMesh(new THREE.BoxGeometry(6, .06, .5), markM, marks.length); const tmp = new THREE.Object3D();
+  marks.forEach((m, i) => { tmp.position.set(m[0], .34, m[1]); tmp.rotation.set(0, m[2] ? Math.PI / 2 : 0, 0); tmp.updateMatrix(); mk.setMatrixAt(i, tmp.matrix); }); roads.add(mk);
+  [[-14, 239, 171.4], [255, 235, 171.4], [-14, 239, 198.6], [255, 235, 198.6]].forEach(([x, w, z]) => box(roads, x, z - .15, w, .3, .3, .05, markM, false));
+  // crosswalks across the street
+  const zebra = new THREE.InstancedMesh(new THREE.BoxGeometry(8, .06, 2.4), reg("zebra", new THREE.MeshStandardMaterial({ color: 0xcfd0e0, emissive: 0x606078 })), 12);
+  [205, 275].forEach((cx, k) => { for (let i = 0; i < 6; i++) { tmp.position.set(cx, .34, 173.4 + i * 4.6); tmp.rotation.set(0, 0, 0); tmp.updateMatrix(); zebra.setMatrixAt(k * 6 + i, tmp.matrix); } }); roads.add(zebra);
+
+  // street lamps with light pools
+  const lampPts = []; for (let x = 20; x < 470; x += 50) if (x < 195 || x > 285) { lampPts.push([x, 166.4, 1]); lampPts.push([x + 25, 203.6, -1]); } for (let z = 20; z < 160; z += 50) { lampPts.push([222, z, 0]); lampPts.push([258, z + 25, 0]); }
+  const poleG = new THREE.CylinderGeometry(.35, .45, 11, 6), poles = new THREE.InstancedMesh(poleG, M(0x3a3a4a), lampPts.length), pools = new THREE.InstancedMesh(new THREE.PlaneGeometry(40, 40).rotateX(-Math.PI / 2), reg("pools", new THREE.MeshBasicMaterial({ map: glow, color: 0xffc98a, transparent: true, opacity: .32, blending: THREE.AdditiveBlending, depthWrite: false })), lampPts.length);
+  const lampGlow = new Float32Array(lampPts.length * 3);
+  lampPts.forEach((p, i) => { tmp.position.set(p[0], 5.5, p[1]); tmp.rotation.set(0, 0, 0); tmp.updateMatrix(); poles.setMatrixAt(i, tmp.matrix); tmp.position.set(p[0], .95, p[1] + (p[2] || 0) * 6); tmp.updateMatrix(); pools.setMatrixAt(i, tmp.matrix); lampGlow.set([p[0], 11.2, p[1]], i * 3); });
+  poles.castShadow = true; roads.add(poles, pools); GL.poles = poles;
+  const lg = new THREE.BufferGeometry(); lg.setAttribute("position", new THREE.BufferAttribute(lampGlow, 3));
+  roads.add(new THREE.Points(lg, reg("lampPts", new THREE.PointsMaterial({ size: 9, map: glow, color: 0xffd9a0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }))));
+
+  // trees in the park
+  const tr = rng(9), treeN = 34, trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(.5, .7, 3.2, 6), M(0x2a1f18), treeN), crown = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(3.6, 1), reg("crown", M(0x2f6a48, { roughness: .95 })), treeN);
+  for (let i = 0; i < treeN; i++) { let x, z; do { x = -5 + tr() * 490; z = 212 + tr() * 56; } while (x > 90 && x < 170 && z > 212 && z < 272); const s = .8 + tr() * .8; tmp.rotation.set(0, 0, 0); tmp.scale.setScalar(1); tmp.position.set(x, 1.6, z); tmp.updateMatrix(); trunk.setMatrixAt(i, tmp.matrix); tmp.position.set(x, 5.2 * s, z); tmp.scale.set(s, s * 1.15, s); tmp.updateMatrix(); crown.setMatrixAt(i, tmp.matrix); crown.setColorAt(i, new THREE.Color().setHSL(.4 + tr() * .06, .42, .26 + tr() * .1)); }
+  trunk.castShadow = crown.castShadow = true; roads.add(trunk, crown); tmp.scale.setScalar(1);
+
+  // buildings: abstract stacked volumes with setbacks and a thin accent band (no windows)
+  const bGroup = new THREE.Group(); scene.add(bGroup); GL.buildings = bGroup; GL.fireLight = null;
+  const bodyM = reg("bldg", M(0x34364a, { roughness: .55, metalness: .12 })), hospM = reg("hosp", M(0x4a6a92, { roughness: .5, metalness: .15 })), fireM = reg("fire", M(0x6a3038, { roughness: .6, emissive: 0xff3a20, emissiveIntensity: .3 }));
+  const bandOf = (k, c) => reg(k, new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 1.6 })), bandM = bandOf("band", 0x6c7cff), bandHosp = bandOf("bandHosp", 0x5cc8ff), bandFire = bandOf("bandFire", 0xff5a3a);
+  const edgeM = reg("edge", new THREE.LineBasicMaterial({ color: 0x6c7cff, transparent: true, opacity: .18 })), FR = { 1: [1], 2: [.62, .38], 3: [.5, .3, .2] };
+  BUILDINGS.forEach(b => {
+    const mat = b.fire ? fireM : b.hosp ? hospM : bodyM, band = b.fire ? bandFire : b.hosp ? bandHosp : bandM, rr = rng(Math.floor(b.x * 7 + b.y));
+    const tiers = b.fire ? 1 : b.hosp ? 2 : b.h > 48 ? 3 : b.h > 28 ? 2 : 1;
+    let y0 = .5, w = b.w, d = b.d, cx = b.x + b.w / 2, cz = b.y + b.d / 2;
+    FR[tiers].forEach((f, t) => {
+      const hh = b.h * f, geo = new THREE.BoxGeometry(w, hh, d), m = new THREE.Mesh(geo, mat);
+      m.position.set(cx, y0 + hh / 2, cz); m.castShadow = m.receiveShadow = true; bGroup.add(m); if (!t) b.mesh = m;
+      const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo), edgeM); e.position.copy(m.position); bGroup.add(e);
+      const bd = new THREE.Mesh(new THREE.BoxGeometry(w + .6, .7, d + .6), band); bd.position.set(cx, y0 + hh - .6, cz); bGroup.add(bd);
+      y0 += hh; w *= .7; d *= .7; cx += (rr() - .5) * w * .3; cz += (rr() - .5) * d * .3;
+    });
+    if (b.hosp) { const cm = new THREE.MeshBasicMaterial({ color: 0x5cc8ff }); [[10, 1.2, 3], [3, 1.2, 10]].forEach(([cw, ch, cd]) => { const c = new THREE.Mesh(new THREE.BoxGeometry(cw, ch, cd), cm); c.position.set(cx, y0 + .7, cz); bGroup.add(c); }); const hl = new THREE.PointLight(0x5cc8ff, 40, 70, 1.6); hl.position.set(cx, y0 + 8, cz); bGroup.add(hl); }
+    if (b.fire) { GL.fireLight = new THREE.PointLight(0xff7a3a, 600, 120, 1.5); GL.fireLight.position.set(b.x + b.w / 2, b.h + 6, b.y + b.d / 2); scene.add(GL.fireLight); }
+  });
+
+  // signals
+  GL.sigPos = [[214, 166], [266, 204], [220, 164], [260, 206]]; const sg = new THREE.BufferGeometry(); GL.sigCol = new Float32Array(12); GL.sigPosArr = new Float32Array(12);
+  GL.sigPos.forEach((p, i) => { GL.sigPosArr.set([p[0], 9.6, p[1]], i * 3); const pole = new THREE.Mesh(new THREE.CylinderGeometry(.3, .3, 9, 6), M(0x3a3a4a)); pole.position.set(p[0], 4.5, p[1]); roads.add(pole); const hd = new THREE.Mesh(new THREE.BoxGeometry(1.3, 2.6, 1.3), M(0x15151c)); hd.position.set(p[0], 9.6, p[1]); roads.add(hd); });
+  sg.setAttribute("position", new THREE.BufferAttribute(GL.sigPosArr, 3)); sg.setAttribute("color", new THREE.BufferAttribute(GL.sigCol, 3));
+  roads.add(GL.sigPts = new THREE.Points(sg, new THREE.PointsMaterial({ size: 8, map: glow, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })));
+
+  // vehicles: body and cabin instanced, lights as glow points, headlight pools on the road
+  const cap = 120; GL.carCap = cap;
+  const carBody = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), M(0xffffff, { roughness: .35, metalness: .55 }), cap), carCab = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), M(0x1a1a26, { roughness: .2, metalness: .8 }), cap);
+  [carBody, carCab].forEach(m => { m.castShadow = true; m.frustumCulled = false; m.count = 0; });
+  const lightG = new THREE.BufferGeometry(); GL.lPos = new Float32Array(cap * 4 * 3); GL.lCol = new Float32Array(cap * 4 * 3);
+  lightG.setAttribute("position", new THREE.BufferAttribute(GL.lPos, 3)); lightG.setAttribute("color", new THREE.BufferAttribute(GL.lCol, 3));
+  const lights = new THREE.Points(lightG, reg("carLights", new THREE.PointsMaterial({ size: 3.6, map: glow, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }))); lights.frustumCulled = false;
+  const beams = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), reg("beams", new THREE.MeshBasicMaterial({ map: beam, transparent: true, opacity: .55, blending: THREE.AdditiveBlending, depthWrite: false })), cap); beams.frustumCulled = false; beams.count = 0;
+  const cars = new THREE.Group(); cars.add(carBody, carCab, lights, beams); scene.add(cars); Object.assign(GL, { cars, carBody, carCab, lights, beams });
+
+  // pedestrians
+  const pedBody = new THREE.InstancedMesh(new THREE.CylinderGeometry(.7, .7, 3.2, 6), M(0xb7bcff, { emissive: 0x3a3f80 }), 24), pedHead = new THREE.InstancedMesh(new THREE.SphereGeometry(.8, 8, 6), M(0xd8dbff, { emissive: 0x4a4f90 }), 24);
+  [pedBody, pedHead].forEach(m => { m.frustumCulled = false; m.castShadow = true; }); const peds = new THREE.Group(); peds.add(pedBody, pedHead); scene.add(peds); Object.assign(GL, { peds, pedBody, pedHead });
+
+  // emergency units
+  GL.unitG = S.units.map(u => {
+    const st = STATIONS[u.st], g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.BoxGeometry(9, 3.4, 4), M(new THREE.Color(st.col).getHex(), { roughness: .4, metalness: .3 })); body.position.y = 1.9; body.castShadow = true; g.add(body);
+    const cab = new THREE.Mesh(new THREE.BoxGeometry(3, 2, 3.6), M(0x1a1a26)); cab.position.set(3, 4.4, 0); g.add(cab);
+    const redM = new THREE.MeshBasicMaterial({ color: 0xff3a44 }), bluM = new THREE.MeshBasicMaterial({ color: 0x3a6aff });
+    const l1 = new THREE.Mesh(new THREE.BoxGeometry(1, .8, 1.4), redM), l2 = new THREE.Mesh(new THREE.BoxGeometry(1, .8, 1.4), bluM); l1.position.set(2, 5.6, -1); l2.position.set(2, 5.6, 1); g.add(l1, l2);
+    const pl = new THREE.PointLight(0xff3a44, 0, 60, 1.6); pl.position.set(0, 7, 0); g.add(pl);
+    scene.add(g); return { g, pl, l1, l2, redM, bluM };
+  });
+
+  // dynamic ground decals: flood, congestion, forecast heat, barrier, crash flash
+  const flood = new THREE.Mesh(new THREE.PlaneGeometry(70, 70).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x0b2a6a, transparent: true, opacity: 0, roughness: .25, metalness: 0, depthWrite: false })); flood.position.set(130, .4, 242.5); scene.add(flood); GL.flood = flood;
+  // animated water: soft-edged pool with moving highlights and rain ripples, redrawn a few times a second
+  { const cv2 = document.createElement("canvas"); cv2.width = cv2.height = 256; const tx = new THREE.CanvasTexture(cv2); flood.material.map = tx; flood.material.emissiveMap = tx; flood.material.emissive.set(0x3d7bff); GL.floodTex = { cv: cv2, g: cv2.getContext("2d"), tex: tx, last: -1, drops: [] }; }
+  // rain: falling streaks around the flooded street
+  { const RN = 1400, geo = new THREE.BufferGeometry(), pos = new Float32Array(RN * 6), off = new Float32Array(RN * 3); for (let i = 0; i < RN; i++) { off[i * 3] = (Math.random() - .5) * 600; off[i * 3 + 1] = Math.random() * 150; off[i * 3 + 2] = (Math.random() - .5) * 600; }
+    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3)); const mesh = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0xb4d0ff, transparent: true, opacity: .4, depthWrite: false })); mesh.frustumCulled = false; mesh.visible = false; scene.add(mesh); GL.rain = { n: RN, off, geo, mesh }; }
+  const cong = new THREE.Mesh(new THREE.PlaneGeometry(235, 26).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffb84d, transparent: true, opacity: .2, depthWrite: false })); cong.position.set(372, .42, 185); scene.add(cong); GL.cong = cong;
+  GL.heat = [0, 1, 2, 3, 4].map(() => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: glow, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); m.position.y = 1.2; m.visible = false; scene.add(m); return m; });
+  const barrier = new THREE.Group(); const bar = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 18), new THREE.MeshStandardMaterial({ color: 0xffb84d, emissive: 0x7a4a00 })); bar.position.set(0, 3.5, 0); barrier.add(bar);
+  [-7, 7].forEach(z => { const leg = new THREE.Mesh(new THREE.BoxGeometry(1.4, 3.5, 1.4), new THREE.MeshStandardMaterial({ color: 0x15151c })); leg.position.set(0, 1.75, z); barrier.add(leg); });
+  barrier.position.set(395, 0, 185); barrier.visible = false; scene.add(barrier); GL.barrier = barrier;
+  GL.crashLight = new THREE.PointLight(0xffb84d, 0, 70, 1.5); GL.crashLight.position.set(336, 6, 193); scene.add(GL.crashLight);
+
+  // fire flames and smoke around the burning building
+  const mkP = (n, size, blend, col) => { const g = new THREE.BufferGeometry(), p = new Float32Array(n * 3), c = new Float32Array(n * 3); g.setAttribute("position", new THREE.BufferAttribute(p, 3)); g.setAttribute("color", new THREE.BufferAttribute(c, 3)); const pts = new THREE.Points(g, new THREE.PointsMaterial({ size, map: glow, vertexColors: true, transparent: true, blending: blend, depthWrite: false, opacity: col })); pts.frustumCulled = false; scene.add(pts); return { pts, p, c, n, age: new Float32Array(n), life: new Float32Array(n), vx: new Float32Array(n), vy: new Float32Array(n), vz: new Float32Array(n) }; };
+  GL.flames = mkP(90, 9, THREE.AdditiveBlending, 1); GL.smoke = mkP(46, 22, THREE.NormalBlending, .55);
+  for (const P2 of [GL.flames, GL.smoke]) for (let i = 0; i < P2.n; i++) { P2.life[i] = 1; P2.age[i] = 99; }
+  GL.ready = true; themeStep(0, true); GL.tmp = tmp; GL.Y = new THREE.Vector3(0, 1, 0); GL.q = new THREE.Quaternion(); GL.vp = new THREE.Vector3(); GL.vs = new THREE.Vector3(); GL.col = new THREE.Color();
+}
+
+function setRealMap(on) {
+  if (!GL.ready) return;
+  if (on && !RM.built) { if (typeof REAL_MAP === "undefined") { toast("data/real_map.js is missing"); S.layers.real = false; return; } RM.on = true; buildReal(); }
+  RM.on = !!on && RM.built; S.layers.real = RM.on; RM.pin.clear(); RM.hover = RM.picked = null; $("#pcard").classList.add("hidden");
+  S.units.forEach(u => { u.rx = null; u.rp = null; });
+  if (RM.on && S.scale === "Building") S.scale = "District";
+  const c = scaleCam(S.scale); Object.assign(CAM, { tx: c.x, ty: c.y, tz: c.z });
+  render();
+}
+function updateCamera() {
+  if (typeof rmWalkCam === "function" && rmWalkCam(GL.cam)) return;
+  const t = CAM.t2d, az = lerp(CAM.az, 0, t), pol = lerp(CAM.pol, .02, t), d = 900 / CAM.z, c = GL.cam;
+  c.position.set(CAM.x + d * Math.sin(pol) * Math.sin(az), d * Math.cos(pol), CAM.y + d * Math.sin(pol) * Math.cos(az));
+  c.lookAt(CAM.x, 0, CAM.y); c.aspect = W / H; c.setViewOffset(W, H, -(centerX() - W / 2), 0, W, H); c.updateMatrixWorld();
+}
+function respawn(P2, i, flame) {
+  const b = fireBox(), a = Math.random();
+  P2.p[i * 3] = b.x + b.w * (.15 + .7 * Math.random()); P2.p[i * 3 + 2] = b.y + b.d * (.15 + .7 * Math.random());
+  if (flame) { P2.p[i * 3 + 1] = b.h * (.78 + Math.random() * .25); P2.vy[i] = 9 + Math.random() * 14; P2.life[i] = .7 + Math.random() * 1.1; P2.vx[i] = (Math.random() - .5) * 3; P2.vz[i] = (Math.random() - .5) * 3; }
+  else { P2.p[i * 3 + 1] = b.h + 2; P2.vy[i] = 5 + Math.random() * 4; P2.life[i] = 4 + Math.random() * 3; P2.vx[i] = 3 + Math.random() * 2; P2.vz[i] = (Math.random() - .5) * 2; }
+  P2.age[i] = 0;
+}
+function stepParticles(P2, dt, flame, on) {
+  for (let i = 0; i < P2.n; i++) {
+    if (P2.age[i] >= P2.life[i]) { if (on) respawn(P2, i, flame); else { P2.c[i * 3] = P2.c[i * 3 + 1] = P2.c[i * 3 + 2] = 0; continue; } }
+    P2.age[i] += dt; const k = P2.age[i] / P2.life[i];
+    P2.p[i * 3] += P2.vx[i] * dt; P2.p[i * 3 + 1] += P2.vy[i] * dt; P2.p[i * 3 + 2] += P2.vz[i] * dt;
+    if (flame) { const f = 1 - k; P2.c[i * 3] = 1.2 * f; P2.c[i * 3 + 1] = .5 * f * f; P2.c[i * 3 + 2] = .08 * f; } else { const f = Math.sin(Math.min(1, k) * Math.PI) * .35; P2.c[i * 3] = f; P2.c[i * 3 + 1] = f; P2.c[i * 3 + 2] = f * 1.1; }
+  }
+  P2.pts.geometry.attributes.position.needsUpdate = true; P2.pts.geometry.attributes.color.needsUpdate = true;
+}
+let _lastGL = 0;
+function updateGL(time) {
+  const dt = Math.min(.05, time - _lastGL || .016); _lastGL = time;
+  updateCamera(); themeStep(dt);
+  const { q, Y, vp, vs, tmp } = GL, col = GL.col;
+  const real = RM.on && RM.built; GL.fogMul = real ? 2.4 - 1.75 * (RM.walk && RM.walk.on ? RM.walk.blend * RM.walk.blend * (3 - 2 * RM.walk.blend) : 0) : 1;
+  if (RM.g) RM.g.visible = real; GL.buildings.visible = !real;
+  if (GL.realOn !== real) { GL.realOn = real; const sc = GL.sun.shadow.camera, e = real ? 470 : 330; Object.assign(sc, { left: -e, right: e, top: e * .88, bottom: -e * .88 }); sc.updateProjectionMatrix(); }
+  GL.roads.visible = S.layers.roads && !real; if (RM.roadG) RM.roadG.visible = S.layers.roads; if (RM.footM) RM.footM.visible = CAM.z > .85 || (RM.walk && RM.walk.on);
+  GL.cars.visible = S.layers.traffic; GL.peds.visible = S.layers.people;
+  // vehicles: the demo lanes, mapped onto the real avenue, plus ambient traffic on the real streets
+  let n = 0;
+  const putCar = (fx, fz, ux, uz, len, colr, v, crash, adj) => {
+    if (n >= GL.carCap) return;
+    const th = Math.atan2(-uz, ux) + adj, cx = fx - ux * len / 2, cz = fz - uz * len / 2;
+    q.setFromAxisAngle(Y, th); vp.set(cx, 1.5, cz); vs.set(len, 1.7, 3.6); tmp.matrix.compose(vp, q, vs); GL.carBody.setMatrixAt(n, tmp.matrix);
+    vp.set(cx - ux * .8, 3.1, cz - uz * .8); vs.set(len * .5, 1.5, 3.2); tmp.matrix.compose(vp, q, vs); GL.carCab.setMatrixAt(n, tmp.matrix);
+    GL.carBody.setColorAt(n, col.set(colr));
+    const sx = -uz * 1.2, sz = ux * 1.2, brake = v < 3 ? 1.5 : .75, L4 = n * 12;
+    [[fx + sx, fz + sz, 1], [fx - sx, fz - sz, 1], [fx - ux * len + sx, fz - uz * len + sz, 0], [fx - ux * len - sx, fz - uz * len - sz, 0]].forEach((l, k) => { GL.lPos.set([l[0], 1.7, l[1]], L4 + k * 3); if (l[2]) GL.lCol.set([.95, .9, .7], L4 + k * 3); else GL.lCol.set([brake, .1 * brake, .15 * brake], L4 + k * 3); });
+    vp.set(fx + ux * 7, .5, fz + uz * 7); vs.set(14, 1, 5.5); tmp.matrix.compose(vp, q, vs); GL.beams.setMatrixAt(n, crash ? GL.zeroM : tmp.matrix);
+    n++;
+  };
+  if (!GL.zeroM) GL.zeroM = new THREE.Matrix4().makeScale(0, 0, 0);
+  CARS.forEach(c => {
+    const ln = LANES[c.lane], p = lanePos(ln, c.s), L = Math.hypot(ln.x1 - ln.x0, ln.y1 - ln.y0); let ux = (ln.x1 - ln.x0) / L, uz = (ln.y1 - ln.y0) / L, fx = p[0], fz = p[1];
+    if (real && RM.axis) { const f = RW(p[0], p[1]), r = RW(p[0] - ux * c.len, p[1] - uz * c.len), dx = f[0] - r[0], dz = f[1] - r[1], l = Math.hypot(dx, dz) || 1; fx = f[0]; fz = f[1]; ux = dx / l; uz = dz / l; }
+    putCar(fx, fz, ux, uz, c.len, c.crash ? "#c93a45" : c.col, c.v, c.crash, c.crash === 1 ? .5 : c.crash === 2 ? -.4 : 0);
+  });
+  if (real && !S.paused) RM.cars.forEach(c => { const o = rmCarPose(c, dt); putCar(o.fx, o.fz, o.ux, o.uz, c.len, c.col, c.v, 0, 0); c.pose = o; });
+  else if (real) RM.cars.forEach(c => { const o = c.pose || rmCarPose(c, 0); putCar(o.fx, o.fz, o.ux, o.uz, c.len, c.col, c.v, 0, 0); });
+  GL.carBody.count = GL.carCab.count = GL.beams.count = n; GL.lights.geometry.setDrawRange(0, n * 4);
+  [GL.carBody, GL.carCab, GL.beams].forEach(m => m.instanceMatrix.needsUpdate = true); GL.carBody.instanceColor.needsUpdate = true; GL.lights.geometry.attributes.position.needsUpdate = true; GL.lights.geometry.attributes.color.needsUpdate = true;
+  // pedestrians
+  PEDS.forEach((pd, i) => { let x = pd.horiz ? pd.p : pd.line, z = pd.horiz ? pd.line : 10 + pd.p; if (real) { const w = RW(x, z); x = w[0]; z = w[1]; } const bob = Math.abs(Math.sin(time * 6 + i)) * .25; q.identity(); vp.set(x, .8 + 1.7 + bob, z); vs.set(1, 1, 1); tmp.matrix.compose(vp, q, vs); GL.pedBody.setMatrixAt(i, tmp.matrix); vp.set(x, .8 + 3.7 + bob, z); tmp.matrix.compose(vp, q, vs); GL.pedHead.setMatrixAt(i, tmp.matrix); });
+  GL.pedBody.count = GL.pedHead.count = PEDS.length; GL.pedBody.instanceMatrix.needsUpdate = GL.pedHead.instanceMatrix.needsUpdate = true;
+  // units
+  S.units.forEach((u, i) => { const o = GL.unitG[i], moving = u.state !== "idle", f = Math.floor(time * 6) % 2, w = unitWorld(u);
+    o.g.position.set(w[0], 0.3, w[1]); o.g.rotation.y = -(real ? (u.rang || 0) : (u.ang || 0));
+    o.pl.intensity = moving ? 90 : 0; o.pl.color.set(f ? 0xff3a44 : 0x3a6aff); o.redM.color.set(moving && f ? 0xff6a70 : 0x501015); o.bluM.color.set(moving && !f ? 0x6a9aff : 0x101a50); });
+  // signals
+  const redH = lightRed("H"); GL.sigPos.forEach((p, i) => { const red = i < 2 ? redH : !redH; GL.sigCol.set(red ? [1, .2, .25] : [.2, 1, .45], i * 3); }); GL.sigPts.geometry.attributes.color.needsUpdate = true; if (RM.sig) RM.sig.geometry.attributes.color.needsUpdate = true;
+  // flood, congestion, heat, barrier, crash
+  const fl = SENSORS.find(s => s.id === "wl-dip-1-2"); const dtR = Math.min(.05, time - (GL._rt || time)); GL._rt = time;
+  { const dep = fl.m.road_depth_m, k = clamp(.3 + dep * 1.9, .3, 1.7) * (real ? .8 : 1);
+    if (real) GL.flood.position.set(RM.floodPos[0], .9, RM.floodPos[1]); else GL.flood.position.set(130, .4, 242.5);
+    GL.flood.scale.set(k, 1, k); GL.flood.visible = dep > .005; GL.flood.material.opacity = clamp(dep * 3, 0, .8);
+    const T = GL.floodTex; if (T && GL.flood.visible && time - T.last > .09) { T.last = time; const g2 = T.g, N = 256, rain = SENSORS.find(x => x.type === "rainfall").m.mm_per_hr;
+      g2.globalCompositeOperation = "source-over"; g2.clearRect(0, 0, N, N); const gr = g2.createRadialGradient(N / 2, N / 2, 10, N / 2, N / 2, N / 2); gr.addColorStop(0, "rgba(46,120,245,.92)"); gr.addColorStop(.7, "rgba(40,100,225,.8)"); gr.addColorStop(1, "rgba(40,100,225,0)"); g2.fillStyle = gr; g2.fillRect(0, 0, N, N);
+      g2.globalCompositeOperation = "source-atop"; g2.lineWidth = 2; for (let i = 0; i < 9; i++) { g2.strokeStyle = `rgba(190,225,255,${.16 + .1 * Math.sin(time * 2 + i)})`; g2.beginPath(); for (let x = 0; x <= N; x += 8) { const y = 20 + i * 27 + Math.sin(x * .05 + time * 2.2 + i * 1.7) * 6; x ? g2.lineTo(x, y) : g2.moveTo(x, y); } g2.stroke(); }
+      if (rain > 2) for (let n = 0; n < Math.ceil(rain / 8); n++) T.drops.push({ x: 30 + Math.random() * 196, y: 30 + Math.random() * 196, t: time }); T.drops = T.drops.filter(d => time - d.t < 1.2);
+      T.drops.forEach(d => { const a = (time - d.t) / 1.2; g2.strokeStyle = `rgba(220,240,255,${.7 * (1 - a)})`; g2.lineWidth = 2; g2.beginPath(); g2.ellipse(d.x, d.y, 4 + a * 26, 4 + a * 26, 0, 0, 6.3); g2.stroke(); });
+      T.tex.needsUpdate = true; }
+    const R = GL.rain; if (R) { const rain = SENSORS.find(x => x.type === "rainfall").m.mm_per_hr, show = Math.floor(R.n * clamp(rain / 18, 0, 1)); R.mesh.visible = show > 20; if (R.mesh.visible) { const p = R.geo.attributes.position.array, fx = GL.flood.position.x, fz = GL.flood.position.z, sp = 110, len = 7; R.mesh.position.set(fx, 0, fz);
+        for (let i = 0; i < show; i++) { let y = R.off[i * 3 + 1] - sp * dtR; if (y < 0) y += 150; R.off[i * 3 + 1] = y; const x = R.off[i * 3], z = R.off[i * 3 + 2]; p.set([x, y, z, x - len * .12, y + len, z], i * 6); }
+        R.geo.setDrawRange(0, show * 2); R.geo.attributes.position.needsUpdate = true; } } }
+  const cc = S.congestion > .66 ? 0xff5a63 : S.congestion > .4 ? 0xffb84d : 0x4ade80, congOn = (S.domain === "traffic" && S.tab === "Monitoring") || S.tab === "Overview";
+  GL.cong.material.color.set(cc); GL.cong.visible = congOn && !real; if (RM.cong) { RM.cong.material.color.set(cc); RM.cong.visible = congOn && real; }
+  const H0 = S.forecastH, hp = [[130, 258, .72 + H0 * .04, 0x4f9cff], [FIRE_B.x + FIRE_B.w / 2, FIRE_B.y + FIRE_B.d / 2, .8 - H0 * .04, 0xff5a63], [330, 185, .55 + .15 * Math.sin(H0), 0xffb84d], [150, 177, .35, 0xffb84d], [380, 262, .25 + H0 * .02, 0x4f9cff]];
+  GL.heat.forEach((m, i) => { const h = hp[i], w = real ? Wp(h[0], h[1]) : [h[0], h[1]]; m.visible = S.tab === "Predictive AI"; m.position.set(w[0], 1.2, w[1]); const sz = (30 + h[2] * 50) * 2.4 * (real ? .7 : 1); m.scale.set(sz, 1, sz); m.material.color.set(h[3]); m.material.opacity = clamp(h[2] * .9, .1, .85); });
+  if (real) { const bw = RW(395, 185), bn = RW(396, 185); GL.barrier.position.set(bw[0], 0, bw[1]); GL.barrier.rotation.y = Math.atan2(-(bn[1] - bw[1]), bn[0] - bw[0]); const cw = RW(336, 193); GL.crashLight.position.set(cw[0], 6, cw[1]); }
+  else { GL.barrier.position.set(395, 0, 185); GL.barrier.rotation.y = 0; GL.crashLight.position.set(336, 6, 193); }
+  GL.barrier.visible = S.barrier; GL.crashLight.intensity = Math.floor(time * 5) % 2 ? 260 : 0;
+  GL.canal.emissiveIntensity = GL.cur.canalEmI * (1 + .3 * Math.sin(time * 1.3));
+  // fire
+  const fire = !!FIRE_B.fire; if (GL.fireLight) { const fb = fireBox(); GL.fireLight.position.set(fb.x + fb.w / 2, fb.h + 6, fb.y + fb.d / 2); GL.fireLight.intensity = fire ? 120 + 45 * Math.sin(time * 14) + 30 * Math.sin(time * 23) : 0; }
+  stepParticles(GL.flames, dt, true, fire); stepParticles(GL.smoke, dt, false, fire);
+  GL.reg.fire.emissiveIntensity = fire ? .16 + .05 * Math.sin(time * 9) : .02;
+  GL.r.render(GL.scene, GL.cam);
+}
+/* drawing */
+function roundRect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+function poly(g, pts, fill, stroke) { g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); if (fill) { g.fillStyle = fill; g.fill(); } if (stroke) { g.strokeStyle = stroke; g.lineWidth = 1; g.stroke(); } }
+function rectW(x, y, w, d, z, fill, stroke) { poly(ctx, [P(x, y, z), P(x + w, y, z), P(x + w, y + d, z), P(x, y + d, z)], fill, stroke); }
+function box(x, y, w, d, h, top, left, right, edge) {
+  const t = 1 - CAM.t2d;
+  if (t > .02 && h > 0) {
+    poly(ctx, [P(x, y + d, 0), P(x + w, y + d, 0), P(x + w, y + d, h), P(x, y + d, h)], left, edge);
+    poly(ctx, [P(x + w, y, 0), P(x + w, y + d, 0), P(x + w, y + d, h), P(x + w, y, h)], right, edge);
+  }
+  poly(ctx, [P(x, y, h), P(x + w, y, h), P(x + w, y + d, h), P(x, y + d, h)], top, edge);
+}
+const hits = [];
+function drawOverlay(time) {
+  const g = ctx; g.clearRect(0, 0, W, H); hits.length = 0;
+  if (RM.on) rmUnder(time);
+  else if (S.layers.zones) ZONES.forEach(z => { const p = P(z.x, z.y); g.strokeStyle = "#6c7cff66"; g.setLineDash([4, 4]); const r = 60 * CAM.z * .6; g.beginPath(); g.ellipse(p[0], p[1], r * 1.4, r * (CAM.t2d > .5 ? 1.4 : .8), 0, 0, 6.3); g.stroke(); g.setLineDash([]); g.fillStyle = "#6c7cffaa"; g.font = "10px system-ui"; g.textAlign = "center"; g.fillText(z.id, p[0], p[1]); });
+  const sel = !RM.on && S.scale === "Street" && SENSORS.find(s => s.id === S.sel);
+  if (sel) { g.save(); g.setLineDash([5, 4]); poly(g, [P(sel.x - 18, sel.y - 12), P(sel.x + 18, sel.y - 12), P(sel.x + 18, sel.y + 12), P(sel.x - 18, sel.y + 12)], "#ff5a6314", "#ff5a6399"); g.restore(); }
+  if (RM.on) RM.B.forEach(b => { if (b.sp !== "hosp" && b.sp !== "fire") return; const p = P(b.cx + RM.OX, b.cz + RM.OZ, b.h + 5); hits.push({ x: p[0], y: p[1], r: 16, id: b.sp === "hosp" ? "hosp" : "B-03", label: b.sp === "hosp" ? "Hospital (simulated). The interior exists only on the demo grid" : "Building B-03 on fire (simulated)", kind: b.sp === "hosp" ? "hosp" : "bld" }); });
+  else BUILDINGS.forEach(b => { if (!b.fire && !b.hosp) return; const p = P(b.x + b.w / 2, b.y + b.d / 2, b.h + 4); hits.push({ x: p[0], y: p[1], r: 16, id: b.hosp ? "hosp" : "B-03", label: b.hosp ? "Hospital, double-click to open the building" : "Building B-03 on fire", kind: b.hosp ? "hosp" : "bld" }); });
+  S.units.forEach(u => { const w = unitWorld(u), p = P(w[0], w[1], 8); if (u.state !== "idle") { g.fillStyle = "#fff"; g.font = "bold 10px system-ui"; g.textAlign = "center"; g.fillText(u.id, p[0], p[1] - 6); } hits.push({ x: p[0], y: p[1], r: 12, id: u.id, label: `${u.id} (${u.type}) ${u.state}`, kind: "unit" }); });
+  drawIncidents(time);
+  { const wf = SENSORS.find(s => s.id === "wl-dip-1-2"), d = wf.m.road_depth_m; if (d > .02) { const q = RM.on ? P(RM.floodPos[0], RM.floodPos[1], 6) : P(130, 258, 6); if (q[0] > -1e4) { const txt = `Flood ${d.toFixed(2)} m` + (S.pumps["dip-1-2"] ? " · pump on" : " · rising"); g.font = "600 11px system-ui,sans-serif"; const tw = g.measureText(txt).width + 18, pr = 14 + 5 * Math.sin(time * 3);
+      g.strokeStyle = "rgba(90,160,255,.7)"; g.lineWidth = 1.5; g.beginPath(); g.arc(q[0], q[1] + 18, pr, 0, 7); g.stroke();
+      g.fillStyle = "rgba(14,30,70,.92)"; g.strokeStyle = "#4f9cff"; g.lineWidth = 1.2; g.beginPath(); g.roundRect(q[0] - tw / 2, q[1] - 14, tw, 20, 10); g.fill(); g.stroke(); g.fillStyle = "#cfe3ff"; g.textAlign = "center"; g.fillText(txt, q[0], q[1] + .5); g.textAlign = "left"; } } }
+  if (typeof czDraw === "function") czDraw(g, hits);
+  if (S.layers.sensors) drawSensors(time);
+  if (S.layers.labels) drawPOILabels();
+  drawPreview(time);
+  if (RM.on) rmOver(time);
+}
+/* the place a Management control would act on: shown while the pointer is over the control */
+function previewTarget(el) {
+  const a = el.dataset.act; if (!a) return null;
+  if (a === "toggleBarrier") return { x: 395, y: 185, t: "Eastbound barrier" };
+  if (a === "pump" || a === "pumpOn") { const k = el.dataset.id; const s = SENSORS.find(s => s.id === "wl-" + k); return s ? { x: s.x, y: s.y, t: "Pump " + k } : null; }
+  if (a === "dispatch") { const inc = S.incidents.find(i => i.id === S.dispatch.incident), st = STATIONS[S.dispatch.station]; return inc ? { x: inc.x, y: inc.y, t: "Dispatch to " + inc.label, from: st } : null; }
+  if (a === "quickDispatch") { const al = S.alerts.find(x => x.id === el.dataset.id); return al ? { x: al.x, y: al.y, t: al.title } : null; }
+  if (a === "quarantine" || a === "clearq" || a === "quarantineToggle" || a === "selSensor") { const s = SENSORS.find(s => s.id === el.dataset.id); return s ? { x: s.x, y: s.y, t: s.id } : null; }
+  if (a === "broadcast") { const z = ZONES.find(z => z.id === S.broadcast.zone); return z ? { x: z.x, y: z.y, t: "Broadcast to " + z.name } : null; }
+  return null;
+}
+function drawPreview(time) {
+  const pv = S.preview; if (!pv || S.scale === "Building") return; const g = ctx, p = Pw(pv.x, pv.y, 3), t = (time * 1.2) % 1;
+  g.save(); g.strokeStyle = "#ffb84d"; g.lineWidth = 2; g.beginPath(); g.ellipse(p[0], p[1], 14 + t * 18, (14 + t * 18) * .6, 0, 0, 6.3); g.globalAlpha = 1 - t; g.stroke(); g.globalAlpha = 1;
+  g.beginPath(); g.ellipse(p[0], p[1], 9, 5.4, 0, 0, 6.3); g.stroke(); g.fillStyle = "#ffb84d"; g.beginPath(); g.arc(p[0], p[1], 2.6, 0, 6.3); g.fill(); g.restore();
+  chip(p[0], p[1] - 24, "Target: " + pv.t, "#ffb84d");
+}
+function chip(x, y, txt, col, g = ctx) {
+  g.font = "11px system-ui"; const w = g.measureText(txt).width + 22; g.fillStyle = "#101016e6"; roundRect(g, x - w / 2, y - 12, w, 22, 11); g.fill(); g.strokeStyle = col + "99"; g.lineWidth = 1; g.stroke();
+  g.fillStyle = col; roundRect(g, x - w / 2 + 8, y - 6, 3, 12, 1.5); g.fill(); g.fillStyle = "#fff"; g.textAlign = "left"; g.fillText(txt, x - w / 2 + 17, y + 3);
+}
+function drawIncidents(time) {
+  S.incidents.forEach(i => {
+    const p = Pw(i.x, i.y, 4), col = SevColor[i.sev], t = (time * .8) % 1;
+    ctx.strokeStyle = col; ctx.globalAlpha = 1 - t; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(p[0], p[1], 8 + t * 26, (8 + t * 26) * (CAM.t2d > .5 ? 1 : .55), 0, 0, 6.3); ctx.stroke(); ctx.globalAlpha = 1;
+    ctx.fillStyle = col; ctx.beginPath(); ctx.arc(p[0], p[1], 4, 0, 6.3); ctx.fill();
+    if (S.layers.labels && (CAM.z > 1.4 || S.hl)) chip(p[0], p[1] - 22, i.label, col);
+    hits.push({ x: p[0], y: p[1], r: 14, id: i.id, label: i.label + " · " + i.id, kind: "inc", wx: i.x, wy: i.y });
+  });
+}
+function drawSensors(time) {
+  const street = S.scale === "Street";
+  SENSORS.forEach(s => {
+    const p0 = Pw(s.x, s.y, 0), p1 = Pw(s.x, s.y, street ? 26 : 14);
+    const col = s.status === "trusted" ? "#4f7cff" : s.status === "distrusted" ? "#ff5a63" : "#8b8b9c";
+    const isSel = S.sel === s.id && (street || S.tab === "Monitoring" && S.domain === "sensors");
+    ctx.strokeStyle = col + "aa"; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]); ctx.stroke();
+    const r = isSel ? 8 : street ? 6 : 4.2;
+    ctx.save(); ctx.shadowColor = col; ctx.shadowBlur = isSel ? 16 : 8; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(p1[0], p1[1], r, 0, 6.3); ctx.fill(); ctx.restore();
+    ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(p1[0], p1[1], r * .38, 0, 6.3); ctx.fill();
+    if (isSel) chip(p1[0], p1[1] - 20, s.id, col);
+    else if (street && S.layers.labels && CAM.z > 2.4) { ctx.fillStyle = S.theme === "morning" ? "#2a3250" : "#aab"; ctx.font = "9.5px system-ui"; ctx.textAlign = "center"; ctx.fillText(s.id, p1[0], p1[1] - 11); }
+    hits.push({ x: p1[0], y: p1[1], r: 11, id: s.id, label: `${s.id} · ${TYPE_NAME[s.type]} · ${s.status}`, kind: "sensor" });
+  });
+}
+function drawPOILabels() {
+  if (S.scale === "City" && !RM.on) { ZONES.slice(0, 3).forEach(z => { const p = Pw(z.x, z.y, 0); ctx.fillStyle = S.theme === "morning" ? "#2a3250cc" : "#ffffff44"; ctx.font = "11px system-ui"; ctx.textAlign = "center"; ctx.fillText(z.name.toUpperCase(), p[0], p[1] - 70 * CAM.z * .3); }); }
+  Object.values(STATIONS).forEach(s => { if (CAM.z < 1.3) return; const p = Pw(s.x, s.y, 14); ctx.save(); ctx.shadowColor = S.theme === "morning" ? "#fffc" : "#000a"; ctx.shadowBlur = 4; ctx.fillStyle = s.col; ctx.font = "10px system-ui"; ctx.textAlign = "center"; ctx.fillText(s.name, p[0], p[1] - 4); ctx.restore(); });
+}
+/* ----- Building scene ----- */
+function drawBuildingScene(time) {
+  const g = ctx; hits.length = 0;
+  g.fillStyle = "#08080c"; g.fillRect(0, 0, W, H);
+  // faint city context
+  const gr = g.createRadialGradient(W / 2, H / 2, 40, W / 2, H / 2, W * .6); gr.addColorStop(0, "#14141e"); gr.addColorStop(1, "#08080c"); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  const T = 3;
+  // slab
+  const slabH = -6;
+  poly(g, [P(-6, -6, 0), P(156, -6, 0), P(156, 111, 0), P(-6, 111, 0)], "#15151f");
+  poly(g, [P(-6, 111, 0), P(156, 111, 0), P(156, 111, slabH), P(-6, 111, slabH)], "#0e0e16"); poly(g, [P(156, -6, 0), P(156, 111, 0), P(156, 111, slabH), P(156, -6, slabH)], "#12121b");
+  // floors
+  ROOMS.forEach(r => {
+    const bulb = BULBS.filter(b => b.rid === r.id), lv = bulb.length ? bulb.reduce((a, b) => a + b.v, 0) / bulb.length : .5;
+    const st = roomStatus(r), selR = S.bsel === "room:" + r.id;
+    const base = 30 + lv * 26;
+    poly(g, [P(r.x + 1, r.y + 1, .2), P(r.x + r.w - 1, r.y + 1, .2), P(r.x + r.w - 1, r.y + r.h - 1, .2), P(r.x + 1, r.y + r.h - 1, .2)], `rgb(${base},${base},${base + 18})`, selR ? "#fff" : null);
+    if (st.bad) { poly(g, [P(r.x + 1, r.y + 1, .3), P(r.x + r.w - 1, r.y + 1, .3), P(r.x + r.w - 1, r.y + r.h - 1, .3), P(r.x + 1, r.y + r.h - 1, .3)], `rgba(255,70,80,${.16 + .08 * Math.sin(time * 4)})`); }
+    if (r.cleaning && !st.bad) poly(g, [P(r.x + 1, r.y + 1, .3), P(r.x + r.w - 1, r.y + 1, .3), P(r.x + r.w - 1, r.y + r.h - 1, .3), P(r.x + 1, r.y + r.h - 1, .3)], "rgba(255,184,77,.08)");
+    const hy = P(r.x + r.w / 2, r.y + r.h / 2, 1);
+    g.fillStyle = "#ffffff55"; g.font = "9.5px system-ui"; g.textAlign = "center"; if (r.id !== "hall") g.fillText(r.name, hy[0], hy[1] + 22 * BCAM.z * .25);
+  });
+  // furniture (deterministic)
+  const fr = rng(S.floor * 11 + 5);
+  ROOMS.forEach(r => { if (r.id === "hall") return; const n = 3 + Math.floor(fr() * 3); for (let i = 0; i < n; i++) { const w = 5 + fr() * 8, d = 4 + fr() * 6, x = r.x + 3 + fr() * (r.w - w - 6), y = r.y + 3 + fr() * (r.h - d - 6); box(x, y, w, d, 3 + fr() * 5, "#4a4a62", "#2a2a3a", "#34344a", null); } });
+  // walls (low, so we see inside)
+  const wallC = ["#2d2d42", "#1d1d2c", "#252538"];
+  const wall = (x0, y0, x1, y1) => { const h = 9, a = P(x0, y0, 0), b = P(x1, y1, 0), c = P(x1, y1, h), d = P(x0, y0, h); poly(g, [a, b, c, d], "#22223255", "rgba(150,150,220,.18)"); };
+  wall(0, 0, 150, 0); wall(150, 0, 150, 105); wall(0, 0, 0, 105);
+  ROOMS.forEach(r => { if (r.id === "hall") return; });
+  [[60, 0, 60, 50], [105, 0, 105, 50], [0, 50, 150, 50], [0, 60, 150, 60], [50, 60, 50, 105], [90, 60, 90, 105]].forEach(w => { const h = 9, a = P(w[0], w[1], 0), b = P(w[2], w[3], 0), c = P(w[2], w[3], h), d = P(w[0], w[1], h); poly(g, [a, b, c, d], "#2a2a3d88", "rgba(150,150,220,.25)"); });
+  wall(0, 105, 150, 105);
+  // cameras
+  CAMS.forEach(c => { const p = P(c.x, c.y, 10); g.fillStyle = "#1c1c26"; g.strokeStyle = "#fff6"; g.beginPath(); g.arc(p[0], p[1], 8, 0, 6.3); g.fill(); g.stroke(); g.fillStyle = "#ddd"; g.fillRect(p[0] - 3.5, p[1] - 2, 5, 4); g.beginPath(); g.moveTo(p[0] + 1.5, p[1]); g.lineTo(p[0] + 4.5, p[1] - 2.2); g.lineTo(p[0] + 4.5, p[1] + 2.2); g.fill(); hits.push({ x: p[0], y: p[1], r: 10, id: c.n, label: c.n + " · " + roomOf(c.rid).name, kind: "cam" }); });
+  // people and assets
+  const D = PEOPLE.map(p => ({ k: p.x + p.y, p }));
+  D.sort((a, b) => a.k - b.k).forEach(({ p }) => {
+    const lo = P(p.x, p.y, 0), hi = P(p.x, p.y, 13);
+    if (p.type === "Asset") { g.fillStyle = "#4a4a5e"; g.fillRect(lo[0] - 3, lo[1] - 6, 6, 6); return; }
+    const col = p.alert ? "#ff5a63" : p.grp === "Staff" ? "#6c7cff" : p.grp === "Patient" ? "#e9e9f0" : "#8b8b9c";
+    // pad
+    g.fillStyle = col + "55"; g.beginPath(); g.ellipse(lo[0], lo[1], 5, 2.6, 0, 0, 6.3); g.fill();
+    if (p.alert) { for (let k = 0; k < 3; k++) { const t = ((time * .7 + k / 3) % 1); g.strokeStyle = `rgba(255,90,99,${1 - t})`; g.beginPath(); g.ellipse(lo[0], lo[1], 6 + t * 30, (6 + t * 30) * .5, 0, 0, 6.3); g.stroke(); } }
+    const sel = S.bsel === p.id, rr = sel ? 11.5 : 9;
+    g.strokeStyle = "#ffffff22"; g.beginPath(); g.moveTo(lo[0], lo[1]); g.lineTo(hi[0], hi[1] + rr); g.stroke();
+    g.fillStyle = p.bg; g.beginPath(); g.arc(hi[0], hi[1], rr, 0, 6.3); g.fill(); g.lineWidth = sel ? 2.5 : 1.6; g.strokeStyle = sel ? "#fff" : col; g.stroke(); g.lineWidth = 1;
+    g.fillStyle = "#fff"; g.font = "bold 7.5px system-ui"; g.textAlign = "center"; g.fillText(p.ini, hi[0], hi[1] + 2.6);
+    hits.push({ x: hi[0], y: hi[1], r: rr + 2, id: p.id, label: `${p.name} · ${p.type} · ${p.room}`, kind: "person" });
+  });
+  if (S.alarm) { const r = roomOf("mri"), p = P(r.x + r.w / 2, r.y + r.h / 2, 14); chip(p[0], p[1] - 14, "Smoke alarm", "#ff5a63"); }
+  drawMini();
+}
+function drawMini() {
+  const g = mctx, w = mini.width, h = mini.height; g.clearRect(0, 0, w, h); g.fillStyle = "#0a0a10"; g.fillRect(0, 0, w, h);
+  const sx = (w - 20 * DPR) / 150, sy = (h - 14 * DPR) / 105;
+  const X = x => 10 * DPR + x * sx, Y = y => 7 * DPR + y * sy;
+  g.strokeStyle = "#ffffff30"; g.lineWidth = DPR; ROOMS.forEach(r => g.strokeRect(X(r.x), Y(r.y), r.w * sx, r.h * sy));
+  PEOPLE.forEach(p => { if (p.type === "Asset") return; g.fillStyle = p.alert ? "#ff5a63" : "#4f7cff"; g.beginPath(); g.arc(X(p.x), Y(p.y), 2.1 * DPR, 0, 6.3); g.fill(); });
+}
+
+/* frame loop */
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now; const time = now / 1000;
+  // camera easing
+  const e = 1 - Math.pow(.0015, dt);
+  CAM.x = lerp(CAM.x, CAM.tx, e); CAM.y = lerp(CAM.y, CAM.ty, e); CAM.z = lerp(CAM.z, CAM.tz, e); CAM.t2d = lerp(CAM.t2d, CAM.tt2d, e * 1.4);
+  CAM.az = lerp(CAM.az, CAM.taz, e); CAM.pol = lerp(CAM.pol, CAM.tpol, e);
+  if (RM.on) { rmClampCam(CAM); CAM.tz = clamp(CAM.tz, RM_ZOOM[0], RM_ZOOM[1]); }
+  BCAM.x = lerp(BCAM.x, BCAM.tx, e); BCAM.y = lerp(BCAM.y, BCAM.ty, e); BCAM.z = lerp(BCAM.z, BCAM.tz, e);
+  if (!S.paused) { const sdt = dt * S.speed; SIMMS += sdt * 1000 * CLOCKRATE; simStep(sdt); if (typeof czStep === "function") czStep(sdt); TICKACC += sdt; let n = 0; while (TICKACC >= 1 && n++ < 8) { TICKACC -= 1; tick(); } }
+  { const t = simNow(), hr = t.getHours() + t.getMinutes() / 60, want = hr >= 6.5 && hr < 18.5 ? "morning" : "night"; if (want !== S.theme) { S.theme = want; renderChrome(); } }
+  if (RM.walk && RM.walk.on) rmWalkStep(dt);
+  rmFeedStep(dt, time);
+  drawNow(time);
+  requestAnimationFrame(frame);
+}
+function drawNow(time) {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const bld = S.scale === "Building"; if (GL.canvas && GL.canvas.dataset.on !== String(!bld)) { GL.canvas.dataset.on = String(!bld); GL.canvas.style.display = bld ? "none" : "block"; }
+  if (bld) drawBuildingScene(time); else { if (GL.ready) updateGL(time); drawOverlay(time); }
+}
+
+/* ==========================================================================
+   9. Actions and interactions
+   ========================================================================== */
+let toastT;
+function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("on"), 2600); }
+function pushLog(who, act, txt, trust, ok = true) { if (typeof connFromLog === "function") connFromLog(who, act, txt, trust, ok); S.logs.unshift({ t: new Date(), who, act, txt, trust, ok }); if (S.logs.length > 40) S.logs.pop(); const el = $("#logs"); if (el) el.innerHTML = S.logs.map(LogItem).join(""); }
+function renderPanelsKeepFocus() { const a = document.activeElement; if (a && a.matches("input")) return; render(); }
+function flyTo(x, y, z) { const w = Wp(x, y); CAM.tx = w[0]; CAM.ty = w[1]; if (z) CAM.tz = z; }
+function setScale(sc) {
+  S.scale = sc;
+  if (sc === "Street") S.domain = "sensors"; else if (S.domain === "sensors") S.domain = "traffic";
+  { const c = scaleCam(sc); CAM.tx = c.x; CAM.ty = c.y; CAM.tz = c.z; }
+  render();
+}
+function doDispatch(stKey, incId) {
+  const inc = S.incidents.find(i => i.id === incId); if (!inc) { toast("That incident is already resolved"); return; }
+  const u = S.units.find(x => x.st === stKey);
+  if (u.state !== "idle") { toast(`${u.id} is busy (${u.state})`); pushLog("City Brain", "dispatch_unit", `${u.id} rejected: no_unit_available`, "verdict-000" + (413 + S.logs.length), false); return; }
+  u.state = "en_route"; u.inc = inc.id; u.path = routeTo(u, inc.x, inc.y);
+  pushLog("Operator", "dispatch_unit", `${u.id} (${u.type}) to ${inc.id}`, "verdict-000" + (413 + S.logs.length));
+  toast(`${u.id} dispatched to ${inc.label}`); render();
+}
+const A = {
+  scale(el) { setScale(el.dataset.v); },
+  domain(el) { S.tab = "Monitoring"; S.domain = el.dataset.v; const d = S.domain; if (d === "sensors") setScale("Street"); else if (S.scale === "Street") setScale("District"); else render(); },
+  collapse() { S.collapsed = !S.collapsed; render(); },
+  sev(el) { S.sevFilter = S.sevFilter === el.dataset.v ? null : el.dataset.v; render(); },
+  alertSel(el, e) { if (e.target.closest("button")) return; const a = S.alerts.find(a => a.id === el.dataset.id); S.hl = S.hl === a.id ? null : a.id; { const inc = S.incidents.find(i => Math.hypot(i.x - a.x, i.y - a.y) < 14); if (inc) S.dispatch.incident = inc.id; } if (S.hl && S.scale !== "Building") flyTo(a.x, a.y, Math.max(CAM.tz, 2.2)); render(); },
+  flyto(el) { flyTo(+el.dataset.x, +el.dataset.y, Math.max(CAM.tz, 2.4)); },
+  ack(el) { const a = S.alerts.find(a => a.id === el.dataset.id); a.ack = !a.ack; render(); },
+  quickDispatch(el) { const al = S.alerts.find(a => a.id === el.dataset.id); const inc = S.incidents.find(i => Math.hypot(i.x - al.x, i.y - al.y) < 14); if (!inc) { toast("Incident already resolved"); return; } doDispatch(el.dataset.st, inc.id); if (el.dataset.rec) dismiss(el.dataset.rec); },
+  dispatch() { doDispatch(S.dispatch.station, S.dispatch.incident); },
+  recall(el) { const u = S.units.find(u => u.id === el.dataset.id), st = STATIONS[u.st]; u.state = "returning"; u.path = [[u.x, 185], [st.x, 185], [st.x, st.y]]; pushLog("Operator", "recall_unit", u.id + " recalled", "manual"); render(); },
+  pump(el) { setPump(el.dataset.id, !S.pumps[el.dataset.id]); },
+  pumpOn(el) { setPump(el.dataset.id, true); if (el.dataset.rec) dismiss(el.dataset.rec); },
+  toggleBarrier(el) { S.barrier = !S.barrier; pushLog("Operator", "set_barrier_state", "Eastbound lane " + (S.barrier ? "closed" : "reopened"), "manual"); toast(S.barrier ? "Barrier closed, traffic will queue" : "Barrier lifted"); if (el && el.dataset.rec) dismiss(el.dataset.rec); render(); },
+  broadcast() { const b = S.broadcast; pushLog("Operator", "broadcast_alert", `${b.channel} to ${b.zone}: ${b.msg}`, "manual"); toast("Broadcast sent on " + b.channel); },
+  quarantine(el) { const s = SENSORS.find(s => s.id === el.dataset.id); s.status = "quarantined"; S.verdicts.quarantined++; pushLog("Guardian", "isolate_sensor", s.id + " isolated", "containment-00" + (32 + S.logs.length)); toast(s.id + " quarantined"); render(); },
+  clearq(el) { const s = SENSORS.find(s => s.id === el.dataset.id); s.status = "trusted"; pushLog("Guardian", "clear_quarantine", s.id + " cleared", "containment-00" + (32 + S.logs.length)); render(); },
+  quarantineToggle(el) { const s = SENSORS.find(s => s.id === el.dataset.id); s.status = s.status === "quarantined" ? "trusted" : "quarantined"; pushLog("Guardian", s.status === "quarantined" ? "isolate_sensor" : "clear_quarantine", s.id, "manual"); render(); },
+  fault(el) { const s = SENSORS.find(s => s.id === el.dataset.id); s.fault = el.dataset.v === "clear" ? null : el.dataset.v; if (s.fault) { s.status = "distrusted"; S.verdicts.distrusted++; toast(`Fault ${s.fault} injected, the Guardian distrusts ${s.id}`); } else s.status = "trusted"; render(); },
+  selSensor(el) { S.sel = el.dataset.id || null; S.selTab = "Overview"; const s = SENSORS.find(s => s.id === S.sel); if (s) flyTo(s.x, s.y); if (S.scale !== "Street") setScale("Street"); else render(); },
+  selTab(el) { S.selTab = el.dataset.v; render(); },
+  noop() { },
+  export() { toast("Prototype: CSV export would download here"); },
+  dismiss(el) { dismiss(el.dataset.id); },
+  zoom(el) { const d = +el.dataset.v; if (S.scale === "Building") BCAM.tz = clamp(BCAM.tz * (d > 0 ? 1.25 : .8), 2, 9); else CAM.tz = clamp(CAM.tz * (d > 0 ? 1.25 : .8), RM.on ? RM_ZOOM[0] : .7, RM.on ? RM_ZOOM[1] : 6); },
+  theme() { S.theme = S.theme === "night" ? "morning" : "night"; renderChrome(); tick(); toast(S.theme === "night" ? "Night view" : "Morning view"); },
+  rot(el) { CAM.taz += +el.dataset.v * Math.PI / 4; },
+  reset() { if (S.scale === "Building") { BCAM.tx = 75; BCAM.ty = 52; BCAM.tz = 3.4; } else { CAM.taz = Math.PI / 4; CAM.tpol = .95; const c = scaleCam(S.scale); CAM.tx = c.x; CAM.ty = c.y; CAM.tz = c.z; } },
+  walk() { rmWalkToggle(); },
+  t2d() { S.t2d = !S.t2d; CAM.tt2d = S.t2d ? 1 : 0; if (RM.on && S.scale === "City") CAM.tz = scaleCam("City").z; render(); },
+  layersToggle() { S.layersOpen = !S.layersOpen; render(); },
+  layer(el) { S.layers[el.dataset.v] = !S.layers[el.dataset.v]; renderLayers(); if (el.dataset.v === "real") setRealMap(S.layers.real); },
+  mapSource() { S.layers.real = !S.layers.real; setRealMap(S.layers.real); },
+  pcardClose() { rmClosePicked(); },
+  live() { S.cursorHour = null; render(); },
+  floor(el) { S.floor = +el.dataset.v; buildFloor(S.floor); S.bsel = null; toast("Floor " + S.floor + "F"); render(); },
+  selPerson(el) { const p = PEOPLE.find(p => p.id === el.dataset.id); S.bsel = S.bsel === p.id ? null : p.id; if (S.bsel) { BCAM.tx = p.x; BCAM.ty = p.y; BCAM.tz = 6; } else A.reset(); renderKeepSearch(); },
+  selRoom(el) { const r = roomOf(el.dataset.id); S.bsel = "room:" + r.id; BCAM.tx = r.x + r.w / 2; BCAM.ty = r.y + r.h / 2; BCAM.tz = 6; },
+  acPower(el) { const a = ACS[+el.dataset.id]; a.on = !a.on; render(); },
+  acMode(el) { ACS[+el.dataset.id].m = el.dataset.v; render(); },
+};
+function renderKeepSearch() { const keepOcc = $("[data-input=occQ]"); const v = keepOcc ? keepOcc.value : ""; render(); }
+function dismiss(id) { (S.dismissed = S.dismissed || []).push(id); render(); }
+function setPump(k, on) { S.pumps[k] = on; const s = SENSORS.find(s => s.id === "wl-" + k); s.m.pump_on = on; pushLog("Operator", "set_pump_state", `Pump ${k} ${on ? "on" : "off"}`, "manual"); toast(`Pump ${k} ${on ? "started, the drain will empty" : "stopped"}`); render(); }
+document.addEventListener("click", e => {
+  const el = e.target.closest("[data-act]"); if (el) { const f = A[el.dataset.act]; if (f) f(el, e); return; }
+});
+document.addEventListener("input", e => {
+  const t = e.target;
+  if (t.dataset.input === "occQ") { S.occQ = t.value; $("#occrows").innerHTML = PEOPLE.filter(p => !S.occQ || (p.name + p.type + p.room).toLowerCase().includes(S.occQ.toLowerCase())).map(Occupant).join("") || `<tr><td class="mut" colspan="3">No match</td></tr>`; }
+  else if (t.dataset.input === "roomQ") { S.roomQ = t.value; const pos = t.selectionStart; render(); const n = $("[data-input=roomQ]"); n.focus(); n.setSelectionRange(pos, pos); }
+  else if (t.dataset.input === "bMsg") S.broadcast.msg = t.value;
+  else if (t.dataset.range === "forecast") { S.forecastH = +t.value; const keep = t.value; render(); }
+});
+document.addEventListener("change", e => {
+  const t = e.target, k = t.dataset.sel; if (!k) return;
+  if (k === "sort") { S.sortBy = t.value; render(); } else if (k === "area") { S.area = t.value; render(); }
+  else if (k === "dInc") S.dispatch.incident = t.value; else if (k === "dSt") S.dispatch.station = t.value;
+  else if (k === "bZone") S.broadcast.zone = t.value; else if (k === "bCh") S.broadcast.channel = t.value;
+  else if (k === "interval") { const s = SENSORS.find(s => s.id === S.sel); s.interval = +t.value; toast(`${s.id} now reports every ${t.value} s`); }
+});
+/* dot sliders */
+let dragSlider = null;
+function sliderVal(el, e) { const r = el.getBoundingClientRect(); return clamp((e.clientX - r.left - 6) / (r.width - 12), 0, 1); }
+function applySlider(el, v) {
+  const n = +el.dataset.n, id = +el.dataset.id; v = Math.round(v * (n - 1)) / (n - 1); el.dataset.val = v; el.innerHTML = dotsInner(v, n);
+  if (el.dataset.slider === "bulb") { BULBS[id].v = v; const t = $(`[data-bind=bv${id}]`); if (t) t.textContent = Math.round(v * 100) + "%"; }
+  else { const a = ACS[id]; a.t = Math.round(16 + v * 14); const t = $(`[data-bind=at${id}]`); if (t) t.textContent = a.on ? a.t + " °C" : "--"; }
+}
+document.addEventListener("pointerdown", e => { const s = e.target.closest("[data-slider]"); if (!s) return; dragSlider = s; s.setPointerCapture(e.pointerId); applySlider(s, sliderVal(s, e)); });
+document.addEventListener("pointermove", e => { if (dragSlider) applySlider(dragSlider, sliderVal(dragSlider, e)); });
+document.addEventListener("pointerup", () => { if (dragSlider) { const id = dragSlider.dataset.slider === "bulb" ? null : null; dragSlider = null; render(); } });
+/* timeline scrub */
+document.addEventListener("pointerdown", e => { const t = e.target.closest("[data-timeline]"); if (!t) return; const r = t.getBoundingClientRect(); S.cursorHour = clamp(((e.clientX - r.left) / r.width * 100 - 4) / 92, 0, .96); render(); toast("Replay mode (prototype): panels would show recorded data"); });
+/* map interaction */
+let drag = null;
+cv.addEventListener("contextmenu", e => e.preventDefault());
+cv.addEventListener("pointerdown", e => { drag = { x: e.clientX, y: e.clientY, moved: false, rot: e.button === 2 || e.shiftKey }; cv.setPointerCapture(e.pointerId); });
+cv.addEventListener("pointermove", e => {
+  const r = cv.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+  if (drag) {
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
+    if (drag.moved && drag.rot && S.scale !== "Building") { CAM.az = CAM.taz = CAM.az - dx * .006; CAM.pol = CAM.tpol = clamp(CAM.pol - dy * .004, .25, 1.45); drag.x = e.clientX; drag.y = e.clientY; }
+    else if (drag.moved) { cv.classList.add("drag"); const a = unP(mx - dx, my - dy), b = unP(mx, my), c = active(); c.tx += a[0] - b[0]; c.ty += a[1] - b[1]; c.x = c.tx; c.y = c.ty; drag.x = e.clientX; drag.y = e.clientY; }
+  }
+  const h = hits.slice().reverse().find(h => Math.hypot(h.x - mx, h.y - my) < h.r);
+  let tipTxt = h && !drag?.moved ? h.label : null;
+  if (RM.on && !h && !(drag && drag.moved)) { RM.hover = rmPick(mx, my); if (RM.hover) tipTxt = rmLabel(RM.hover); } else RM.hover = null;
+  const tip = $("#tip"); if (tipTxt) { tip.classList.remove("hidden"); tip.textContent = tipTxt; tip.style.left = mx + "px"; tip.style.top = my + "px"; cv.style.cursor = "pointer"; } else { tip.classList.add("hidden"); cv.style.cursor = ""; }
+});
+cv.addEventListener("pointerup", e => {
+  const moved = drag && drag.moved, wasRot = drag && drag.rot; drag = null; cv.classList.remove("drag"); if (moved || wasRot) return;
+  const r = cv.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+  const h = hits.slice().reverse().find(h => Math.hypot(h.x - mx, h.y - my) < h.r); if (!h) { if (RM.on) rmClick(mx, my); return; }
+  if (h.kind === "sensor") { S.sel = h.id; S.selTab = "Overview"; if (S.scale !== "Street") setScale("Street"); else render(); }
+  else if (h.kind === "inc") { const al = S.alerts.find(a => Math.hypot(a.x - h.wx, a.y - h.wy) < 14); if (al) { S.hl = al.id; render(); const n = $(`[data-id="${al.id}"]`); if (n) n.scrollIntoView({ block: "center", behavior: "smooth" }); } }
+  else if (h.kind === "person") { A.selPerson({ dataset: { id: h.id } }); }
+  else if (h.kind === "bld") { toast("Building B-03 (simulated fire)"); }
+  else if (h.kind === "cz") { S.czSel = S.czSel === h.id ? null : h.id; render(); }
+});
+cv.addEventListener("wheel", e => { e.preventDefault(); const f = e.deltaY < 0 ? 1.12 : .9; if (S.scale === "Building") BCAM.tz = clamp(BCAM.tz * f, 2, 9); else CAM.tz = clamp(CAM.tz * f, RM.on ? RM_ZOOM[0] : .7, RM.on ? RM_ZOOM[1] : 6); }, { passive: false });
+/* header popovers */
+A.paused = () => { S.paused = !S.paused; toast(S.paused ? "Simulation paused" : "Simulation running"); renderChrome(); };
+A.speed = el => { S.speed = +el.dataset.v; S.paused = false; renderChrome(); toast("Simulation speed " + S.speed + "×"); };
+A.globe = () => { if (window.Globe) Globe.show(); };
+document.addEventListener("mouseover", e => { const el = e.target.closest ? e.target.closest("[data-act]") : null; const pv = el && previewTarget(el); if (pv) S.preview = pv; else if (S.preview) S.preview = null; });
+document.addEventListener("keydown", e => { if (e.key === "Escape") { S.layersOpen = false; S.sel = S.scale === "Street" ? S.sel : S.sel; render(); } });
+
+/* ==========================================================================
+   10. Live ticker (1 Hz): update data and only the bound text and charts
+   ========================================================================== */
+function tick() {
+  const r = Math.random;
+  S.congHist[S.congHist.length - 1] = S.congestion;
+  SENSORS.forEach(s => {
+    s.seq++; s.uptime += 1;
+    if (s.fault === "freeze") return;
+    const m = s.m, spike = s.fault === "spike" ? 3 : 1;
+    if (s.type === "traffic_camera" && s.id !== "cam-b07") { const base = s.id === "cam-n2" || s.id === "cam-zone-02" ? S.congestion : s.m.congestion_score; m.congestion_score = clamp(lerp(m.congestion_score, (s.id === "cam-n2" ? S.congestion * .9 : s.id === "cam-zone-02" ? S.congestion : m.congestion_score) + (r() - .5) * .08, .3), 0, 1) * (spike > 1 ? 1.3 : 1); m.vehicle_count = Math.round(8 + m.congestion_score * 40); m.avg_speed_kmh = Math.round(48 - m.congestion_score * 40); }
+    if (s.type === "air_quality") m.aqi = clamp(m.aqi + (r() - .5) * 3 * spike, 20, 150);
+    if (s.type === "rainfall") m.mm_per_hr = clamp(m.mm_per_hr + (r() - .5) * 1.2 + (m.mm_per_hr < 18 ? .08 : 0), 0, 40);
+    if (s.type === "water_level") { const k = s.id.replace("wl-", ""); const rain = SENSORS.find(x => x.type === "rainfall").m.mm_per_hr; m.level_m = clamp(m.level_m + (S.pumps[k] ? -.012 : rain * .00045) + (r() - .5) * .004, 0, 1.2); m.road_depth_m = Math.max(0, (m.level_m - .5) * .9); }
+    if (s.type === "building_fire") { m.temp_c = FIRE_B.fire ? clamp(m.temp_c + (r() - .45) * 2, 60, 120) : Math.max(22, m.temp_c - 3); m.smoke_detected = FIRE_B.fire; m.co2_ppm = FIRE_B.fire ? 1800 + r() * 80 : 450; }
+    s.hist.push(clamp(KEYM[s.type][2] === undefined ? .5 : (s.type === "air_quality" ? m.aqi / 150 : s.type === "water_level" ? m.level_m / 1.2 : s.type === "rainfall" ? m.mm_per_hr / 40 : s.type === "building_fire" ? m.temp_c / 120 : m.congestion_score ?? .3), 0, 1)); s.hist.shift();
+  });
+  { const wf = SENSORS.find(s => s.id === "wl-dip-1-2"), d = wf.m.road_depth_m;
+    if (d > .4 && !S.floodCrit) { S.floodCrit = true; S.alerts.unshift(mkAlert("critical", "Flood is spreading at drain 1-2", `Water is ${d.toFixed(2)} m deep on the road and still rising. The street is impassable. Start the pump.`, "zone-dip-1-2", 118, 262, "flood")); const inc = S.incidents.find(i => i.kind === "flood"); if (inc) inc.sev = "critical"; renderPanelsKeepFocus(); renderChrome(); }
+    if (d < .05 && S.floodCrit) { S.floodCrit = false; const inc = S.incidents.find(i => i.kind === "flood"); if (inc) inc.sev = "warning"; } }
+  const w = SENSORS.find(s => s.id === "wl-dip-1-2"); if (w.m.road_depth_m < .02) S.alerts.filter(a => a.kind === "flood" && a.sev !== "normal").forEach(a => { a.sev = "normal"; a.title = "Resolved: " + a.title; });
+  S.aqiHist.push(SENSORS.find(s => s.id === "aq-zone-01").m.aqi); S.aqiHist.shift();
+  S.rainHist.push(SENSORS.find(s => s.type === "rainfall").m.mm_per_hr); S.rainHist.shift();
+  { const cs = camStats(), k = S.link; S.vehHist.push(cs.veh); S.vehHist.shift(); S.spdHist.push(cs.spd); S.spdHist.shift(); S.congHist.push(S.congestion); S.congHist.shift();
+    k.sent += 3; k.acked += 3; k.wsEvents += r() < .6 ? 1 : 0; k.cursor += 3; k.lag = Math.floor(r() * 6); k.evOk += r() < .5 ? 1 : 0; }
+  if (typeof connTick === "function") connTick();
+  S.verdicts.trusted += Math.floor(r() * 4);
+  const set = (k, v) => $$(`[data-bind="${k}"]`).forEach(n => { const t = [...n.childNodes].find(c => c.nodeType === 3); if (t) t.nodeValue = v; else n.textContent = v; });
+  const t = trafficStats(), cong = Math.round(S.congestion * 100);
+  set("cong", cong); set("closures", t.closures); set("acc", t.acc); set("delay", t.delay);
+  SENSORS.forEach(s => { const km = KEYM[s.type]; set("sc-" + s.id, km[2](s.m[km[0]])); });
+  const sel = SENSORS.find(s => s.id === S.sel);
+  if (sel) { Object.entries(sel.m).forEach(([k, v]) => set("m-" + k, typeof v === "number" ? (Math.abs(v) < 5 && v % 1 ? v.toFixed(2) : Math.round(v * 10) / 10) : v)); set("seq", sel.seq); set("uptime", `${Math.floor(sel.uptime / 3600)}h ${pad(Math.floor(sel.uptime % 3600 / 60))}m`); const km = KEYM[sel.type]; set("hero", km[2](sel.m[km[0]])); const ch = $('[data-chart="sensHist"]'); if (ch) ch.innerHTML = stepChart(sel.hist); }
+  const cn = $('[data-chart="congNow"]'); if (cn) cn.innerHTML = lineChart(S.congHist, { h: 82, cur: .96 }) + `<div class="axis"><span>Earlier</span><span>Now</span></div>`;
+  const co = $('[data-chart="congOv"]'); if (co) co.innerHTML = lineChart(S.congHist, { h: 90, cur: .96 });
+  const aq = $('[data-chart="aqiC"]'); if (aq) aq.innerHTML = lineChart(S.aqiHist, { grad: false, color: "#4ade80", max: 100, h: 80 });
+  const rc = $('[data-chart="rainC"]'); if (rc) rc.innerHTML = barChart(S.rainHist.slice(-14), { h: 80, color: "#4f9cff" });
+  const vc = $('[data-chart="vehC"]'); if (vc) vc.innerHTML = lineChart(S.vehHist, { grad: false, color: "#40c9d9", h: 80, max: 160 });
+  const sc = $('[data-chart="spdC"]'); if (sc) sc.innerHTML = lineChart(S.spdHist, { grad: false, color: "#ffb84d", h: 80, max: 60 });
+  const cb = $('[data-chart="camB"]'); if (cb) cb.innerHTML = camBars();
+  const lg = $('[data-chart="linkG"]'); if (lg) lg.innerHTML = guardianLink();
+  const lb = $('[data-chart="linkB"]'); if (lb) lb.innerHTML = brainLink();
+  set("vehN", Math.round(camStats().veh)); set("spdN", Math.round(camStats().spd));
+  if (typeof connRefresh === "function") connRefresh();
+  set("aqi", Math.round(SENSORS.find(s => s.id === "aq-zone-01").m.aqi)); set("rain", SENSORS.find(s => s.type === "rainfall").m.mm_per_hr.toFixed(1));
+  ["wl-dip-1-2", "wl-dip-2-3"].forEach(id => { const s = SENSORS.find(x => x.id === id); set("lv-" + id, s.m.level_m.toFixed(2) + " m"); set("rd-" + id, s.m.road_depth_m.toFixed(2)); $$(`[data-bind-w="lv-${id}"]`).forEach(n => { n.style.width = clamp(s.m.level_m / 1.2 * 100, 0, 100) + "%"; n.style.background = s.m.level_m > .5 ? "var(--red)" : "var(--acc)"; }); });
+  S.units.forEach(u => set("eta-" + u.id, Math.ceil(u.eta)));
+  set("vt", S.verdicts.trusted);
+  { const t = simNow(), h = t.getHours(), c12 = `${h % 12 || 12}:${pad(t.getMinutes())} ${h < 12 ? "AM" : "PM"}`; const rn = SENSORS.find(x => x.type === "rainfall").m.mm_per_hr, wi = rn > 2 ? ["rain", "#6aa8ff", "Rain, " + rn.toFixed(0) + " mm/h"] : S.theme === "morning" ? ["sun", "#ffb84d", "Clear"] : ["cloud", "#9aa8ff", "Cloudy"]; $("#wx").innerHTML = `${ic(wi[0], 16, wi[1])} <span>${c12}</span>`; $("#wx").title = "Weather: " + wi[2] + ". The clock is simulated"; }
+  // rare new alert for life
+  if (Math.random() < .03 && S.alerts.length < 14) { const pick = [["normal", "Traffic flow back to normal", "Speed on the eastbound lane recovered.", "zone-03", 330, 177, "traffic"], ["warning", "Air quality drifting up", "AQI rising in zone-01 for 10 minutes.", "zone-01", 150, 120, "air"]][Math.floor(Math.random() * 2)]; S.alerts.unshift(mkAlert(...pick)); renderPanelsKeepFocus(); renderChrome(); }
+}
+
+/* ==========================================================================
+   11. Boot
+   ========================================================================== */
+(function(){ // deep link for testing: #Tab/domain/Scale
+  const h = decodeURIComponent(location.hash.slice(1)).split("/");
+  if (h[0] && TABS.includes(h[0])) S.tab = h[0];
+  if (h[1]) S.domain = h[1];
+  if (h[3] === "morning" || h[3] === "night") { S.theme = h[3]; SIMBASE = h[3] === "morning" ? 7 * 60 + 45 : 23 * 60; }
+  if (h[4] === "real") S.layers.real = true;
+  if (h[2] && SCALES.includes(h[2])) { S.scale = h[2]; { const c = SCALE_CAM[h[2]]; Object.assign(CAM, { x: c.x, y: c.y, z: c.z, tx: c.x, ty: c.y, tz: c.z }); } }
+})();
+initGL(); resize(); render(); tick(); if (S.layers.real) setRealMap(true); requestAnimationFrame(frame);
+new ResizeObserver(resize).observe(cv);
+</script>
+<script src="data/land.js"></script>
+<script src="citizens.js"></script>
+<script src="brain.js"></script>
+<script src="connection.js"></script>
+<script src="data/youtube.js"></script>
+<script src="profiles.js"></script>
+<script src="globe.js"></script>
+</body>
+</html>
