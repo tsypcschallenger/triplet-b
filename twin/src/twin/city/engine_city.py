@@ -96,18 +96,19 @@ class EngineCity:
     def load_world(self, world: WorldSpec, scenario: str | None = None, seed: int | None = None) -> None:
         """Run another city from now on (a new run). All or nothing: when the scenario has no place in the new
         city (world/anchors.py) this raises and the city keeps running the world it had."""
-        old = (self.world, self.zoning, self.scenario_name)
+        old = (self.world, self.zoning, self.scenario_name, self.params)
+        self.params = None   # the new city's own default crowd (world/crowd.py), not the last city's numbers
         self.world = world
         self.zoning = PolygonZoning(world.zones) if world.zones else TwoBlockZoning(world.graph)
         try:
             self.reset(scenario or self.scenario_name, seed)
         except Exception:
-            self.world, self.zoning, self.scenario_name = old
+            self.world, self.zoning, self.scenario_name, self.params = old
             raise
 
     def params_dict(self) -> dict[str, Any]:
-        from twin.world.scenarios import CityParams  # noqa: PLC0415
-        return (self.params or CityParams()).as_dict()
+        from twin.world.scenarios import default_params  # noqa: PLC0415
+        return (self.params or default_params(self.world)).as_dict()
 
     @property
     def sim_time(self) -> float:
@@ -131,6 +132,13 @@ class EngineCity:
             section["geo"] = {"lat": self.world.geo.lat, "lon": self.world.geo.lon, "crs": self.world.geo.crs}
         if self.world.attribution:
             section["attribution"] = self.world.attribution
+        from twin.world.crowd import crowd_for  # noqa: PLC0415
+        crowd = crowd_for(self.world)
+        if crowd:   # a real city's default and largest crowd, and how many residents a pedestrian stands for
+            section["crowd"] = crowd.as_dict()
+        population = (self.world.meta or {}).get("population")
+        if population:   # residents of the window from a population grid: {residents, year, source}
+            section["population"] = population
         if self.world.ground:   # flat areas under the city: [{kind, outline [[x, y]...], name?}]
             section["ground"] = [{"kind": g.kind, "outline": [[round(x, 2), round(y, 2)] for x, y in g.outline],
                                   **({"name": g.name} if g.name else {})} for g in self.world.ground]

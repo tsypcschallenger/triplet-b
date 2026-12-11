@@ -122,6 +122,7 @@ Builds run one at a time, since Nominatim, Overpass and Overture limit how often
 Packages are saved in `TWIN_CITY_DIR` (`cities/` in Docker) and load without the network.
 The staged scenarios find their place in any city (a signalised crosswalk, a left turn across a straight lane, a building near a camera, a drain on a through street).
 `GET /live/map` adds, for a real city, `geo` (`lat`, `lon`, `crs`: where x = 0, y = 0 is), `attribution` (to be shown with the map, as the licences ask) and `world`; each road edge has `oneway`, `highway` and its own `profile`, and each building its `footprint`.
+It also carries `population` (`residents` of the detail window, `year`, `source`: the JRC's GHS-POP grid, read once when the city is built; missing when the grid could not be read) and `crowd` (`cars` and `pedestrians` as the default, `max_cars` and `max_pedestrians`, and with a population `residents` and `residents_per_pedestrian`, how many residents each simulated pedestrian stands for). Both are missing on the two-block map, which keeps its limits of 47 cars and 100 pedestrians. `POST /live/control` with `params` is checked against the city's own `crowd` limits and answers 422 above them.
 
 ## Mocks
 
