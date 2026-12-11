@@ -48,12 +48,10 @@ Fill in and keep current.
 - **A new city cannot be built from the globe in the HTML UI.**
   The Twin builds and loads cities (`POST /cities/builds`), but the page draws the baked Tunis geometry in `real_map.js`, not the Twin's world, so a new city would load and still show Tunis.
   Plan 6.2 needs the React viewer, which draws from the Twin. Left unbuilt on purpose.
-- **Barrier closed for a pedestrian hit.**
-  CIVIS asks for `set_barrier_state` on incidents the Twin does not count as an accident, and the Twin refuses (`no_open_accident_at_incident`).
-  Reproduced on 2026-12-11 on a Tunis T1 run started from the page: the Brain asked for `set_barrier_state` on `inc-0001`, the Guardian allowed it, the Twin answered `rejected no_open_accident_at_incident` and the Brain recorded it as rejected (nothing assumed done).
-  Cause: the Twin closes a street only around an open accident with wrecks (`engine/incident_response.py`, `set_road_state`). In a pedestrian hit the car drives on, so there is none. On the two-block map the same call succeeded, so the plan is right only some of the time.
-  Why the Brain asks: its `collision_control` goal (`brain/src/civis_brain/operations.py`) adds police plus a barrier for any CCTV collision, and a pedestrian hit and a car crash reach it as the same evidence (a `collision` camera anomaly and an emergency call). It cannot tell them apart, so the Twin's refusal is the correct safety net and the Brain records it as rejected.
-  A real fix needs one more signal from the Twin (for example the struck party in the camera anomaly) or the Brain asking the Twin whether the incident has wrecks first; that is a contract change for the layer owners, so it is left as a decision, not patched here.
+- **Barrier closed for a pedestrian hit (fixed 2026-12-11, Twin and Brain).**
+  Reproduced on a Tunis T1 run from the page: the Brain asked for `set_barrier_state`, the Guardian allowed it, and the Twin answered `rejected no_open_accident_at_incident`, because the car drove on and left no wreck (the Twin closes a street only around an open accident, `engine/incident_response.py`).
+  The Brain could not tell a pedestrian hit from a car crash: both reach it as a `collision` camera anomaly plus an emergency call.
+  Fix: `GET /responses` now carries `has_wreck` per incident (additive; the Twin's own knowledge), and the Brain keeps a barrier `deferred` with `WRECK_UNCONFIRMED` until the Twin's feedback says `has_wreck: true`. Missing evidence means blocked, as the Brain's rules say. The Twin's refusal stays as the safety net.
 - **Scenarios on the Tunis package (Twin).**
   With the pattern above, T3 and T4 pass 9 of 9 there.
   T2 (car crash) cannot run: the Twin logs `no signalised junction where a left turn crosses a straight-on lane, with parking on every street`, the 0.45 km2 window has none.

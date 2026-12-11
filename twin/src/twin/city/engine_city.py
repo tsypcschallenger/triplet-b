@@ -164,7 +164,10 @@ class EngineCity:
     def responses(self) -> list[dict[str, Any]]:
         """What the Twin's units are doing per incident (actuator feedback): phase and units sent."""
         return [{"incident_id": r["incident_id"], "phase": r["phase"], "units": dict(r["units"]),
-                 "road_closed": bool(r.get("closed_edges"))} for r in self.sim.responses.values()]
+                 "road_closed": bool(r.get("closed_edges")),
+                 # an open accident with wrecks: the only thing a street barrier can be closed around (set_barrier_state)
+                 "has_wreck": bool(r.get("accident_id") and self.sim._open_accident(r["accident_id"]))}
+                for r in self.sim.responses.values()]
 
     # ---- CitySource -----------------------------------------------------------------
 
