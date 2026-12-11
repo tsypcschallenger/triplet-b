@@ -31,7 +31,7 @@ def test_a_real_city_is_sized_from_its_residents():
 
 def test_a_dense_city_is_held_at_what_the_engine_can_run_and_shows_the_ratio():
     c = crowd.crowd_for(real({"population": {"residents": 30000}}))
-    assert c.pedestrians == crowd.PEDESTRIAN_LIMIT and c.residents_per_pedestrian == 150.0
+    assert c.pedestrians == crowd.PEDESTRIAN_LIMIT and c.residents_per_pedestrian == 75.0
 
 
 def test_a_real_city_without_a_population_keeps_the_ordinary_defaults():
