@@ -9,6 +9,7 @@ Pick the way to run that fits what you need (section 4); each one is a few comma
 |---|---|---|---|
 | Twin | `twin/` | The simulated city: traffic, people, accidents, fires, floods, emergency units. Sends signed sensor readings and takes actuator calls. | 8001 |
 | Viewer | `twin/src/viewer/` | The city in 3D, live, with scenario buttons and the timeline of all three layers | 8080 |
+| HTML Twin UI | `twin/docs/ui-reference/`, served by `twin/tools/ui_live/` | The new UI with the real map of Tunis, live from the Twin (section 4.5) | 8090 |
 | City Brain | `brain/` | Decides what to do about incidents | 8002 |
 | Guardian | `guardian/` | Judges whether each reading can be trusted | 8003 |
 
@@ -122,19 +123,33 @@ Linux, macOS or WSL only. From `twin/tools/integration/`, once:
 ```
 mkdir -p src && git archive origin/main brain guardian | tar -x -C src    # partner code, copied: never built in place
 python3 -m venv venv-brain    && venv-brain/bin/pip install -r src/brain/requirements.txt
-python3 -m venv venv-guardian && venv-guardian/bin/pip install -r src/guardian/requirements.txt
-python3 gen_secrets.py        # fresh matching keys; never prints them, never overwrites
+python3 -m venv venv-guardian && venv-guardian/bin/pip install fastapi uvicorn httpx websockets pydantic   # NexaGuard, see src/guardian/pyproject.toml
+python3 gen_secrets.py        # fresh matching keys, or adds the ones an older secrets.env lacks; never prints them
 ```
 
 Then, each time:
 
 ```
-./stack.sh restart all        # Twin 8011, Brain 8012, Guardian 8013, MQTT broker 1883 (Docker)
+./stack.sh restart all        # Twin 8011, Brain 8012, Guardian 8013 (HTTP only, its console on http://127.0.0.1:8013/)
 ./stack.sh status
 ```
 
 Always restart the whole stack after a change to one layer: a single restarted layer leaves the others on stale state.
 Full details: `twin/tools/integration/README.md`.
+The Guardian's own attack scenarios run against the live stack: `cd src/guardian && ../../venv-guardian/bin/python tools/run_scenario.py g1` (g1 to g7), on a freshly restarted stack.
+For the Twin's map of Tunis, put the city package from `cities/` into `twin/cities/` before starting.
+
+### 4.5 The HTML Twin UI, live
+
+With the stack running, from `twin/tools/ui_live/`:
+
+```
+TWIN_URL=http://127.0.0.1:8011 TWIN_OPERATOR_KEY=<from secrets.env> python3 serve.py --port 8090
+```
+
+Open http://127.0.0.1:8090/#Monitoring/traffic/District/morning/real for the real map.
+The bar at the top says which layers answer and has the T1 to T4 buttons.
+What is live and what is drawn by the page: `twin/tools/ui_live/README.md`.
 
 ## 5. Run a scenario
 
