@@ -325,4 +325,8 @@ Each gives exactly the result of the full scan: the grid is trusted only while n
 
 The two-block map is unchanged frame for frame in all five scenarios, `tools/check_rules` passes and `tools/liveness` equals its baselines.
 `world/crowd.py` therefore lets a real city take up to 400 pedestrians.
+Measured later on 0.45 km2 of Tunis with 112 cars, the most its 145 parking bays allow: 500 pedestrians take a median 24 ms a tick (worst 62 ms) and 600 take 34 ms (worst 65 ms).
+The limit is now 500.
+On 1 km2 that lies between the 65 ms of 400 and the 115 ms of 800, and was not measured there.
+Cars are held by the parking bays, not by speed: a car needs a free bay to start from, so 200 cars on that window fail with "no free parking spot to spawn a car in".
 The cost of the 100 cars is still mostly the rolled-out body check of `body_avoidance.py`, which is not changed here.
