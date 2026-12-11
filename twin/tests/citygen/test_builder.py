@@ -2,7 +2,7 @@
 import pytest
 
 from twin.citygen import builder, package
-from twin.citygen.types import Area, RawBuilding, RawPlace, RawStreets
+from twin.citygen.types import Area, RawBuilding, RawPlace, RawPopulation, RawStreets
 from twin.world.map import two_blocks_world
 
 WINDOW = ((-20.0, -20.0), (180.0, -20.0), (180.0, 100.0), (-20.0, 100.0))
@@ -33,6 +33,7 @@ def _steps(**overrides):
         "overture_places": step("overture_places", []),
         "ground_fetch": step("ground_fetch", []),
         "ground": step("ground", ()),
+        "population": step("population", RawPopulation(total=7886, year=2020, source="GHS-POP R2023A", cells=121)),
         "roads": step("roads", (base.graph, {2, 5})),
         "buildings": step("buildings", list(base.buildings)),
         "kinds": step("kinds", lambda buildings, places, ground: buildings),
@@ -49,7 +50,7 @@ def test_a_build_runs_every_step_in_order_and_reports_progress():
     seen = []
     world = builder.build(builder.Request(query="Test town"), progress=lambda step, done: seen.append((step, done)), steps=steps)
     assert calls == ["resolve", "streets", "overture_buildings", "osm_buildings", "osm_places", "overture_places",
-                     "ground_fetch", "ground", "roads", "buildings", "kinds", "facilities", "zones", "drains"]
+                     "ground_fetch", "ground", "population", "roads", "buildings", "kinds", "facilities", "zones", "drains"]
     assert [d for _, d in seen] == sorted(d for _, d in seen)        # progress only goes forward
     assert world.signalised_nodes == frozenset({2, 5}) and len(world.buildings) == 24
     assert world.geo.lat == 36.8 and "Overture" in world.attribution and "OpenStreetMap" in world.attribution
@@ -114,9 +115,25 @@ def test_a_ground_failure_leaves_the_city_without_ground_and_says_so():
     assert world.ground == () and any("land use and water unavailable" in n for n in world.meta["notes"])
 
 
+def test_the_residents_of_the_window_are_kept_in_the_world_and_credited():
+    steps, _ = _steps()
+    world = builder.build(builder.Request(query="Test town"), steps=steps)
+    assert world.meta["population"] == {"residents": 7886, "year": 2020, "source": "GHS-POP R2023A"}
+    assert "GHS-POP" in world.attribution
+
+
+def test_a_population_failure_leaves_the_city_without_residents_and_says_so():
+    def down(*_):
+        raise RuntimeError("no network")
+    steps, _ = _steps(population=down)
+    world = builder.build(builder.Request(query="Test town"), steps=steps)
+    assert world.meta["population"] is None and "GHS-POP" not in world.attribution
+    assert any("residents unavailable" in n for n in world.meta["notes"])
+
+
 def test_the_progress_weights_sum_to_one_and_name_the_ground_step():
     assert abs(sum(w for _, w in builder._WEIGHTS) - 1.0) < 1e-9
     steps, _ = _steps()
     seen = []
     builder.build(builder.Request(query="Test town"), progress=lambda s, d: seen.append(s), steps=steps)
-    assert seen.index("places") + 1 == seen.index("ground") and seen.index("ground") + 1 == seen.index("roads")
+    assert seen.index("places") + 1 == seen.index("ground") and seen.index("ground") + 1 == seen.index("population") and seen.index("population") + 1 == seen.index("roads")

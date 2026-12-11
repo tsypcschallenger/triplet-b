@@ -14,16 +14,17 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Callable
 
-from twin.citygen.types import Area, Progress, RawBuilding, RawPlace
+from twin.citygen.types import Area, Progress, RawBuilding, RawPlace, RawPopulation
 from twin.world.spec import GeoOrigin, WorldSpec
 
 log = logging.getLogger(__name__)
 
 ATTRIBUTION_OSM = "© OpenStreetMap contributors (ODbL)"
 ATTRIBUTION_OVERTURE = "Overture Maps Foundation"
+ATTRIBUTION_POPULATION = "European Commission, Joint Research Centre (GHS-POP R2023A, CC BY 4.0)"
 # Raise it when a build gains something a city built earlier lacks: the picker then rebuilds that city instead of
-# reusing it. 1: streets and buildings; 2: building kinds and names, ground cover, street names.
-BUILDER_VERSION = 2
+# reusing it. 1: streets and buildings; 2: building kinds and names, ground cover, street names; 3: residents.
+BUILDER_VERSION = 3
 MIN_MAPPED_SIGNALS = 2   # fewer in the data and its signals are not mapped: the engine's own rule places them
 
 
@@ -50,17 +51,17 @@ Steps = dict[str, Callable]
 def default_steps() -> Steps:
     # imported here so the service starts (and the two-block map runs) without the city group installed
     from twin.citygen import area, buildings, drains, enrich, facilities, ground, roads, zones  # noqa: PLC0415
-    from twin.citygen.fetch import ground as ground_fetch, osm, overture  # noqa: PLC0415
+    from twin.citygen.fetch import ground as ground_fetch, osm, overture, population  # noqa: PLC0415
     return {
         "resolve": area.resolve, "streets": osm.streets, "osm_buildings": osm.buildings, "osm_places": osm.places,
-        "overture_buildings": overture.buildings, "overture_places": overture.places, "ground_fetch": ground_fetch.ground, "ground": ground.fit,
+        "overture_buildings": overture.buildings, "overture_places": overture.places, "ground_fetch": ground_fetch.ground, "ground": ground.fit, "population": population.population,
         "roads": roads.fit,
         "buildings": buildings.fit, "kinds": enrich.infer_kinds, "facilities": facilities.place, "zones": zones.grid, "drains": drains.place,
     }
 
 
 # the share of the build each step usually takes, for a progress bar that moves evenly
-_WEIGHTS = (("area", 0.05), ("streets", 0.22), ("buildings data", 0.22), ("places", 0.08), ("ground", 0.08), ("roads", 0.1),
+_WEIGHTS = (("area", 0.05), ("streets", 0.22), ("buildings data", 0.22), ("places", 0.06), ("ground", 0.07), ("population", 0.03), ("roads", 0.1),
             ("buildings", 0.1), ("facilities", 0.05), ("zones and drains", 0.05), ("saving", 0.05))
 
 
@@ -120,6 +121,16 @@ def _ground_data(steps: Steps, area: Area, notes: list[str]) -> tuple:
         return ()
 
 
+def _population_data(steps: Steps, area: Area, notes: list[str]) -> RawPopulation | None:
+    """The residents of the window. A nicety like the ground: without it the city has no real population and says so."""
+    try:
+        return steps["population"](area)
+    except Exception as err:  # noqa: BLE001  a city with no population figure is better than no city
+        log.warning("population unavailable: %s", err)
+        notes.append(f"residents unavailable ({type(err).__name__}: {err})")
+        return None
+
+
 def build(request: Request, progress: Progress | None = None, steps: Steps | None = None) -> WorldSpec:
     """Build the city a request names. Raises BuildError naming the step that failed."""
     steps = steps or default_steps()
@@ -131,6 +142,7 @@ def build(request: Request, progress: Progress | None = None, steps: Steps | Non
     raw_buildings, sources = track.run("buildings data", lambda: _buildings_data(steps, area, notes))
     raw_places = track.run("places", lambda: _places_data(steps, area, notes))
     ground = track.run("ground", lambda: _ground_data(steps, area, notes))
+    residents = track.run("population", lambda: _population_data(steps, area, notes))
     graph, signals = track.run("roads", lambda: steps["roads"](raw_streets, area.window, [b.outline for b in raw_buildings]))
     if graph.number_of_edges() == 0:
         raise BuildError("roads", "no drivable streets in this window")
@@ -141,6 +153,8 @@ def build(request: Request, progress: Progress | None = None, steps: Steps | Non
         notes.append(f"OpenStreetMap maps {len(signals)} traffic signals here: lights are at every junction of three or more streets instead")
         signals = None
     attribution = ATTRIBUTION_OSM + (", " + ATTRIBUTION_OVERTURE if "overture" in sources else "")
+    if residents:
+        attribution += ", " + ATTRIBUTION_POPULATION
     world = WorldSpec(
         name=area.name, graph=graph, buildings=tuple(buildings), stations=tuple(stations), drains=tuple(drains),
         signalised_nodes=None if signals is None else frozenset(signals), zones=tuple(zones), ground=ground,
@@ -148,6 +162,7 @@ def build(request: Request, progress: Progress | None = None, steps: Steps | Non
         meta={"builder_version": BUILDER_VERSION, "slug": area.slug, "built_at": datetime.now(UTC).isoformat(timespec="seconds"),
               "request": {"query": request.query, "centre": request.centre, "window_km2": request.window_km2,
                           "border": request.border, "box": request.box},
+              "population": None if residents is None else {"residents": residents.total, "year": residents.year, "source": residents.source},
               "border_kind": area.border_kind, "building_sources": sources, "notes": notes,
               "places": [{"x": round(p.x, 1), "y": round(p.y, 1), "category": p.category, "name": p.name,
                           "source": p.source} for p in places],
