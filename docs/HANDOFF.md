@@ -50,6 +50,14 @@ Fill in and keep current.
 - **Scenarios on the Tunis package.**
   T1 (pedestrian hit) starts no incident within its timeout, T2 (car crash) was not seen by the Brain in one run, T3 starts 11 fires instead of one.
   Reproduce: open Tunis from the globe, then `python3 check_e2e.py t1` in `twin/tools/integration`.
+- **Checked against the Guardian of `e219ab8` (2026-12-11, thegreenXD).**
+  After pulling it: T1 to T4 pass 9 of 9, G1 to G7 pass on a freshly restarted stack, its own 84 tests pass, and the UI's Guardian routes still work.
+  G1 and G5 fail when run after other scenarios without a restart (they need the Twin's dry, fresh state), so restart before the attacks.
+  It does not fix the two items below: the real city is still judged `unknown_sensor` (RED 20 s after loading Tunis), and CIVIS still does not call `POST /v1/actuator-calls`.
+- **Back-to-back scenarios lose the emergency call (Twin).**
+  `ReadingCadence` keeps its call window (5 calls per zone, 2 per incident, per 60 s of wall time) across runs, and incident ids restart at `inc-0001` each run.
+  T2 started within a minute of T1 emits no `emergency_call_reading` and stalls; with a 75 s pause both pass 9 of 9.
+  Fix in the Twin: clear the cadence on a new run. Not fixed here, it is outside the UI work.
 - **The Guardian does not know a real city's sensors.**
   Its configuration lists the two-block city's sensors, so after loading the Tunis package it judges the Twin's other sensors `unknown_sensor` and goes RED.
   Needs the Guardian team: register sensors from the Twin's topology, or accept a configured list per city.
