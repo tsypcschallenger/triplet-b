@@ -22,7 +22,7 @@ Fill in and keep current.
 | Item | State |
 |---|---|
 | Layers integrated on the two-block map | Twin, Guardian (NexaGuard, HTTP only) and Brain (CIVIS) run together. `check_e2e.py t1` to `t4` pass 9 of 9 hops (2026-12-11). The Brain does not call the Guardian's approval route itself: `civis_relay.py` carries its chosen responses there (see Known open issues). |
-| Scenarios T1 to T4 on the stack | Pass end to end on the two-block map. In the Tunis package T3 and T4 pass, T1 now starts its incident (Twin side; full 9 hops still to run), and T2 has no junction to run on (see Known open issues). |
+| Scenarios T1 to T4 on the stack | Pass end to end on the two-block map. In the Tunis package T3 and T4 pass, T1 passes 9 of 9 end to end, and T2 has no junction to run on (see Known open issues). |
 | Seeded scenarios | Done (Phase 2): seeds 7, 4, 7, 3 pinned, determinism tested, seed on `/live/status`. |
 | Twin back end (Phase 1) | Done: congestion and its history, `/connection`, `/outbox`, `/guardian/stats`, `/brain/decisions`, forecast and risk. Signal control: read only (spike, see the plan). |
 | Citizen profiles (Phase 7) | Done for Tunis: `twin/tools/profiles/build_profiles.py` writes `profiles.json` into the city package (counts and AI-written sample messages only), the Twin serves `GET /cities/<slug>/profile` with a labelled synthetic fallback, the Citizens tab shows it. Live message generation (7.4, free play) is not built: every run uses the pool. The risk values are shown, not used by the simulation. |
@@ -39,22 +39,23 @@ Fill in and keep current.
   It is off by default (`CIVIS_PHASE2_EXECUTE=1`, `CIVIS_GUARDIAN_URL`, `CIVIS_GUARDIAN_API_KEY`; see `brain/docs/PHASE_2.md`), and `stack.sh` turns it on.
   `civis_relay.py` is no longer started; it stays only for `STACK_BRAIN_EXECUTE=0`.
   The Brain team still has to review it: the change is in `brain/`, which the ownership rules give to `codex/civis-elyes`.
-- **Switching city in a running stack breaks the Brain.**
+- **Switching city in a running stack broke the Brain (fixed 2026-12-11).**
   After loading Tunis and then the two-block city, T1 from the UI saw only 3 of 10 events: the Brain never listed the incident and no unit was dispatched.
   After a restart of the whole stack the same click gave 8 of 10.
   Change made (2026-12-11, `brain/`): the Brain now reads the Twin's topology and capabilities again every 15 s, and records `incident_reported` and `actuator_called` events.
-  Not yet re-checked by switching city live: until it is, restart the whole stack after changing city.
+  Checked live (2026-12-11): Tunis T1 9 of 9, then back to two-blocks without a restart T1 9 of 9 (it saw 3 of 10 before). No restart is needed after changing city any more.
 - **A new city cannot be built from the globe in the HTML UI.**
   The Twin builds and loads cities (`POST /cities/builds`), but the page draws the baked Tunis geometry in `real_map.js`, not the Twin's world, so a new city would load and still show Tunis.
   Plan 6.2 needs the React viewer, which draws from the Twin. Left unbuilt on purpose.
 - **Barrier closed for a pedestrian hit.**
   CIVIS asks for `set_barrier_state` on incidents the Twin does not count as an accident, and the Twin refuses (`no_open_accident_at_incident`).
+  Not reproduced in the runs after the Brain change (T1 on both maps, barrier allowed and carried out); left open until it shows again, then reproduce it with a test first.
 - **Scenarios on the Tunis package (Twin).**
   With the pattern above, T3 and T4 pass 9 of 9 there.
   T2 (car crash) cannot run: the Twin logs `no signalised junction where a left turn crosses a straight-on lane, with parking on every street`, the 0.45 km2 window has none.
   T1 (pedestrian hit) was missing for a timing reason and is fixed (2026-12-11): the pedestrian was released 6.4 s before the car arrives, a value tuned for the two-block crosswalk (20 m); on Tunis's 8.7 m one it was across before the car (closest approach 2.9 m).
   `ped_release_lead_s()` in `twin/src/twin/world/scenarios.py` now shortens the lead for a narrower crosswalk (fitted on that one crosswalk) and keeps 6.4 s exactly from 20 m up, so the two-block run is unchanged (pinned test passes).
-  On Tunis the incident now happens at 48.8 s on seeds 1, 2 and 7. Fitted on one real crosswalk only, so another city may need a look.
+  On Tunis the incident now happens at 48.8 s on seeds 1, 2 and 7, and the stack passes T1 9 of 9 there. Fitted on one real crosswalk only, so another city may need a look.
   Still open: T2 needs a junction the 0.45 km2 window lacks, so it needs a larger Tunis window (network build, about 5 minutes).
 - **Checked against the Guardian of `e219ab8` (2026-12-11, thegreenXD).**
   After pulling it: T1 to T4 pass 9 of 9, G1 to G7 pass on a freshly restarted stack, its own 84 tests pass, and the UI's Guardian routes still work.
