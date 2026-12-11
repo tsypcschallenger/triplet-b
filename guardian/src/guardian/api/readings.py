@@ -13,6 +13,7 @@ from fastapi.responses import JSONResponse
 
 from guardian.api import problem
 from guardian.signing import keys_equal
+from guardian.trust.metrics import parse_label
 
 
 def _record(path: str, items: list[Any], now: float) -> None:
@@ -30,6 +31,7 @@ def router(g: Any) -> APIRouter:
 
     @r.post("/v1/readings")
     async def readings(request: Request, x_api_key: str | None = Header(default=None)):
+        arrived = g.clock()
         if not keys_equal(x_api_key, g.settings.twin_api_key):
             raise problem(401, "auth_required", "missing or invalid X-API-Key")
         raw = await request.body()
@@ -45,9 +47,10 @@ def router(g: Any) -> APIRouter:
         if g.settings.record_file:
             _record(g.settings.record_file, items, g.clock())
         results: list[dict[str, Any]] = []
+        label = parse_label(request.headers.get("x-guardian-eval"))   # detection-quality figures only (trust/metrics.py)
         for item in items:
             if isinstance(item, dict):
-                results.append({"verdict": g.judge(item)})
+                results.append({"verdict": g.judge(item, label, arrived)})
             else:
                 g.schema_error()
                 results.append({"error": {"error": "schema_invalid", "message": "a reading must be a JSON object"}})

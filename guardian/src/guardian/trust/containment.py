@@ -46,6 +46,7 @@ class Containment:
         self._lock = asyncio.Lock()        # the worker and an operator request may flush at the same time
         self.twin_up: bool | None = None
         self.dirty = False
+        self.metrics: Any = None           # trust.metrics.Metrics, set by the Guardian (time to contain)
 
     # ---- queries ----
     def is_contained(self, sensor_id: str | None) -> bool:
@@ -109,6 +110,8 @@ class Containment:
         for r in self._covered(dev) or [rec]:
             r.contained_mode, r.contained_since, r.hold_s, r.manual = MODE[action], now, hold, manual
             self._set_state(r, "CONTAINED", reason)
+        if self.metrics is not None and not manual:
+            self.metrics.contain_decided(dev, [r.sensor_id for r in self._covered(dev)] or [dev])
         self._enqueue(action, dev, reason, zone_id or rec.zone_id)
         self.publish("containment", f"{action} {dev}: {reason}"[:300], sensor_id=dev, zone_id=zone_id or rec.zone_id,
                      action=action, reason=reason[:300], hold_s=hold, manual=manual)
@@ -170,6 +173,8 @@ class Containment:
             self._twin_state(True, "")
             self.sent.append({"call": call, "reply": reply})
             done += 1
+            if self.metrics is not None and call["action"] in MODE:
+                (self.metrics.contain_confirmed if reply.get("status") == "ok" else self.metrics.contain_refused)(call["actuator_id"])
             if reply.get("status") != "ok":
                 if call["actuator_id"] in self.contained and "unknown_device" in str(reply.get("reason")):
                     self.contained[call["actuator_id"]]["twin_refused"] = True   # contained here only; reconcile keeps it

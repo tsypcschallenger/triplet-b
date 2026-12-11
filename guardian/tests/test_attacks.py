@@ -42,8 +42,9 @@ class InProcessTarget:
             self.clock.t += seconds / steps
             self.tick()
 
-    def post(self, readings):
-        return self.c.post("/v1/readings", json=readings, headers=TWIN_KEY_HEADER).json()["results"]
+    def post(self, readings, attack=True):
+        headers = {**TWIN_KEY_HEADER, **({"X-Guardian-Eval": "attack:test"} if attack else {})}
+        return self.c.post("/v1/readings", json=readings, headers=headers).json()["results"]
 
     def brain(self, call):
         return self.c.post("/v1/actuator-calls", json=call).json()
@@ -91,6 +92,12 @@ def test_scenario(sid, target, twin):
     assert check.passed, "\n".join(lines)
     assert len(target.honest_verdicts) > 20
     assert [(v["reading_ref"], v["reasons"]) for v in target.honest_verdicts if v["status"] != "trusted"] == []
+    m = target.c.get("/api/metrics", headers=OPS).json()
+    assert m["false_positive"]["flagged"] == 0 and m["false_positive"]["rate"] == 0.0, m["false_positive"]
+    if sid == "g4":                # silence: no attack reading at all
+        assert m["detection"]["attacks"] == 0
+    else:
+        assert m["detection"]["rate"] == 1.0 and m["time_to_detect"]["n"] == 1, m["detection"]
 
 
 def test_g1_sends_the_isolate_call_shape_the_twin_expects(target, twin):
@@ -106,3 +113,27 @@ def test_g7_denied_calls_never_reach_the_twin(target, twin):
     assert not any(cid.endswith(("-missing", "-unknown", "-untrusted", "-quarantined", "-expired")) for cid in forwarded)
     assert any(cid.endswith("-legit") for cid in forwarded)
     assert sum(1 for c in twin.calls if c.get("call_id", "").endswith("-legit")) == 1
+
+
+def test_metrics_measure_time_to_contain_and_reset(target, twin):
+    importlib.import_module("scenarios.g1").run(target, Check(lambda _: None))
+    m = target.c.get("/api/metrics", headers=OPS).json()
+    ttc = m["time_to_contain"]
+    assert ttc["n"] >= 1 and ttc["recent"][-1]["device_id"] or ttc["recent"][0]["device_id"]
+    assert any(r["device_id"] == "wl-dip-2-3" for r in ttc["recent"])
+    assert all(r["total_ms"] >= 0 and r["total_ms"] == round(r["decide_ms"] + r["deliver_ms"], 1) for r in ttc["recent"])
+    assert target.c.get("/api/metrics").status_code == 401
+    after = target.c.post("/api/metrics/reset", headers=OPS).json()
+    assert after["detection"]["attacks"] == 0 and after["time_to_contain"]["n"] == 0
+
+
+def test_eval_label_never_changes_a_verdict(target):
+    from tools.attack_injector import Attacker
+    honest = next(x["reading"] for x in target.readings() if x["verdict"]["status"] == "trusted" and x["reading"].get("sensor_type") == "rain_gauge")
+    labelled = target.post([Attacker.replay(honest)])[0]["verdict"]
+    plain = target.post([Attacker.replay(honest)], attack=False)[0]["verdict"]
+    assert labelled["status"] == plain["status"] == "untrusted"
+    assert [r.split(":")[0] for r in labelled["reasons"]] == [r.split(":")[0] for r in plain["reasons"]]
+    m = target.c.get("/api/metrics", headers=OPS).json()
+    assert m["detection"]["attack_readings"] == 1 and m["detection"]["rate"] == 1.0
+    assert m["false_positive"]["flagged"] == 1          # the unlabelled replay counts against the Guardian: no label, no excuse

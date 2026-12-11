@@ -28,7 +28,7 @@ def run(t, check) -> None:
     check(ok, "offending callers isolated at the Twin", sorted(callers & set(t.twin_quarantine())))
     honest = atk.envelope("caller-honest1", "emergency_call", "zone-02",
                           {"call_id": f"g5-honest-{int(t.now())}", "incident_type": "medical", "caller_id": "honest1"}, 1, reset=True)
-    (h,) = t.post([honest])
+    (h,) = t.post([honest], attack=False)
     check(h["verdict"]["status"] == "trusted", "an honest call from another zone is still trusted", h["verdict"]["reasons"])
     drain = t.brain(Attacker.brain_call(f"g5-dispatch-{int(t.now())}", "dispatch_unit", untrusted[-1]["verdict_id"], zone_id=ZONE,
                                         unit_type="fire", station_id="fire_station", incident_id="g5-fake"))

@@ -66,6 +66,19 @@ def router(g: Any) -> APIRouter:
         g.threat.evaluate(g.clock(), len(g.containment.contained))
         return {**g.threat.last, "contained_devices": g.containment.contained}
 
+    @r.get("/metrics")
+    def metrics(x_operator_key: str | None = Header(default=None)):
+        """Detection quality: false positive rate, detection rate, time to detect, time to contain (trust/metrics.py)."""
+        op(x_operator_key)
+        return g.metrics.summary()
+
+    @r.post("/metrics/reset")
+    def metrics_reset(x_operator_key: str | None = Header(default=None)):
+        op(x_operator_key)
+        g.metrics.reset()
+        g.log.emit("metrics_reset", "operator: detection-quality figures reset", audit=True)
+        return g.metrics.summary()
+
     @r.get("/audit")
     def audit(limit: int = 100, x_operator_key: str | None = Header(default=None)):
         op(x_operator_key)

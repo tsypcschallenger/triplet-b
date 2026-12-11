@@ -28,6 +28,7 @@ from guardian.registry import Registry
 from guardian.signing import sign_verdict
 from guardian.topology import Topology, load_cache, save_cache
 from guardian.trust.containment import Containment
+from guardian.trust.metrics import Metrics
 from guardian.trust.state import BoundedMap, CityMemory, SensorRecord, payload_digest
 from guardian.trust.threat import Threat
 from guardian.twin_client import TwinClient, TwinUnreachable
@@ -50,6 +51,8 @@ class Guardian:
         self.twin = TwinClient(settings.twin_url, settings.twin_tools_api_key, settings.http_timeout_s, twin_transport)
         self.containment = Containment(self.rules, self.records, self.record, self.twin, self.bus.publish, self.log, clock,
                                        enabled=settings.auto_contain)
+        self.metrics = Metrics(clock)
+        self.containment.metrics = self.metrics
         self.threat = Threat(self.rules, self._threat_changed)
         self.audit = BrainCallAudit(self)
         self.verdicts_by_key: BoundedMap = BoundedMap(max(20000, settings.verdict_index_size))
@@ -90,7 +93,8 @@ class Guardian:
         return isinstance(sensor_id, str) and (sensor_id in self.records or self.registry.type_for_id(sensor_id) is not None)
 
     # ------------------------------------------------------------------ judging
-    def judge(self, item: dict[str, Any]) -> dict[str, Any]:
+    def judge(self, item: dict[str, Any], label: str | None = None, arrived: float | None = None) -> dict[str, Any]:
+        """`label` (`attack:<id>` from a test tool) feeds the detection-quality figures only, never the verdict."""
         now = self.clock()
         sid = item.get("sensor_id")
         rec = self.records.get(sid) if isinstance(sid, str) else None
@@ -119,6 +123,8 @@ class Guardian:
         status, score, reasons = scoring.score(findings, self.rules["trust_threshold"])
         verdict = self._issue(sid, item.get("sequence_no"), status, score, reasons, now)
         self._apply(item, ctx, rec, verdict, findings, stage_codes, now)
+        sid_s = sid if isinstance(sid, str) else None
+        self.metrics.note(sid_s, label, status == "trusted", verdict, self._trackable(sid_s), arrived)
         return verdict
 
     def _issue(self, sid: Any, seq: Any, status: str, score: float, reasons: list[str], now: float) -> dict[str, Any]:

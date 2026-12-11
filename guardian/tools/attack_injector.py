@@ -125,7 +125,9 @@ def main() -> int:
                 "cold-fire": lambda: [atk.cold_fire(a.sensor, a.zone, ATTACK_SEQ_OFFSET)],
                 "call-flood": lambda: atk.call_flood(a.zone, 60, [f"caller-ped{n}" for n in range(30, 36)])}[a.attack]()
     req = urllib.request.Request(f"{a.guardian.rstrip('/')}/v1/readings", data=json.dumps(readings).encode(),
-                                 headers={"Content-Type": "application/json", "X-API-Key": os.environ.get("TWIN_API_KEY", "dev-only-twin-key")})
+                                 headers={"Content-Type": "application/json", "X-API-Key": os.environ.get("TWIN_API_KEY", "dev-only-twin-key"),
+                                          # names the attack for the Guardian's detection-quality figures; never changes a verdict
+                                          "X-Guardian-Eval": f"attack:{a.attack}-{int(time.time())}"})
     with urllib.request.urlopen(req, timeout=10) as resp:
         for r in json.load(resp)["results"]:
             v = r.get("verdict") or r

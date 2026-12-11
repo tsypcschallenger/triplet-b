@@ -13,7 +13,7 @@ def run(t, check) -> None:
     start = len(t.events())
     base = 1    # numbered from 1 with sequence_reset, like a sensor just started
     for i in range(3):
-        (r,) = t.post([atk.envelope(SENSOR, "rain_gauge", "zone-03", {"rainfall_mm_h": 0.0}, base + i, reset=(i == 0))])
+        (r,) = t.post([atk.envelope(SENSOR, "rain_gauge", "zone-03", {"rainfall_mm_h": 0.0}, base + i, reset=(i == 0))], attack=False)
         check(r["verdict"]["status"] == "trusted", f"heartbeat {i + 1} trusted", r["verdict"]["reasons"])
         t.sleep(10)
     silent_from = t.now()
@@ -23,7 +23,7 @@ def run(t, check) -> None:
     check(ws_has(events, "system", SENSOR, "stale"), "WS system event")
     check(ws_has(events, "alert", SENSOR, "degraded"), "WS alert event (the Brain is warned of degraded data)")
     check(SENSOR not in t.twin_quarantine() and t.sensors()[SENSOR]["contained"] is None, "not contained: silence is a fault, not an attack")
-    (r,) = t.post([atk.envelope(SENSOR, "rain_gauge", "zone-03", {"rainfall_mm_h": 0.0}, base + 3)])
+    (r,) = t.post([atk.envelope(SENSOR, "rain_gauge", "zone-03", {"rainfall_mm_h": 0.0}, base + 3)], attack=False)
     check(r["verdict"]["status"] == "trusted", "recovers: the next reading is trusted")
     check(t.sensors()[SENSOR]["state"] == "HEALTHY", "state back to HEALTHY")
     check(ws_has(t.events()[start:], "system", SENSOR, "reporting again"), "WS system event on recovery")

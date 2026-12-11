@@ -73,8 +73,14 @@ class LiveTarget:
     def sleep(self, seconds: float) -> None:
         time.sleep(seconds)          # the real Twin keeps feeding honest readings meanwhile
 
-    def post(self, readings: list[dict[str, Any]]) -> list[dict[str, Any]]:
-        return self._http("POST", f"{self.guardian}/v1/readings", readings, {"X-API-Key": self.twin_api_key})["results"]
+    attack_label: str | None = None     # run_scenario sets attack:<scenario>-<time>; the Guardian's metrics read it
+
+    def post(self, readings: list[dict[str, Any]], attack: bool = True) -> list[dict[str, Any]]:
+        """attack=False for the scenario's own honest readings: they then count as honest in the detection-quality figures."""
+        headers = {"X-API-Key": self.twin_api_key}
+        if attack and self.attack_label:
+            headers["X-Guardian-Eval"] = self.attack_label
+        return self._http("POST", f"{self.guardian}/v1/readings", readings, headers)["results"]
 
     def brain(self, call: dict[str, Any]) -> dict[str, Any]:
         return self._http("POST", f"{self.guardian}/v1/actuator-calls", call, {"X-API-Key": self.brain_key} if self.brain_key else {})

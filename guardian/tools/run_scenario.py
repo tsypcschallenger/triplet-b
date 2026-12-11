@@ -44,6 +44,7 @@ def main() -> int:
     target = LiveTarget(env.get("GUARDIAN_URL", "http://localhost:8003"), env.get("TWIN_URL", "http://localhost:8001"), key,
                         env.get("TWIN_API_KEY", "dev-only-twin-key"), env.get("OPS_API_KEY", "dev-only-ops-key"),
                         env.get("BRAIN_API_KEY", "") if env.get("GUARDIAN_REQUIRE_BRAIN_KEY") == "1" else "")
+    target.attack_label = f"attack:{module.ID.lower()}-{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}"
     check = Check(write)
     write(f"START {module.ID} {module.NAME}  guardian={target.guardian} twin={target.twin}")
     try:

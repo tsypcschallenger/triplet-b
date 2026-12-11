@@ -65,11 +65,13 @@ def recording() -> list[list[tuple[float, list[dict[str, Any]]]]]:
 
 async def feed() -> None:
     runs = recording()
+    lap = 0
     async with httpx.AsyncClient(timeout=5.0) as client:
         while runs:
             for item in (b for run in runs for b in ([None] + run)):
                 if item is None:      # a new recorded run: a new Twin process
                     seq.clear()
+                    lap += 1          # sequence numbers start again, call ids must not: the Guardian flags a reused one
                     continue
                 pause, batch = item
                 out = []
@@ -80,7 +82,7 @@ async def feed() -> None:
                     seq[r["sensor_id"]] = seq.get(r["sensor_id"], 0) + 1
                     env = {**r, "timestamp": now, "sequence_no": seq[r["sensor_id"]], "sequence_reset": seq[r["sensor_id"]] == 1}
                     if env["sensor_type"] == "emergency_call":   # a call id is used once: each loop makes new ones
-                        env["value"] = {**env["value"], "call_id": f"{env['value']['call_id']}-{seq[r['sensor_id']]}"}
+                        env["value"] = {**env["value"], "call_id": f"{env['value']['call_id']}-{lap}-{seq[r['sensor_id']]}"}
                     env["hmac"] = sign(env)
                     out.append(env)
                 if out:

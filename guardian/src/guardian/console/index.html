@@ -178,6 +178,18 @@ table.tbl{width:100%;border-collapse:collapse;font-size:12.5px}
 .tbl th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted);font-weight:600;padding:8px 12px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--card)}
 .tbl td{padding:8px 12px;border-bottom:1px solid var(--line);vertical-align:top}
 .tbl tr.den td{background:linear-gradient(90deg,var(--badbg),transparent 70%)}
+.dq{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+@media (max-width:1100px){.dq{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.dqm{border:1px solid var(--line);border-left:3px solid var(--line);border-radius:10px;padding:11px 14px;background:var(--card2);min-width:0}
+.dqm.ok{border-left-color:var(--ok)} .dqm.warn{border-left-color:var(--warn)} .dqm.bad{border-left-color:var(--bad)}
+.dqm .l{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;font-weight:600;display:flex;justify-content:space-between;gap:8px}
+.dqm .v{font-size:26px;font-weight:700;font-family:var(--mono);font-variant-numeric:tabular-nums;letter-spacing:-.5px;margin-top:2px}
+.dqm .s{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dqm .d{font-size:11.5px;color:var(--muted);margin-top:6px;line-height:1.45}
+.dqt{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:12px}
+@media (max-width:1100px){.dqt{grid-template-columns:1fr}}
+.dqt h3{font-size:11.5px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted);margin:0 0 4px;font-weight:600}
+.dqt .tbl td,.dqt .tbl th{padding:6px 8px}
 .scroll{max-height:560px;overflow:auto}
 
 /* ---------- sensors ---------- */
@@ -281,6 +293,28 @@ kbd{font:11px var(--mono);border:1px solid var(--line2);border-bottom-width:2px;
         <div class="card kpi"><div class="l">Contained now</div><div class="v" id="k-cont">0</div><div class="s" id="k-cont-s">no device cut off</div></div>
         <div class="card kpi"><div class="l">City Brain actions</div><div class="v" id="k-brain">0</div><div class="s" id="k-brain-s">none audited yet</div></div>
         <div class="card kpi"><div class="l">Avg trust score</div><div class="v" id="k-avg">-</div><div class="s" id="k-min">this session</div></div>
+      </section>
+
+      <section class="card" aria-label="Detection quality">
+        <div class="hd"><h2>Detection quality</h2><span class="sub" id="dq-sub">measured live · attacks are labelled by the test tools, every other reading counts as honest</span>
+          <button class="btn sm" id="dq-reset" title="Start the four figures again from zero">Reset figures</button></div>
+        <div class="bd">
+          <div class="dq">
+            <div class="dqm" id="m-fp-c"><div class="l"><span>False positive rate</span><span>target 0 %</span></div><div class="v" id="m-fp">-</div><div class="s" id="m-fp-s">no honest reading yet</div>
+              <div class="d">Honest readings wrongly judged untrusted.</div></div>
+            <div class="dqm" id="m-dr-c"><div class="l"><span>Detection rate</span><span>target 100 %</span></div><div class="v" id="m-dr">-</div><div class="s" id="m-dr-s">no attack run yet</div>
+              <div class="d">Attacks with at least one reading caught.</div></div>
+            <div class="dqm" id="m-ttd-c"><div class="l"><span>Time to detect</span><span>median</span></div><div class="v" id="m-ttd">-</div><div class="s" id="m-ttd-s">no attack detected yet</div>
+              <div class="d">From the attack's first reading to its first untrusted verdict.</div></div>
+            <div class="dqm" id="m-ttc-c"><div class="l"><span>Time to contain</span><span>median</span></div><div class="v" id="m-ttc">-</div><div class="s" id="m-ttc-s">no isolation confirmed yet</div>
+              <div class="d">From detection to the Twin confirming the isolation.</div></div>
+          </div>
+          <div class="dqt">
+            <div><h3>Recent attacks</h3><table class="tbl"><thead><tr><th>Attack</th><th>Caught</th><th>Detect</th></tr></thead><tbody id="m-att"><tr><td colspan="3" class="muted">None yet</td></tr></tbody></table></div>
+            <div><h3>Recent isolations</h3><table class="tbl"><thead><tr><th>Device</th><th>Total</th><th>Decide · deliver</th></tr></thead><tbody id="m-iso"><tr><td colspan="3" class="muted">None yet</td></tr></tbody></table></div>
+            <div><h3>Honest readings flagged</h3><table class="tbl"><thead><tr><th>Time</th><th>Sensor</th><th>Reason</th></tr></thead><tbody id="m-fpl"><tr><td colspan="3" class="muted">None: no false alarm</td></tr></tbody></table></div>
+          </div>
+        </div>
       </section>
 
       <div class="g2">
@@ -813,13 +847,49 @@ kbd{font:11px var(--mono);border:1px solid var(--line2);border-bottom-width:2px;
   }
 
   // ---------- polling ----------
+  function fmtMs(x) {
+    if (x === null || x === undefined) return "-";
+    if (x < 1000) return `${x < 10 ? x.toFixed(1) : Math.round(x)} ms`;
+    return `${(x / 1000).toFixed(x < 10000 ? 2 : 1)} s`;
+  }
+  function pct(r) { return r === null || r === undefined ? "-" : `${(100 * r).toFixed(r === 0 || r === 1 ? 0 : 2)} %`; }
+  function grade(id, cls) { $(id).className = "dqm" + (cls ? " " + cls : ""); }
+  function renderMetrics(m) {
+    if (!m) { $("dq-sub").textContent = "this Guardian does not report detection quality (no /api/metrics)"; return; }
+    const fp = m.false_positive, dr = m.detection, td = m.time_to_detect, tc = m.time_to_contain;
+    $("m-fp").textContent = pct(fp.rate);
+    $("m-fp-s").textContent = fp.honest_readings ? `${fmt(fp.flagged)} of ${fmt(fp.honest_readings)} honest readings` : "no honest reading yet";
+    grade("m-fp-c", fp.rate === null ? "" : fp.rate === 0 ? "ok" : fp.rate < 0.01 ? "warn" : "bad");
+    $("m-dr").textContent = pct(dr.rate);
+    $("m-dr-s").textContent = dr.attacks ? `${dr.detected} of ${dr.attacks} attacks · ${fmt(dr.flagged_readings)}/${fmt(dr.attack_readings)} readings` : "no attack run yet";
+    grade("m-dr-c", dr.rate === null ? "" : dr.rate === 1 ? "ok" : dr.rate >= 0.9 ? "warn" : "bad");
+    $("m-ttd").textContent = fmtMs(td.median_ms);
+    $("m-ttd-s").textContent = td.n ? `p95 ${fmtMs(td.p95_ms)} · max ${fmtMs(td.max_ms)} · ${td.n} attack${td.n > 1 ? "s" : ""}` : "no attack detected yet";
+    grade("m-ttd-c", td.n ? (td.p95_ms < 1000 ? "ok" : td.p95_ms < 5000 ? "warn" : "bad") : "");
+    $("m-ttc").textContent = fmtMs(tc.median_ms);
+    $("m-ttc-s").textContent = tc.n ? `p95 ${fmtMs(tc.p95_ms)} · decide ${fmtMs(tc.decide_median_ms)} · deliver ${fmtMs(tc.deliver_median_ms)}`
+      : tc.awaiting_twin ? `${tc.awaiting_twin} waiting for the Twin` : "no isolation confirmed yet";
+    grade("m-ttc-c", tc.n ? (tc.p95_ms < 2000 ? "ok" : tc.p95_ms < 10000 ? "warn" : "bad") : "");
+    if (tc.refused_by_twin) $("m-ttc-s").textContent += ` · ${tc.refused_by_twin} refused by the Twin`;
+    const since = new Date(m.since);
+    $("dq-sub").textContent = `measured live since ${isNaN(since) ? "start" : since.toLocaleTimeString()} · attacks are labelled by the test tools, every other reading counts as honest`;
+    $("m-att").innerHTML = dr.recent.length ? dr.recent.slice(0, 6).map((a) => `<tr><td class="mono">${esc(a.attack)}</td>
+      <td><span class="tag ${a.detected ? "t-ok" : "t-bad"}">${a.flagged}/${a.readings}</span></td><td class="mono">${a.detected ? fmtMs(a.ttd_ms) : "missed"}</td></tr>`).join("")
+      : `<tr><td colspan="3" class="muted">None yet: run a G scenario or the attack injector</td></tr>`;
+    $("m-iso").innerHTML = tc.recent.length ? tc.recent.slice(0, 6).map((r) => `<tr><td class="mono">${esc(r.device_id)}</td><td class="mono">${fmtMs(r.total_ms)}</td>
+      <td class="mono muted">${fmtMs(r.decide_ms)} · ${fmtMs(r.deliver_ms)}</td></tr>`).join("") : `<tr><td colspan="3" class="muted">None yet</td></tr>`;
+    $("m-fpl").innerHTML = fp.recent.length ? fp.recent.slice(0, 6).map((r) => `<tr><td class="mono">${esc(new Date(r.ts).toLocaleTimeString())}</td>
+      <td class="mono">${esc(r.sensor_id || "?")}</td><td class="small">${esc((r.reasons[0] || "").split(":")[0])}</td></tr>`).join("")
+      : `<tr><td colspan="3" class="muted">None: no false alarm</td></tr>`;
+  }
   async function poll(force) {
     if (st.busy || !st.key || (st.paused && !force)) return;
     if (st.skip > 0 && !force) { st.skip--; return; }
     st.busy = true;
     try {
-      const [rd, th, se, au, he, bc] = await Promise.all([api("/api/readings?limit=300"), api("/api/threat"), api("/api/sensors"),
-        api("/api/audit?limit=400"), fetch("/health", { cache: "no-store" }).then((r) => r.json()).catch(() => ({})), brainCalls()]);
+      const [rd, th, se, au, he, bc, mt] = await Promise.all([api("/api/readings?limit=300"), api("/api/threat"), api("/api/sensors"),
+        api("/api/audit?limit=400"), fetch("/health", { cache: "no-store" }).then((r) => r.json()).catch(() => ({})), brainCalls(),
+        api("/api/metrics").catch((e) => { if (e.auth) throw e; return null; })]);
 
       // verdicts
       const fresh = (rd.items || []).filter(({ verdict }) => verdict && !st.seen.has(verdict.verdict_id)).reverse();
@@ -859,6 +929,7 @@ kbd{font:11px var(--mono);border:1px solid var(--line2);border-bottom-width:2px;
       $("k-bad").textContent = fmt(untrusted);
       $("k-badp").textContent = total ? `${(100 * untrusted / total).toFixed(2)}% of all readings` : "-";
       renderThreat(th);
+      renderMetrics(mt);
       st.contained = th.contained_devices || {};
       const cont = Object.keys(st.contained);
       $("k-cont").textContent = cont.length; $("k-cont").className = "v" + (cont.length ? " t-bad" : "");
@@ -930,6 +1001,13 @@ kbd{font:11px var(--mono);border:1px solid var(--line2);border-bottom-width:2px;
   });
   const setPaused = (p) => { st.paused = p; $("pause").textContent = p ? "▶ Resume" : "❚❚ Pause"; $("pause").setAttribute("aria-pressed", String(p)); $("live-txt").textContent = p ? "Paused" : "Live"; if (!p) poll(true); };
   $("pause").addEventListener("click", () => setPaused(!st.paused));
+  $("dq-reset").addEventListener("click", async () => {
+    const b = $("dq-reset");
+    if (!b.dataset.armed) { b.dataset.armed = "1"; b.textContent = "Confirm reset"; b.classList.add("danger");
+      setTimeout(() => { delete b.dataset.armed; b.textContent = "Reset figures"; b.classList.remove("danger"); }, 4000); return; }
+    delete b.dataset.armed; b.textContent = "Reset figures"; b.classList.remove("danger");
+    try { renderMetrics(await api("/api/metrics/reset", {})); toast("Detection-quality figures reset"); } catch (e) { toast(e.message, true); }
+  });
   $("menubtn").addEventListener("click", (e) => { e.stopPropagation(); const h = $("menu").classList.toggle("hidden"); $("menubtn").setAttribute("aria-expanded", String(!h)); });
   document.addEventListener("click", (e) => { if (!e.target.closest(".menu")) { $("menu").classList.add("hidden"); $("menubtn").setAttribute("aria-expanded", "false"); } });
   $("logout").addEventListener("click", () => lock(""));
