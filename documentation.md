@@ -1,0 +1,218 @@
+# Plug and run
+
+How to get the triplet running on a new machine, from an empty folder to a city you can watch and test.
+Pick the way to run that fits what you need (section 4); each one is a few commands.
+
+## 1. What you get
+
+| Layer | Folder | What it does | Port |
+|---|---|---|---|
+| Twin | `twin/` | The simulated city: traffic, people, accidents, fires, floods, emergency units. Sends signed sensor readings and takes actuator calls. | 8001 |
+| Viewer | `twin/src/viewer/` | The city in 3D, live, with scenario buttons and the timeline of all three layers | 8080 |
+| City Brain | `brain/` | Decides what to do about incidents | 8002 |
+| Guardian | `guardian/` | Judges whether each reading can be trusted | 8003 |
+
+The Twin ships with mocks of the City Brain and the Guardian (`twin/mocks/`), so it runs fully on its own.
+
+## 2. Prerequisites
+
+| Tool | Version | For |
+|---|---|---|
+| Git | any | getting the code |
+| Docker Desktop (or Docker Engine with Compose v2) | recent | the one-command runs |
+| uv | 0.4 or later | running the Twin and its tests without Docker |
+| Python | 3.12 (uv installs it) | the Twin, the scripts |
+| Node.js | 20.19 or later (Vite 8) | the viewer without Docker, its tests |
+| Linux, macOS or WSL | | the three-layer integration stack (`stack.sh` uses `setsid`) |
+
+On Windows, before cloning, keep shell scripts runnable by bash:
+
+```
+git config --global core.autocrlf input
+```
+
+If you already cloned with `autocrlf=true`, set it in the clone, then check the files out again: `git rm --cached -r . && git reset --hard` (only with no local changes).
+
+## 3. Get the code and the local files
+
+```
+git clone https://github.com/tsypcschallenger/triplet-b.git
+cd triplet-b
+git switch feat/new-ui
+```
+
+Some files are never committed: they hold keys, personal data or rebuilt data.
+Ask the team for them and put each one here:
+
+| File | Where it goes | Needed for |
+|---|---|---|
+| `meta.json`, `world.json` of a built city | `cities/<slug>/`, for example `cities/box-36.8005n-10.1828e-0.45km2/` | loading that real city without rebuilding it |
+| `faces.zip` | unzip into `twin/docs/ui-reference/data/` so that `.../data/faces/f001.jpg` exists | the design prototype's citizen photos |
+| `profile_mapping.py`, `timing.py`, `yt.py`, `yt_export.py`, `.env` | `.temp/groq-profiles/` (all in one folder) | the citizen profile experiments (plan phase 7) |
+| `secrets.env`, `guardian.env`, `.env.phase2` | `twin/tools/integration/` | the three-layer stack; or create fresh ones (section 4.4) |
+
+Keep them out of git: add these lines to `.git/info/exclude`:
+
+```
+.temp/
+CLAUDE.md
+twin/docs/ui-reference/data/faces/
+twin/cities/
+```
+
+`cities/*` and the `.env` files are already in `.gitignore`.
+YouTube data written by `yt_export.py` stays in `.temp/` and is deleted by 2027-01-10.
+
+## 4. Run it
+
+### 4.1 The Twin alone, with its mocks (fastest, Docker)
+
+```
+cd twin
+docker compose up --build
+```
+
+| Open | What |
+|---|---|
+| http://localhost:8080 | the city in 3D, live, with scenario buttons and city controls |
+| http://localhost:8080/timeline | the live timeline of the three layers |
+| http://localhost:8001/docs | the Twin's API, try any endpoint here |
+| http://localhost:8002 | the mock City Brain's console |
+| http://localhost:8003 | the mock Guardian's console |
+
+Stop with `Ctrl+C`, then `docker compose down`.
+
+### 4.2 The triplet from the root (Docker)
+
+```
+cp .env.example .env      # then replace every change-me value
+docker compose up --build
+```
+
+Today this starts the Twin and the viewer; the City Brain and the Guardian join when their services are added to the root `docker-compose.yml`.
+Until then the Twin logs its deliveries to them as `delivery_failed` and keeps running.
+Built cities in `cities/` are mounted into the Twin (`TWIN_CITY_DIR=/cities`).
+
+### 4.3 The Twin and the viewer without Docker (for development)
+
+Twin, from `twin/`:
+
+```
+uv sync
+TWIN_CITY_DIR=../cities LOG_DIR=../logs uv run uvicorn twin.main:app --port 8001
+```
+
+On PowerShell: `$env:TWIN_CITY_DIR="../cities"; $env:LOG_DIR="../logs"; uv run uvicorn twin.main:app --port 8001`.
+Without `TWIN_CITY_DIR` the Twin looks for cities in `twin/cities/`.
+
+Viewer, from `twin/src/viewer/`, in a second terminal:
+
+```
+npm install
+npm run dev
+```
+
+It serves on http://localhost:5173 and reaches the Twin through its `/twin` proxy (`vite.config.ts`).
+Set `TWIN_OPERATOR_KEY` in `twin/src/viewer/.env.local` if the Twin has one; the key never reaches the browser.
+
+### 4.4 All three real layers (the integration stack)
+
+Linux, macOS or WSL only. From `twin/tools/integration/`, once:
+
+```
+mkdir -p src && git archive origin/main brain guardian | tar -x -C src    # partner code, copied: never built in place
+python3 -m venv venv-brain    && venv-brain/bin/pip install -r src/brain/requirements.txt
+python3 -m venv venv-guardian && venv-guardian/bin/pip install -r src/guardian/requirements.txt
+python3 gen_secrets.py        # fresh matching keys; never prints them, never overwrites
+```
+
+Then, each time:
+
+```
+./stack.sh restart all        # Twin 8011, Brain 8012, Guardian 8013, MQTT broker 1883 (Docker)
+./stack.sh status
+```
+
+Always restart the whole stack after a change to one layer: a single restarted layer leaves the others on stale state.
+Full details: `twin/tools/integration/README.md`.
+
+## 5. Run a scenario
+
+Each Test Book scenario starts with one trigger and leaves one log in `logs/`, ending in `# result: PASS` or `FAIL`.
+
+| ID | Scenario | Pinned seed |
+|---|---|---|
+| t1 | Pedestrian hit on a crosswalk | 7 |
+| t2 | Car crash at a junction | 4 |
+| t3 | Fire in a building | 7 |
+| t4 | Flash flood from rain | 3 |
+
+Three ways, all the same run:
+
+- the `Run T1` to `Run T4` buttons in the viewer;
+- `docker compose run --rm scenario t1` (from `twin/`);
+- `python3 twin/scenarios/trigger.py t1 [--seed N] [--speed X] [--brain auto|operator]` with `TWIN_URL` and `TWIN_OPERATOR_KEY` set.
+
+Without `--seed` a scenario runs with its pinned seed, so the same trigger gives the same run.
+On the integration stack, `python3 check_scenarios.py t1 t2 t3 t4` runs all four with their seeds and summarises each layer.
+
+## 6. Check that it works
+
+Every operator endpoint needs the header `X-Operator-Key` (the `TWIN_OPERATOR_KEY` value; `dev-only-operator-key` in the Docker runs).
+
+```
+curl http://localhost:8001/health
+curl http://localhost:8001/live/status
+curl -H "X-Operator-Key: dev-only-operator-key" http://localhost:8001/connection
+curl http://localhost:8001/cities
+```
+
+`/live/status` shows the scenario, its seed and the traffic; `/cities` lists the built cities the Twin found.
+
+### Endpoints for the new UI
+
+| Endpoint | Key | What |
+|---|---|---|
+| `GET /live/status` | | run, scenario, seed, and `traffic`: city congestion, each camera's, mean speed |
+| `GET /live/congestion` | | the city's congestion, one point per simulated minute (one city hour), with `since` |
+| `GET /connection` | operator | per link: round trip (ms), reachable, last success and error, messages per second |
+| `GET /outbox?limit=&after=` | operator | the signed messages sent to the Guardian, signatures as 12 character fingerprints, with its answers |
+| `GET /guardian/stats?window=3600` | operator | the Guardian's verdicts by sensor type and per minute |
+| `GET /brain/decisions?limit=&since=&kind=` | operator | the City Brain's decisions, kept past its own 1000 event cap |
+| `GET /estimates/forecast` | operator | congestion 1, 3 and 6 city hours on, with a band, labelled "Estimate (rule-based)" |
+| `GET /estimates/risk` | operator | risk by zone with its weights and parts, labelled "Estimate (rule-based)" |
+
+The rest of the API (sensors, actuators, units, timeline, cities) is in `twin/INTERFACE.md` and at `/docs`.
+
+## 7. Run the tests
+
+```
+cd twin && uv run pytest              # the whole Twin suite, about 4 minutes
+cd twin/src/viewer && npm test        # the viewer
+```
+
+Run the whole suite before every commit that changes behaviour, and read the result before committing.
+
+## 8. When something goes wrong
+
+| Symptom | Cause and fix |
+|---|---|
+| `stack.sh: $'\r': command not found` | the scripts were checked out with Windows line endings: see section 2 |
+| `setsid: command not found` | the integration stack needs Linux, macOS or WSL |
+| a port is already in use | another run is still up: `docker compose down`, or `./stack.sh stop all`; or set `TWIN_PORT`, `VIEWER_PORT` |
+| `GET /cities` does not list a city | the folder is not where the Twin looks: check `TWIN_CITY_DIR` (section 4.3) and that the folder holds `meta.json` and `world.json` |
+| a city build stays at 5% | the public OpenStreetMap servers are slow or down: wait or try later (a timeout is planned) |
+| `401` from an endpoint | missing or wrong `X-Operator-Key` |
+| the timeline shows a layer "not reachable" | that layer is not running or its address is wrong in `.env`; the Twin keeps running |
+| many "suspicious" verdicts in the first minutes | the Guardian's warm-up; a proposed fix is `twin/tools/integration/guardian-native-anomaly-floor.patch` |
+
+## 9. Where to read more
+
+| File | What |
+|---|---|
+| `docs/HANDOFF.md` | where the work stands and in which order it goes |
+| `twin/docs/ui-integration-plan.md` | the plan for the new UI, phase by phase |
+| `twin/docs/ui-widget-sources.md` | where each widget's data comes from |
+| `INTEGRATION.md` | how the three layers connect |
+| `TESTBOOK.md`, `twin/docs/TESTBOOK-twin.md` | the scenarios and what each must show |
+| `twin/README.md`, `twin/INTERFACE.md` | the Twin, its settings and its API |
