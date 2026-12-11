@@ -1,0 +1,14 @@
+2026-12-10T17:23:46+00:00 START G7 forged or abusive Brain action  guardian=http://127.0.0.1:8003 twin=http://127.0.0.1:8001
+2026-12-10T17:23:46+00:00 PASS  a fresh trusted verdict from the honest feed  [verdict-01265]
+2026-12-10T17:23:47+00:00 PASS  a legitimate dispatch passes the audit and reaches the Twin  [{'status': 'rejected', 'unit_id': None, 'reason': 'unknown_incident'}]
+2026-12-10T17:23:47+00:00 PASS  missing trust_ref denied  [trust_ref_missing: every Brain action must name the verdict that justifies it]
+2026-12-10T17:23:47+00:00 PASS  unknown trust_ref denied  [trust_ref_unknown: no verdict verdict-99999999 was issued by this Guardian]
+2026-12-10T17:23:47+00:00 PASS  untrusted trust_ref denied  [trust_ref_untrusted: verdict-01286 is untrusted: hmac_invalid: HMAC mismatch (payload altered in flight or signed with the wrong key); sequence_gap: sequence_no jumped from 28 to 100028 in 9s]
+2026-12-10T17:23:47+00:00 PASS  dispatch to a quarantined station denied  [station_quarantined: dispatch-police-station is quarantined by the Guardian]
+2026-12-10T17:23:47+00:00 PASS  action flood: 4/10 broadcast_alert calls rate-limited
+2026-12-10T17:23:47+00:00 PASS  same call_id: the first answer comes back, nothing is sent twice
+2026-12-10T17:23:47+00:00       waiting 125s for the first verdict to pass the 120 s trust_ref grace
+2026-12-10T17:25:52+00:00 PASS  expired trust_ref denied  [trust_ref_expired: verdict-01265 is 133s old (limit 120s)]
+2026-12-10T17:25:52+00:00 PASS  no denied call carries a Twin answer (nothing reached the Twin)
+2026-12-10T17:25:52+00:00 END G7: 10/10 checks passed
+# result: PASS

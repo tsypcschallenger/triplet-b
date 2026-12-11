@@ -1,0 +1,8 @@
+2026-12-10T19:07:44+00:00 START G2 replay  guardian=http://localhost:8003 twin=http://localhost:8001
+2026-12-10T19:07:44+00:00 PASS  a captured trusted camera reading to replay  [cam-zone-02]
+2026-12-10T19:07:44+00:00 PASS  replay untrusted, reason names sequence_no  [['replay: sequence_no not increasing (4 <= 4): replay or reorder', 'sensor_flooding: reports every 0.0s, its cadence is 10s']]
+2026-12-10T19:07:45+00:00 PASS  a single replay does not contain the sensor
+2026-12-10T19:07:45+00:00 PASS  after K=3 replays within 10 s cam-zone-02 is isolated  [{'cam-zone-02': 'isolate'}]
+2026-12-10T19:07:45+00:00 PASS  the Brain still gets the original trusted verdict for that (sensor, sequence_no)
+2026-12-10T19:07:45+00:00 END G2: 5/5 checks passed
+# result: PASS

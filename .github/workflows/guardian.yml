@@ -1,0 +1,13 @@
+name: guardian
+on:
+  push: { paths: ["guardian/**"] }
+  pull_request: { paths: ["guardian/**"] }
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: guardian } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync
+      - run: uv run pytest -q

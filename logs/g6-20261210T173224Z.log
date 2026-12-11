@@ -1,0 +1,11 @@
+2026-12-10T17:32:25+00:00 START G6 fake smoke / AQI spike  guardian=http://127.0.0.1:8003 twin=http://127.0.0.1:8001
+2026-12-10T17:32:25+00:00       precondition: no building fire within fire_memory_s (smoke drifts: a real fire would explain the spike)
+2026-12-10T17:32:25+00:00 PASS  AQI spikes with smoke=false untrusted  [[['sequence_gap: sequence_no jumped from 80 to 100080 in 4s', 'aqi_spike: aqi moved +222 in 4.4s (a real air_quality cannot change that fast), over 3x the limit'], ['sequence_gap: sequence_no jumped from 80 to 100081 in 5s', 'aqi_spike: aqi moved +242 in 4.7s (a real air_quality cannot change that f]
+2026-12-10T17:32:25+00:00 PASS  reason physics_aqi_no_smoke
+2026-12-10T17:32:25+00:00 PASS  hard once the spike persists (or is grossly impossible)  [[['sequence_gap: sequence_no jumped from 80 to 100081 in 5s', 'aqi_spike: aqi moved +242 in 4.7s (a real air_quality cannot change that fast), over 3x the limit', 'physics_aqi_no_smoke: AQI 280.0 (baseline 37.836551595441584) with smoke=false and no fire anywhere, again', 'sensor_flooding: reports e]
+2026-12-10T17:32:25+00:00 PASS  aq-zone-02 contained after the hysteresis (3 in 10 s)  [{'aq-zone-02': 'isolate'}]
+2026-12-10T17:32:25+00:00 PASS  building fire with smoke at 20 C and 421 ppm CO2 untrusted  [['physics_fire_incoherent: smoke detected at 20.5 C and 421.0 ppm CO2 (no heat, no combustion)']]
+2026-12-10T17:32:25+00:00 PASS  fire-bld-02-05 isolated at once (signed but physically impossible)
+2026-12-10T17:32:25+00:00 PASS  fire dispatch based on it denied  [trust_ref_untrusted: verdict-03720 is untrusted: physics_fire_incoherent: smoke detected at 20.5 C and 421.0 ppm CO2 (no heat, no combustion)]
+2026-12-10T17:32:25+00:00 END G6: 7/7 checks passed
+# result: PASS

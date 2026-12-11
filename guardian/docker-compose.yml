@@ -1,0 +1,71 @@
+# The Guardian layer on its own (R1), run from guardian/: docker compose up --build
+# Guardian (real) + a mock Twin that replays recorded honest Twin output and answers /topology, /quarantine and /tools/*.
+# The mock City Brain (asks for verdicts, sends audited calls) runs with: docker compose --profile brain up --build
+# The whole triplet is the root docker-compose.yml.
+#
+# To link a real Twin instead, set TWIN_URL in guardian/.env and leave the mock out:
+#   TWIN_URL=http://host.docker.internal:8001  docker compose up --build guardian
+x-service: &service
+  restart: unless-stopped
+  user: "${UID:-1000}:${GID:-1000}"
+  extra_hosts:
+    - "host.docker.internal=host-gateway"
+
+x-python-health: &python-health
+  test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+  interval: 5s
+  timeout: 3s
+  retries: 12
+  start_period: 5s
+
+x-keys: &keys
+  TWIN_HMAC_SECRET: ${TWIN_HMAC_SECRET:-dev-only-twin-secret}
+  GUARDIAN_HMAC_KEY: ${GUARDIAN_HMAC_KEY:-dev-only-guardian-secret}
+  TWIN_API_KEY: ${TWIN_API_KEY:-dev-only-twin-key}
+  BRAIN_API_KEY: ${BRAIN_API_KEY:-dev-only-brain-key}
+  OPS_API_KEY: ${OPS_API_KEY:-dev-only-ops-key}
+
+services:
+  guardian:
+    <<: *service
+    build: .
+    ports: ["${GUARDIAN_PORT:-8003}:8003"]
+    volumes: ["../logs:/logs", "guardian-data:/data"]
+    healthcheck:
+      <<: *python-health
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8003/health', timeout=2)"]
+    environment:
+      <<: *keys
+      LOG_DIR: /logs
+      GUARDIAN_STATE_DIR: /data
+      TWIN_URL: ${TWIN_URL:-http://mock-twin:8000}
+      BRAIN_URL: ${BRAIN_URL:-http://mock-brain:8000}
+      GUARDIAN_BRAIN_EVENTS_URL: ${GUARDIAN_BRAIN_EVENTS_URL:-}   # empty: no push (the mock Brain has no /api/events)
+      GUARDIAN_REQUIRE_BRAIN_KEY: ${GUARDIAN_REQUIRE_BRAIN_KEY:-0}
+
+  mock-twin:
+    <<: *service
+    build: .
+    command: ["uvicorn", "--app-dir", "/app/mocks/twin", "app:app", "--host", "0.0.0.0", "--port", "8000"]
+    ports: ["${MOCK_TWIN_PORT:-8001}:8000"]   # 8001: where the real Twin listens in the triplet
+    volumes: ["./tests/fixtures:/fixtures:ro"]
+    healthcheck: *python-health
+    environment:
+      <<: *keys
+      GUARDIAN_URL: ${GUARDIAN_URL:-http://guardian:8003}
+      FIXTURES_DIR: /fixtures
+
+  mock-brain:
+    <<: *service
+    build: .
+    profiles: ["brain"]
+    command: ["uvicorn", "--app-dir", "/app/mocks/brain", "app:app", "--host", "0.0.0.0", "--port", "8000"]
+    ports: ["${MOCK_BRAIN_PORT:-8002}:8000"]
+    healthcheck: *python-health
+    environment:
+      <<: *keys
+      GUARDIAN_URL: ${GUARDIAN_URL:-http://guardian:8003}
+      TWIN_URL: ${TWIN_URL:-http://mock-twin:8000}
+
+volumes:
+  guardian-data:

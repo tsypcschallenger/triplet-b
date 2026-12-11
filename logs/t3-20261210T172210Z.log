@@ -1,0 +1,52 @@
+# t3 Fire in a building
+# started 2026-12-10T17:21:34.093Z, ended: closed, seed None, run 4
+# layer twin: reachable
+# layer guardian: reachable
+# layer city_brain: reachable
+2026-12-10T17:21:34.170Z  city_brain mode_changed               decisions now come from the auto rule
+2026-12-10T17:21:34.174Z  twin       scenario_started           t3 Fire in a building (brain: auto)
+2026-12-10T17:21:34.263Z  twin       live_reset                 live run 4: scenario building-fire
+2026-12-10T17:21:34.826Z  city_brain run_started                Twin run 4 (building-fire): incident board cleared
+2026-12-10T17:21:36.701Z  twin       sim_fire_started           sim t=10.1: fire_started
+2026-12-10T17:21:36.701Z  twin       sim_car_rerouted           sim t=10.2: car_rerouted
+2026-12-10T17:21:36.701Z  twin       sim_car_rerouted           sim t=10.2: car_rerouted
+2026-12-10T17:21:37.451Z  twin       sim_smoke_detected         sim t=13.2: smoke_detected
+2026-12-10T17:21:37.925Z  twin       building_fire_reading      fire-bld-01-03: smoke detected, 83.3 C, CO2 1183 ppm -> inc-0001
+2026-12-10T17:21:37.939Z  guardian   verdict_issued             verdict-00721 trusted for building_fire fire-bld-01-03
+2026-12-10T17:21:38.909Z  city_brain incident_reported          inc-0001: first trusted report (building_fire, verdict-00721)
+2026-12-10T17:21:38.920Z  twin       actuator_call_received     city_brain called dispatch_unit: auto rule: dispatch fire for inc-0001 (fire)
+2026-12-10T17:21:38.920Z  twin       unit_dispatched            dispatch_unit -> dispatched (fire1)
+2026-12-10T17:21:38.921Z  city_brain actuator_called            dispatch_fire on inc-0001: dispatched fire1
+2026-12-10T17:21:38.924Z  twin       sim_unit_dispatched        sim t=19.0: unit_dispatched
+2026-12-10T17:21:38.962Z  guardian   verdict_issued             verdict-00725 trusted for unit_status unit-fire1
+2026-12-10T17:21:39.650Z  twin       sim_unit_pulled_out        sim t=22.0: unit_pulled_out
+2026-12-10T17:21:39.651Z  twin       sim_car_yielding           sim t=22.0: car_yielding
+2026-12-10T17:21:41.274Z  twin       sim_car_yielding           sim t=28.5: car_yielding
+2026-12-10T17:21:42.986Z  guardian   verdict_issued             verdict-00741 trusted for building_fire fire-bld-01-03
+2026-12-10T17:21:43.524Z  twin       sim_unit_arrived           sim t=37.5: unit_arrived
+2026-12-10T17:21:43.524Z  twin       sim_incident_phase         sim t=37.5: incident_phase
+2026-12-10T17:21:43.524Z  twin       sim_incident_phase         sim t=37.5: incident_phase
+2026-12-10T17:21:43.524Z  twin       sim_firefighting_started   sim t=37.5: firefighting_started
+2026-12-10T17:21:43.774Z  twin       sim_witness_noticed        sim t=38.5: witness_noticed
+2026-12-10T17:21:43.992Z  guardian   verdict_issued             verdict-00743 trusted for unit_status unit-fire1
+2026-12-10T17:21:44.524Z  twin       sim_fire_extinguished      sim t=41.5: fire_extinguished
+2026-12-10T17:21:44.525Z  twin       sim_incident_phase         sim t=41.5: incident_phase
+2026-12-10T17:21:44.525Z  twin       sim_scene_cleared          sim t=41.5: scene_cleared
+2026-12-10T17:21:44.525Z  twin       sim_unit_left_scene        sim t=41.5: unit_left_scene
+2026-12-10T17:21:44.996Z  twin       building_fire_reading      fire-bld-01-03: smoke gone -> inc-0001
+2026-12-10T17:21:45.001Z  guardian   verdict_issued             verdict-00744 trusted for building_fire fire-bld-01-03
+2026-12-10T17:21:45.001Z  guardian   verdict_issued             verdict-00745 trusted for unit_status unit-fire1
+2026-12-10T17:21:45.174Z  twin       sim_call_started           sim t=44.1: call_started
+2026-12-10T17:21:50.025Z  twin       sim_call_ended             sim t=63.5: call_ended
+2026-12-10T17:22:10.349Z  twin       sim_unit_back_at_station   sim t=144.8: unit_back_at_station
+2026-12-10T17:22:10.349Z  twin       sim_incident_phase         sim t=144.8: incident_phase
+# seen    twin:sim_fire_started (a building catches fire)
+# seen    twin:building_fire_reading (the smoke sensor of the burning building leaves the Twin as a signed reading)
+# seen    guardian:verdict_issued (the Guardian judges the report)
+# seen    city_brain:incident_reported (the Brain lists the incident from a trusted report)
+# seen    city_brain:actuator_called (the Brain decides and calls an actuator)
+# seen    twin:unit_dispatched (the Twin sends a fire truck out of its station)
+# seen    twin:sim_unit_arrived (the truck reaches the building)
+# seen    twin:sim_fire_extinguished (the firefighters put the fire out)
+# seen    twin:sim_scene_cleared (the scene is cleared)
+# result: PASS

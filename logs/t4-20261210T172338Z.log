@@ -1,0 +1,95 @@
+# t4 Flash flood from rain
+# started 2026-12-10T17:22:13.680Z, ended: closed, seed None, run 5
+# layer twin: reachable
+# layer guardian: reachable
+# layer city_brain: reachable
+2026-12-10T17:22:13.869Z  city_brain mode_changed               decisions now come from the auto rule
+2026-12-10T17:22:13.873Z  twin       scenario_started           t4 Flash flood from rain (brain: auto)
+2026-12-10T17:22:13.964Z  twin       live_reset                 live run 5: scenario flood
+2026-12-10T17:22:14.621Z  city_brain run_started                Twin run 5 (flood): incident board cleared
+2026-12-10T17:22:16.374Z  twin       sim_rain_started           sim t=10.1: rain_started
+2026-12-10T17:22:19.875Z  twin       sim_water_rising           sim t=24.1: water_rising
+2026-12-10T17:22:26.874Z  twin       sim_street_flooded         sim t=52.1: street_flooded
+2026-12-10T17:22:26.874Z  twin       sim_car_parks_elsewhere    sim t=52.1: car_parks_elsewhere
+2026-12-10T17:22:37.374Z  twin       sim_incident               sim t=94.1: incident
+2026-12-10T17:22:37.375Z  twin       sim_witness_noticed        sim t=94.1: witness_noticed
+2026-12-10T17:22:37.375Z  twin       sim_witness_noticed        sim t=94.1: witness_noticed
+2026-12-10T17:22:37.375Z  twin       sim_witness_noticed        sim t=94.1: witness_noticed
+2026-12-10T17:22:37.651Z  twin       sim_pedestrian_turned_back sim t=95.2: pedestrian_turned_back
+2026-12-10T17:22:37.749Z  twin       sim_call_started           sim t=95.6: call_started
+2026-12-10T17:22:38.268Z  twin       emergency_call_reading     emergency call 0a638c-r5-call-0001 (flood) -> inc-0001
+2026-12-10T17:22:38.272Z  guardian   verdict_issued             verdict-00967 trusted for emergency_call caller-flood_driver
+2026-12-10T17:22:38.600Z  twin       sim_call_started           sim t=99.0: call_started
+2026-12-10T17:22:38.699Z  twin       sim_call_started           sim t=99.4: call_started
+2026-12-10T17:22:39.018Z  city_brain incident_reported          inc-0001: first trusted report (emergency_call, verdict-00967)
+2026-12-10T17:22:39.068Z  twin       actuator_call_received     city_brain called dispatch_unit: auto rule: dispatch fire for inc-0001 (flood)
+2026-12-10T17:22:39.068Z  twin       unit_dispatched            dispatch_unit -> dispatched (fire1)
+2026-12-10T17:22:39.069Z  city_brain actuator_called            dispatch_fire on inc-0001: dispatched fire1
+2026-12-10T17:22:39.071Z  twin       actuator_call_received     city_brain called dispatch_unit: auto rule: dispatch police for inc-0001 (flood)
+2026-12-10T17:22:39.071Z  twin       unit_dispatched            dispatch_unit -> dispatched (police1)
+2026-12-10T17:22:39.073Z  city_brain actuator_called            dispatch_police on inc-0001: dispatched police1
+2026-12-10T17:22:39.076Z  twin       sim_unit_dispatched        sim t=100.8: unit_dispatched
+2026-12-10T17:22:39.076Z  twin       sim_unit_dispatched        sim t=100.8: unit_dispatched
+2026-12-10T17:22:39.076Z  twin       sim_unit_pulled_out        sim t=100.9: unit_pulled_out
+2026-12-10T17:22:39.076Z  twin       sim_unit_pulled_out        sim t=100.9: unit_pulled_out
+2026-12-10T17:22:39.077Z  twin       actuator_call_received     city_brain called set_pump_state: auto rule: start pump for inc-0001 (flood)
+2026-12-10T17:22:39.077Z  twin       pump_started               set_pump_state -> on (pump-2-3)
+2026-12-10T17:22:39.078Z  city_brain actuator_called            start_pump on inc-0001: on 
+2026-12-10T17:22:39.099Z  twin       sim_pump_started           sim t=100.9: pump_started
+2026-12-10T17:22:39.289Z  twin       emergency_call_reading     emergency call 0a638c-r5-call-0002 (flood) -> inc-0001
+2026-12-10T17:22:39.291Z  guardian   verdict_issued             verdict-00996 trusted for emergency_call caller-ped3
+2026-12-10T17:22:39.291Z  guardian   verdict_issued             verdict-00997 trusted for unit_status unit-fire1
+2026-12-10T17:22:39.291Z  guardian   verdict_issued             verdict-00998 trusted for unit_status unit-police1
+2026-12-10T17:22:42.550Z  twin       sim_call_ended             sim t=114.8: call_ended
+2026-12-10T17:22:42.702Z  twin       sim_call_ended             sim t=115.4: call_ended
+2026-12-10T17:22:43.674Z  twin       sim_call_ended             sim t=119.3: call_ended
+2026-12-10T17:22:44.100Z  twin       sim_incident               sim t=121.0: incident
+2026-12-10T17:22:44.100Z  twin       sim_witness_noticed        sim t=121.0: witness_noticed
+2026-12-10T17:22:44.100Z  twin       sim_witness_noticed        sim t=121.0: witness_noticed
+2026-12-10T17:22:45.624Z  twin       sim_call_started           sim t=127.1: call_started
+2026-12-10T17:22:45.975Z  twin       sim_call_started           sim t=128.5: call_started
+2026-12-10T17:22:46.949Z  twin       sim_unit_arrived           sim t=132.4: unit_arrived
+2026-12-10T17:22:46.950Z  twin       sim_incident_phase         sim t=132.4: incident_phase
+2026-12-10T17:22:46.950Z  twin       sim_incident_phase         sim t=132.4: incident_phase
+2026-12-10T17:22:46.950Z  twin       sim_rescue_started         sim t=132.4: rescue_started
+2026-12-10T17:22:47.317Z  guardian   verdict_issued             verdict-01015 trusted for unit_status unit-fire1
+2026-12-10T17:22:49.725Z  twin       sim_call_ended             sim t=143.5: call_ended
+2026-12-10T17:22:50.075Z  twin       sim_unit_arrived           sim t=144.9: unit_arrived
+2026-12-10T17:22:50.075Z  twin       sim_barrier_placed         sim t=144.9: barrier_placed
+2026-12-10T17:22:50.338Z  guardian   verdict_issued             verdict-01046 trusted for unit_status unit-police1
+2026-12-10T17:22:50.499Z  twin       sim_call_ended             sim t=146.6: call_ended
+2026-12-10T17:22:51.974Z  twin       sim_driver_rescued         sim t=152.5: driver_rescued
+2026-12-10T17:22:57.027Z  twin       sim_pedestrian_rescued     sim t=172.7: pedestrian_rescued
+2026-12-10T17:22:57.027Z  twin       sim_incident_phase         sim t=172.7: incident_phase
+2026-12-10T17:22:57.674Z  twin       sim_witness_noticed        sim t=175.3: witness_noticed
+2026-12-10T17:22:58.549Z  twin       sim_call_started           sim t=178.8: call_started
+2026-12-10T17:22:58.825Z  twin       sim_rain_stopped           sim t=179.9: rain_stopped
+2026-12-10T17:22:59.028Z  twin       sim_pedestrian_turned_back sim t=180.7: pedestrian_turned_back
+2026-12-10T17:23:03.551Z  twin       sim_pedestrian_turned_back sim t=198.8: pedestrian_turned_back
+2026-12-10T17:23:04.808Z  twin       sim_call_ended             sim t=203.8: call_ended
+2026-12-10T17:23:21.624Z  twin       sim_incident_phase         sim t=271.1: incident_phase
+2026-12-10T17:23:21.624Z  twin       sim_incident_phase         sim t=271.1: incident_phase
+2026-12-10T17:23:21.624Z  twin       sim_scene_cleared          sim t=271.1: scene_cleared
+2026-12-10T17:23:21.650Z  twin       sim_unit_left_scene        sim t=271.2: unit_left_scene
+2026-12-10T17:23:21.651Z  twin       sim_unit_left_scene        sim t=271.2: unit_left_scene
+2026-12-10T17:23:21.651Z  twin       sim_barrier_removed        sim t=271.2: barrier_removed
+2026-12-10T17:23:22.458Z  guardian   verdict_issued             verdict-01180 trusted for unit_status unit-fire1
+2026-12-10T17:23:22.458Z  guardian   verdict_issued             verdict-01181 trusted for unit_status unit-police1
+2026-12-10T17:23:25.599Z  twin       sim_street_passable        sim t=287.0: street_passable
+2026-12-10T17:23:32.149Z  twin       sim_unit_back_at_station   sim t=313.2: unit_back_at_station
+2026-12-10T17:23:32.598Z  twin       sim_water_drained          sim t=315.0: water_drained
+2026-12-10T17:23:38.549Z  twin       sim_unit_back_at_station   sim t=338.8: unit_back_at_station
+2026-12-10T17:23:38.549Z  twin       sim_incident_phase         sim t=338.8: incident_phase
+# seen    twin:sim_rain_started (a cloudburst starts)
+# seen    twin:sim_street_flooded (water fills the dip of street 2-3 and careful drivers stay out)
+# seen    twin:sim_incident (a driver who ignores the water stalls in it, and a pedestrian is trapped)
+# seen    twin:emergency_call_reading (a flood call leaves the Twin as a signed reading)
+# seen    guardian:verdict_issued (the Guardian judges the report)
+# seen    city_brain:incident_reported (the Brain lists the incident from a trusted report)
+# seen    city_brain:actuator_called (the Brain decides and calls an actuator)
+# seen    twin:unit_dispatched (the Twin sends the fire truck out of its station)
+# seen    twin:sim_unit_arrived (the fire truck reaches the stalled car)
+# seen    twin:sim_driver_rescued (firefighters get the driver out)
+# seen    twin:sim_pedestrian_rescued (firefighters lead the trapped pedestrian out of the water)
+# seen    twin:sim_scene_cleared (the water is down and the car is towed away)
+# result: PASS

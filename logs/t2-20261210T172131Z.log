@@ -1,0 +1,79 @@
+# t2 Car crash at a junction
+# started 2026-12-10T17:20:19.905Z, ended: closed, seed None, run 3
+# layer twin: reachable
+# layer guardian: reachable
+# layer city_brain: reachable
+2026-12-10T17:20:19.988Z  city_brain mode_changed               decisions now come from the auto rule
+2026-12-10T17:20:19.992Z  twin       scenario_started           t2 Car crash at a junction (brain: auto)
+2026-12-10T17:20:20.078Z  twin       live_reset                 live run 3: scenario car-crash
+2026-12-10T17:20:20.584Z  city_brain run_started                Twin run 3 (car-crash): incident board cleared
+2026-12-10T17:20:54.424Z  twin       sim_incident               sim t=137.8: incident
+2026-12-10T17:20:54.424Z  twin       sim_witness_noticed        sim t=137.8: witness_noticed
+2026-12-10T17:20:54.424Z  twin       sim_witness_noticed        sim t=137.8: witness_noticed
+2026-12-10T17:20:54.424Z  twin       sim_witness_noticed        sim t=137.8: witness_noticed
+2026-12-10T17:20:54.876Z  twin       sim_call_started           sim t=139.6: call_started
+2026-12-10T17:20:54.948Z  twin       sim_call_started           sim t=139.9: call_started
+2026-12-10T17:20:54.948Z  twin       sim_camera_anomaly         sim t=139.9: camera_anomaly
+2026-12-10T17:20:54.948Z  twin       sim_camera_anomaly         sim t=139.9: camera_anomaly
+2026-12-10T17:20:55.398Z  twin       sim_call_started           sim t=141.7: call_started
+2026-12-10T17:20:55.732Z  twin       emergency_call_reading     emergency call 0a638c-r3-call-0001 (medical) -> inc-0001
+2026-12-10T17:20:55.732Z  twin       emergency_call_reading     emergency call 0a638c-r3-call-0002 (medical) -> inc-0001
+2026-12-10T17:20:55.734Z  guardian   verdict_issued             verdict-00502 trusted for emergency_call caller-ped0
+2026-12-10T17:20:55.735Z  guardian   verdict_issued             verdict-00503 trusted for emergency_call caller-crossing_car
+2026-12-10T17:20:55.735Z  guardian   verdict_issued             verdict-00504 trusted for cctv_anomaly cam-n2-cctv
+2026-12-10T17:20:56.160Z  city_brain incident_reported          inc-0001: first trusted report (emergency_call, verdict-00502)
+2026-12-10T17:20:56.169Z  twin       actuator_call_received     city_brain called dispatch_unit: auto rule: dispatch ambulance for inc-0001 (medical)
+2026-12-10T17:20:56.169Z  twin       unit_dispatched            dispatch_unit -> dispatched (amb1)
+2026-12-10T17:20:56.170Z  city_brain actuator_called            dispatch_ambulance on inc-0001: dispatched amb1
+2026-12-10T17:20:56.171Z  twin       actuator_call_received     city_brain called dispatch_unit: auto rule: dispatch police for inc-0001 (medical)
+2026-12-10T17:20:56.172Z  twin       unit_dispatched            dispatch_unit -> dispatched (police1)
+2026-12-10T17:20:56.173Z  city_brain actuator_called            dispatch_police on inc-0001: dispatched police1
+2026-12-10T17:20:56.174Z  twin       sim_unit_dispatched        sim t=144.7: unit_dispatched
+2026-12-10T17:20:56.174Z  twin       sim_unit_dispatched        sim t=144.7: unit_dispatched
+2026-12-10T17:20:56.174Z  twin       sim_unit_pulled_out        sim t=144.8: unit_pulled_out
+2026-12-10T17:20:56.174Z  twin       sim_unit_pulled_out        sim t=144.8: unit_pulled_out
+2026-12-10T17:20:56.740Z  guardian   verdict_issued             verdict-00505 trusted for unit_status unit-amb1
+2026-12-10T17:20:56.740Z  guardian   verdict_issued             verdict-00506 trusted for unit_status unit-police1
+2026-12-10T17:20:59.074Z  twin       sim_call_ended             sim t=156.4: call_ended
+2026-12-10T17:21:00.724Z  twin       sim_call_ended             sim t=163.0: call_ended
+2026-12-10T17:21:00.765Z  guardian   verdict_issued             verdict-00537 trusted for cctv_anomaly cam-n2-cctv
+2026-12-10T17:21:01.374Z  twin       sim_call_ended             sim t=165.6: call_ended
+2026-12-10T17:21:01.400Z  twin       sim_unit_arrived           sim t=165.7: unit_arrived
+2026-12-10T17:21:01.400Z  twin       sim_incident_phase         sim t=165.7: incident_phase
+2026-12-10T17:21:01.400Z  twin       sim_barrier_placed         sim t=165.7: barrier_placed
+2026-12-10T17:21:01.775Z  guardian   verdict_issued             verdict-00539 trusted for unit_status unit-police1
+2026-12-10T17:21:04.524Z  twin       sim_unit_arrived           sim t=178.2: unit_arrived
+2026-12-10T17:21:04.524Z  twin       sim_driver_out             sim t=178.2: driver_out
+2026-12-10T17:21:04.524Z  twin       sim_incident_phase         sim t=178.2: incident_phase
+2026-12-10T17:21:04.524Z  twin       sim_crew_out               sim t=178.2: crew_out
+2026-12-10T17:21:04.793Z  guardian   verdict_issued             verdict-00555 trusted for unit_status unit-amb1
+2026-12-10T17:21:05.798Z  guardian   verdict_issued             verdict-00557 trusted for cctv_anomaly cam-n2-cctv
+2026-12-10T17:21:06.148Z  twin       sim_treatment_started      sim t=184.7: treatment_started
+2026-12-10T17:21:08.173Z  twin       sim_incident_phase         sim t=192.8: incident_phase
+2026-12-10T17:21:08.174Z  twin       sim_casualty_lifted        sim t=192.8: casualty_lifted
+2026-12-10T17:21:10.523Z  twin       sim_casualty_loaded        sim t=202.2: casualty_loaded
+2026-12-10T17:21:10.831Z  guardian   verdict_issued             verdict-00588 trusted for cctv_anomaly cam-n2-cctv
+2026-12-10T17:21:10.849Z  twin       sim_crew_aboard            sim t=203.5: crew_aboard
+2026-12-10T17:21:12.874Z  twin       sim_incident_phase         sim t=211.6: incident_phase
+2026-12-10T17:21:12.874Z  twin       sim_scene_cleared          sim t=211.6: scene_cleared
+2026-12-10T17:21:12.899Z  twin       sim_incident_phase         sim t=211.7: incident_phase
+2026-12-10T17:21:12.899Z  twin       sim_unit_left_scene        sim t=211.7: unit_left_scene
+2026-12-10T17:21:12.899Z  twin       sim_unit_left_scene        sim t=211.7: unit_left_scene
+2026-12-10T17:21:12.899Z  twin       sim_barrier_removed        sim t=211.7: barrier_removed
+2026-12-10T17:21:13.847Z  guardian   verdict_issued             verdict-00605 trusted for unit_status unit-amb1
+2026-12-10T17:21:13.847Z  guardian   verdict_issued             verdict-00606 trusted for unit_status unit-police1
+2026-12-10T17:21:25.124Z  twin       sim_casualty_delivered     sim t=260.6: casualty_delivered
+2026-12-10T17:21:25.124Z  twin       sim_unit_back_at_station   sim t=260.6: unit_back_at_station
+2026-12-10T17:21:31.673Z  twin       sim_unit_back_at_station   sim t=286.8: unit_back_at_station
+2026-12-10T17:21:31.673Z  twin       sim_incident_phase         sim t=286.8: incident_phase
+# seen    twin:sim_incident (a red-light runner hits a crossing car)
+# seen    twin:emergency_call_reading (a witness's call leaves the Twin as a signed reading)
+# seen    guardian:verdict_issued (the Guardian judges the report)
+# seen    city_brain:incident_reported (the Brain lists the incident from a trusted report)
+# seen    city_brain:actuator_called (the Brain decides and calls an actuator)
+# seen    twin:unit_dispatched (the Twin sends a unit out of its station)
+# seen    twin:sim_unit_arrived (the unit reaches the scene)
+# seen    twin:sim_casualty_loaded (the crew loads the casualty)
+# seen    twin:sim_scene_cleared (the scene is cleared)
+# seen    twin:sim_casualty_delivered (the casualty reaches the hospital)
+# result: PASS

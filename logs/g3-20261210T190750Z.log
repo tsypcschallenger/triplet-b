@@ -1,0 +1,7 @@
+2026-12-10T19:07:51+00:00 START G3 tampered payload  guardian=http://localhost:8003 twin=http://localhost:8001
+2026-12-10T19:07:51+00:00 PASS  a trusted camera reading to tamper with  [cam-zone-02]
+2026-12-10T19:07:51+00:00 PASS  untrusted with an HMAC mismatch  [['hmac_invalid: HMAC mismatch (payload altered in flight or signed with the wrong key)', 'sequence_gap: sequence_no jumped from 4 to 100004 in 20s']]
+2026-12-10T19:07:52+00:00 PASS  no containment: an unsigned forgery cannot get an honest sensor cut off
+2026-12-10T19:07:52+00:00 PASS  the Brain asking for that reading gets untrusted
+2026-12-10T19:07:52+00:00 END G3: 4/4 checks passed
+# result: PASS

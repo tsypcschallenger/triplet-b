@@ -1,7 +1,7 @@
 # Starts the whole city: docker compose up --build
 # Each layer provides <layer>/Dockerfile and adds its own service here when its folder lands.
 # Partner addresses and keys come from .env (see .env.example), never from code.
-# Until the City Brain and the Guardian are added, the Twin logs its deliveries to them as failed and keeps running.
+# Until the City Brain is added, the Twin logs its deliveries to it as failed and keeps running.
 
 x-partners: &partners
   TWIN_URL: ${TWIN_URL:-http://twin:8001}
@@ -26,6 +26,8 @@ services:
       TWIN_OPERATOR_KEY: ${TWIN_OPERATOR_KEY:-dev-only-operator-key}
       TWIN_SCENARIO: ${TWIN_SCENARIO:-city}
       TWIN_SEED: ${TWIN_SEED:-}
+      # the Guardian has registered these types (guardian/config/registry.json); unset, the Twin would withhold them
+      GUARDIAN_EXTENDED_TYPES: ${GUARDIAN_EXTENDED_TYPES:-cctv_anomaly,building_fire,unit_status}
     ports: ["8001:8001"]
     volumes: ["./logs:/logs"]
     healthcheck:
@@ -41,6 +43,30 @@ services:
       retries: 12
       start_period: 5s
 
+  # The Guardian (NexaGuard): verdicts on every reading, containment, audited Brain actions. Console: http://localhost:8003
+  guardian:
+    build: ./guardian
+    user: "${UID:-1000}:${GID:-1000}"
+    environment:
+      <<: *partners
+      LOG_DIR: /logs
+      GUARDIAN_STATE_DIR: /data
+    ports: ["8003:8003"]
+    volumes: ["./logs:/logs", "guardian-data:/data"]
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request as u; u.urlopen('http://127.0.0.1:8003/health', timeout=2)",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+    restart: unless-stopped
+
   # The city in 3D, with its scenario buttons and the live timeline: http://localhost:8080
   viewer:
     build: ./twin/src/viewer
@@ -50,3 +76,6 @@ services:
     ports: ["${VIEWER_PORT:-8080}:80"]
     depends_on:
       twin: { condition: service_healthy }
+
+volumes:
+  guardian-data:

@@ -7,7 +7,7 @@ Each layer is built by a different team and runs on its own; the root of this re
 |-------|------|--------|--------------|
 | Twin | Onymous | [`twin/`](twin/) | What is happening in the city? |
 | City Brain | _to be added_ | `brain/` | What should we do? |
-| Guardian | _to be added_ | `guardian/` | Is this data telling the truth? |
+| Guardian | NexaGuard | [`guardian/`](guardian/) | Is this data telling the truth? |
 
 **Members:** _each team lists its members in its own layer README._
 
@@ -18,10 +18,10 @@ cp .env.example .env     # partner addresses and keys live here, never in code
 docker compose up --build
 ```
 
-Today this starts the Twin and its 3D viewer.
+Today this starts the Twin, its 3D viewer and the Guardian (console at http://localhost:8003).
 Each team adds its own service to `docker-compose.yml` when its folder lands.
 
-Run a single layer alone with its mocks: see `<layer>/README.md` (for the Twin, [`twin/README.md`](twin/README.md)).
+Run a single layer alone with its mocks: see `<layer>/README.md` (for the Twin, [`twin/README.md`](twin/README.md); for the Guardian, [`guardian/README.md`](guardian/README.md)).
 
 ## Map
 

@@ -1,0 +1,216 @@
+{
+  "_comment": "The Guardian's sensor registry, contract 1.0. `value` must hold exactly these fields. Ranges: outside hard_* is impossible (hard), beyond soft_* is unusual (soft). cadence_s: how often a periodic sensor reports (null: event-driven). id_patterns: regexes an id of this type must match. fixed_zone: the sensor never moves, so its zone_id must match the topology. dynamic_ids: ids appear at run time (callers, units), so absence from the topology is not suspicious. cadence_exempt: a reading with these values may come early (the Twin sends the end of a fire at once).",
+  "contract_version": "1.0",
+  "types": {
+    "traffic_camera": {
+      "fields": {
+        "vehicle_count": {
+          "type": "int",
+          "hard_min": 0,
+          "hard_max": 500,
+          "soft_max": 200
+        },
+        "avg_speed_kmh": {
+          "type": "float",
+          "hard_min": 0,
+          "hard_max": 200,
+          "soft_max": 90
+        },
+        "congestion_score": {
+          "type": "float",
+          "hard_min": 0,
+          "hard_max": 1
+        }
+      },
+      "cadence_s": 10,
+      "periodic": true,
+      "fixed_zone": true,
+      "id_patterns": [
+        "^cam-[a-z0-9-]+$"
+      ],
+      "exclude_patterns": [
+        "-cctv$"
+      ]
+    },
+    "air_quality": {
+      "fields": {
+        "aqi": {
+          "type": "float",
+          "hard_min": 0,
+          "hard_max": 500,
+          "soft_max": 400
+        },
+        "smoke": {
+          "type": "bool"
+        }
+      },
+      "cadence_s": 10,
+      "periodic": true,
+      "fixed_zone": true,
+      "id_patterns": [
+        "^aq-zone-[0-9]{2}$"
+      ]
+    },
+    "rain_gauge": {
+      "fields": {
+        "rainfall_mm_h": {
+          "type": "float",
+          "hard_min": 0,
+          "hard_max": 300,
+          "soft_max": 150
+        }
+      },
+      "cadence_s": 10,
+      "periodic": true,
+      "fixed_zone": true,
+      "topology_type": "rainfall",
+      "id_patterns": [
+        "^rain-dip-[0-9]+-[0-9]+$"
+      ]
+    },
+    "water_level": {
+      "fields": {
+        "level_m": {
+          "type": "float",
+          "hard_min": 0,
+          "hard_max": 3.0,
+          "soft_max": 1.5
+        }
+      },
+      "cadence_s": 5,
+      "periodic": true,
+      "fixed_zone": true,
+      "id_patterns": [
+        "^wl-dip-[0-9]+-[0-9]+$"
+      ]
+    },
+    "flow_meter": {
+      "fields": {
+        "flow_rate_m3s": {
+          "type": "float",
+          "hard_min": 0,
+          "hard_max": 50,
+          "soft_max": 10
+        }
+      },
+      "cadence_s": 5,
+      "periodic": true,
+      "fixed_zone": true,
+      "derived_from": "water_level",
+      "id_patterns": [
+        "^flow-dip-[0-9]+-[0-9]+$"
+      ]
+    },
+    "emergency_call": {
+      "fields": {
+        "call_id": {
+          "type": "str",
+          "max_len": 128
+        },
+        "incident_type": {
+          "type": "str",
+          "enum": [
+            "fire",
+            "flood",
+            "medical",
+            "crime"
+          ]
+        },
+        "caller_id": {
+          "type": "str",
+          "max_len": 128
+        }
+      },
+      "cadence_s": null,
+      "periodic": false,
+      "fixed_zone": false,
+      "id_patterns": [
+        "^caller-[A-Za-z0-9_.-]+$"
+      ],
+      "dynamic_ids": true
+    },
+    "cctv_anomaly": {
+      "fields": {
+        "anomaly_type": {
+          "type": "str",
+          "enum": [
+            "collision",
+            "stopped_vehicle"
+          ]
+        },
+        "confidence": {
+          "type": "float",
+          "hard_min": 0,
+          "hard_max": 1
+        }
+      },
+      "cadence_s": null,
+      "min_interval_s": 5,
+      "periodic": false,
+      "fixed_zone": true,
+      "id_patterns": [
+        "^cam-[a-z0-9-]+-cctv$"
+      ]
+    },
+    "building_fire": {
+      "fields": {
+        "building_id": {
+          "type": "str",
+          "max_len": 64
+        },
+        "smoke_detected": {
+          "type": "bool"
+        },
+        "temp_c": {
+          "type": "float",
+          "hard_min": -40,
+          "hard_max": 1500,
+          "soft_max": 900
+        },
+        "co2_ppm": {
+          "type": "float",
+          "hard_min": 0,
+          "hard_max": 100000,
+          "soft_max": 40000
+        }
+      },
+      "cadence_s": null,
+      "min_interval_s": 5,
+      "periodic": false,
+      "fixed_zone": true,
+      "id_patterns": [
+        "^fire-[A-Za-z0-9_-]+$"
+      ],
+      "cadence_exempt": {
+        "smoke_detected": false
+      }
+    },
+    "unit_status": {
+      "fields": {
+        "unit_id": {
+          "type": "str",
+          "max_len": 64
+        },
+        "incident_id": {
+          "type": "str",
+          "max_len": 128
+        },
+        "state": {
+          "type": "str",
+          "enum": [
+            "en_route",
+            "on_scene",
+            "returning"
+          ]
+        }
+      },
+      "cadence_s": null,
+      "periodic": false,
+      "fixed_zone": false,
+      "id_patterns": [
+        "^unit-[A-Za-z0-9_-]+$"
+      ],
+      "dynamic_ids": true
+    }
+  }
+}

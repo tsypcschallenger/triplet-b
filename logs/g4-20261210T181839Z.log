@@ -1,0 +1,13 @@
+2026-12-10T18:18:40+00:00 START G4 sensor silence  guardian=http://localhost:8003 twin=http://localhost:8001
+2026-12-10T18:18:40+00:00 PASS  heartbeat 1 trusted  [["unregistered_sensor: rain-dip-9-9 is not in the Twin's topology"]]
+2026-12-10T18:18:50+00:00 PASS  heartbeat 2 trusted  [["unregistered_sensor: rain-dip-9-9 is not in the Twin's topology"]]
+2026-12-10T18:19:00+00:00 PASS  heartbeat 3 trusted  [["unregistered_sensor: rain-dip-9-9 is not in the Twin's topology"]]
+2026-12-10T18:19:26+00:00 PASS  stale after 2x10 s cadence + grace (16s of silence)
+2026-12-10T18:19:26+00:00 PASS  WS system event
+2026-12-10T18:19:26+00:00 PASS  WS alert event (the Brain is warned of degraded data)
+2026-12-10T18:19:26+00:00 PASS  not contained: silence is a fault, not an attack
+2026-12-10T18:19:26+00:00 PASS  recovers: the next reading is trusted
+2026-12-10T18:19:26+00:00 PASS  state back to HEALTHY
+2026-12-10T18:19:26+00:00 PASS  WS system event on recovery
+2026-12-10T18:19:26+00:00 END G4: 10/10 checks passed
+# result: PASS

@@ -1,8 +1,11 @@
-# never commit secrets (kit handover section 2)
+__pycache__/
+*.pyc
+*.egg-info/
+.venv/
+.pytest_cache/
 .env
-secrets/
-certs/
-*.key
-ca.crt
-*-password.txt
-*.pem
+.env.*
+!.env.example
+.DS_Store
+# runtime state written by GUARDIAN_STATE_DIR when run outside Docker
+.state/

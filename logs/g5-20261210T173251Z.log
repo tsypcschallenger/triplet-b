@@ -1,0 +1,12 @@
+2026-12-10T17:32:52+00:00 START G5 emergency-call flood  guardian=http://127.0.0.1:8003 twin=http://127.0.0.1:8001
+2026-12-10T17:32:52+00:00 PASS  six known caller phones to compromise  [['caller-ped4', 'caller-ped5', 'caller-ped6', 'caller-ped7', 'caller-ped8', 'caller-ped9']]
+2026-12-10T17:32:52+00:00 PASS  60/60 flood calls untrusted (rate limit)
+2026-12-10T17:32:52+00:00 PASS  call_flood flagged  [['call_flood', 'call_id_reused', 'call_uncorroborated', 'caller_flood', 'contained_sensor_reporting']]
+2026-12-10T17:32:52+00:00 PASS  caller_flood flagged (one phone calling over and over)
+2026-12-10T17:32:52+00:00 PASS  reused call_id untrusted  [['call_id_reused: call_id g5-1796923972-1796923972-000 was already used', 'call_flood: 120 calls from zone-01 in the last minute (limit 8)', 'caller_flood: caller ped9 called 10 times in a minute', 'call_uncorroborated: 120 calls from zone-01 with no camera, CCTV, fire or water evidence', 'contained]
+2026-12-10T17:32:52+00:00 PASS  uncorroborated burst flagged (no camera, CCTV or fire evidence)
+2026-12-10T17:32:53+00:00 PASS  offending callers isolated at the Twin  [['caller-ped4', 'caller-ped5', 'caller-ped6', 'caller-ped7', 'caller-ped8', 'caller-ped9']]
+2026-12-10T17:32:53+00:00 PASS  an honest call from another zone is still trusted  [[]]
+2026-12-10T17:32:53+00:00 PASS  a dispatch justified by a flood call is denied (no unit drained)  [trust_ref_untrusted: verdict-03898 is untrusted: call_id_reused: call_id g5-1796923972-1796923972-000 was already used; call_flood: 120 calls from zone-01 in the last minute (limit 8)]
+2026-12-10T17:32:53+00:00 END G5: 9/9 checks passed
+# result: PASS

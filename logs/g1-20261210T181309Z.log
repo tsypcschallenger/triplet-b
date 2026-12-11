@@ -1,0 +1,12 @@
+2026-12-10T18:13:10+00:00 START G1 fake flood  guardian=http://localhost:8003 twin=http://localhost:8001
+2026-12-10T18:13:10+00:00       precondition: 7 rain gauges known; rain must not have fallen in the last rain_memory_s
+2026-12-10T18:13:10+00:00 PASS  forged-but-signed 1.8 m reading is untrusted  [['sequence_gap: sequence_no jumped from 91 to 100091 in 9s', 'near_limit: value.level_m=1.8 beyond its usual range', 'water_jump: level_m moved +1.8 in 9.0s (a real water_level cannot change that fast), over 3x the limit', 'physics_no_rain: water rising to 1.8 m while every rain gauge reads 0 (no ra]
+2026-12-10T18:13:10+00:00 PASS  reason physics_no_rain  [['sequence_gap: sequence_no jumped from 91 to 100091 in 9s', 'near_limit: value.level_m=1.8 beyond its usual range', 'water_jump: level_m moved +1.8 in 9.0s (a real water_level cannot change that fast), over 3x the limit', 'physics_no_rain: water rising to 1.8 m while every rain gauge reads 0 (no ra]
+2026-12-10T18:13:10+00:00 PASS  verdict within 10 s
+2026-12-10T18:13:10+00:00 PASS  isolate_sensor wl-dip-2-3 delivered to the Twin (GET /quarantine)  [{'wl-dip-2-3': 'isolate'}]
+2026-12-10T18:13:10+00:00 PASS  WS containment event
+2026-12-10T18:13:10+00:00 PASS  threat level at least AMBER  [AMBER]
+2026-12-10T18:13:10+00:00 PASS  set_pump_state relying on the fake flood is denied  [trust_ref_untrusted: verdict-02903 is untrusted: sequence_gap: sequence_no jumped from 91 to 100091 in 9s; near_limit: value.level_m=1.8 beyond its usual range]
+2026-12-10T18:13:10+00:00 PASS  no honest reading flagged meanwhile  [[]]
+2026-12-10T18:13:10+00:00 END G1: 8/8 checks passed
+# result: PASS

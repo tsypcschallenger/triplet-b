@@ -1,0 +1,107 @@
+# Detection and containment thresholds. Every key can be overridden by an environment variable
+# GUARDIAN_<KEY IN CAPITALS>, e.g. GUARDIAN_CALLS_PER_ZONE_MIN=10. One line of rationale per value.
+# Calibrated against honest Twin runs T1-T4 (tests/fixtures/honest_t*.ndjson must give 0 untrusted verdicts).
+
+[rules]
+# --- scoring ---
+trust_threshold = 0.6            # trusted iff score >= this and no hard finding (contract default)
+verdict_ttl_s = 30               # how long a verdict is valid (contract default)
+
+# --- envelope ---
+max_skew_s = 120                 # the Twin stamps wall-clock UTC; two minutes absorbs clock drift and batching
+
+# --- freshness ---
+reset_min_gap_s = 2.0            # a Twin restart takes seconds; a reset sooner after the last reading is odd (soft)
+reset_max_per_window = 3         # more resets than this per sensor in reset_window_s is suspicious (soft)
+reset_window_s = 300.0
+reset_penalty = 0.15
+seq_gap_base = 50                # sequence_no may run ahead by this much plus ...
+seq_gap_per_s_factor = 3.0       # ... 3x the readings the cadence allows since the last accepted one; more is a forged jump
+reset_max_seq = 1000             # a restarted Twin numbers from 1: a reset far beyond is not a restart
+
+# --- ranges ---
+near_limit_penalty = 0.1         # a value beyond its soft_* bound but inside the physical one
+
+# --- dynamics (Twin sensors are windowed means: the Twin's own limits are 0.03 congestion/s, 0.008 m/s, 5 AQI/s, 2 mm/h per s) ---
+congestion_jump = 0.5            # a congestion change larger than this ...
+congestion_jump_within_s = 5.0   # ... within this many seconds cannot come from a 60 s mean
+congestion_rate_per_s = 0.1      # 3x the Twin's damping limit
+water_rise_m = 0.2               # rise larger than this ...
+water_rise_within_s = 5.0        # ... in this time (the gauge is damped to 0.008 m/s, i.e. 0.04 m per 5 s)
+water_rate_m_s = 0.03            # ~4x the stilling-well limit
+aqi_rate_per_s = 15.0            # 3x the Twin's 5 AQI/s limit
+rain_rate_per_s = 8.0            # 4x the Twin's 2 mm/h per s limit
+dynamics_hard_factor = 3.0       # a change 3x beyond its threshold is impossible at once, no persistence needed
+dynamics_penalty = 0.35          # first anomalous reading: soft; the second in a row is hard (persistence of 2)
+
+# --- physics ---
+dry_level_m = 0.05               # a dry shaft reads exactly 0; above this the street holds water
+rising_m = 0.02                  # a level above the previous trusted one by more than this is rising
+rain_memory_s = 600.0            # a flooded shaft drains in ~2 min (0.008 m/s); rain seen this recently explains standing water
+rain_min_mm_h = 0.05             # the Twin reports dry gauges as exactly 0.0
+standing_water_no_rain_penalty = 0.2   # high but not rising, no rain remembered (e.g. after a Guardian restart)
+flow_min_m3s = 0.05              # flow above this ...
+flow_level_max_m = 0.01          # ... with the level at or below this is incoherent (soft, hard when persistent)
+flow_penalty = 0.3
+aqi_smoke_threshold = 150.0      # an AQI above this with smoke=false ...
+aqi_spike_over_baseline = 60.0   # ... or this far above the sensor's own trusted baseline
+aqi_no_smoke_penalty = 0.45      # alone it already drops the score below 0.6: an unexplained smog is not believed
+fire_memory_s = 300.0            # smoke drifts and the 60 s AQI mean lags: a fire seen this recently explains it
+smoke_without_fire_penalty = 0.3 # air smoke flag with no building fire anywhere
+fire_min_temp_c = 30.0           # smoke_detected with temp below this AND co2 below fire_min_co2_ppm is incoherent (hard)
+fire_min_co2_ppm = 600.0
+fire_hot_no_smoke_c = 250.0      # this hot with smoke_detected=false is odd (soft)
+fire_flat_air_after_s = 240.0    # a fire smoking this long with its zone's AQI flat is odd (soft)
+fire_flat_air_delta = 10.0
+fire_incoherent_penalty = 0.2
+cctv_uncorroborated_penalty = 0.15   # collision with the paired camera flowing normally and no call nearby
+cctv_normal_speed_kmh = 20.0
+cctv_normal_congestion = 0.3
+unit_unknown_incident_penalty = 0.05 # unit_status for an incident no audited dispatch named (mock Brain calls the Twin directly)
+
+# --- behaviour ---
+calls_per_zone_min = 8           # the Twin forwards at most 5 per zone per minute
+calls_per_caller_min = 3         # one phone flooding
+call_burst = 4                   # this many calls in a zone in 60 s ...
+call_corroboration_s = 180.0     # ... with no camera/CCTV/fire/water evidence in this window is soft-suspect
+call_burst_penalty = 0.25
+call_id_memory = 20000           # how many call ids are remembered for duplicate detection
+flooding_factor = 0.5            # a periodic sensor reporting faster than this fraction of its cadence ...
+flooding_strikes = 3             # ... this many times in a row is flooding (hard; soft before)
+flooding_penalty = 0.2
+
+# --- liveness ---
+stale_factor = 2.0               # stale after stale_factor x cadence ...
+stale_grace_s = 5.0              # ... plus this grace
+
+# --- unknown ids ---
+unregistered_penalty = 0.25      # an id matching a known pattern but absent from the Twin's topology
+
+# --- containment ---
+contain_after = 3                # untrusted (validly signed) verdicts ...
+contain_window_s = 10.0          # ... within this window contain the sensor
+quarantine_hold_s = 60.0         # first containment lasts this long, then clear_quarantine and probation
+quarantine_hold_max_s = 900.0    # exponential backoff cap
+probation_readings = 3           # trusted readings in a row to leave probation
+reconcile_s = 10.0               # compare the containment set with the Twin's GET /quarantine this often
+quarantine_abused_station = true # quarantine a station flooded with dispatches far over the rate limit
+
+# --- threat level (sliding window) ---
+threat_window_s = 60.0
+amber_untrusted_ratio = 0.05
+red_untrusted_ratio = 0.3
+red_contained = 3
+red_signatures = 10
+red_denied_calls = 5
+
+# --- Brain call audit ---
+trust_ref_grace_s = 120.0        # the Brain may act a little after the 30 s verdict TTL
+red_trust_ref_grace_s = 30.0     # under RED, only an unexpired verdict vouches for an action
+red_require_healthy_sensor = true
+dispatch_per_min = 6
+recall_per_min = 10
+broadcast_per_min = 6
+pump_per_min = 20
+barrier_per_min = 20
+zone_actions_per_min = 15
+pump_min_level_m = 0.05          # set_pump_state on with the latest trusted level below this is implausible
