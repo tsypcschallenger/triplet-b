@@ -1,0 +1,645 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Engine test · Tunis</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#0b0c14;--panel:rgba(18,19,32,.93);--line:rgba(255,255,255,.09);--text:#e8e9f2;--mut:#8b8fae;--acc:#6c7cff;--grn:#4ade80;--amb:#ffb84d;--red:#ff5a63}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:12px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;overflow:hidden}
+canvas#gl{position:absolute;inset:0;width:100%;height:100%;display:block}
+.panel{position:absolute;top:10px;bottom:10px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;overflow:auto}
+#left{left:10px;width:300px}#right{right:10px;width:350px}
+h2{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin:14px 0 6px;font-weight:600}
+h2:first-child{margin-top:2px}
+.row{display:flex;align-items:center;gap:8px;justify-content:space-between;padding:2px 0}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:2px 0;border-bottom:1px solid var(--line)}
+.kv b{font-weight:500;font-variant-numeric:tabular-nums;text-align:right}
+button{font:inherit;color:var(--text);background:#1e2036;border:1px solid var(--line);border-radius:8px;padding:5px 9px;cursor:pointer}
+button:hover{background:#2a2d4a}button.on{background:var(--acc);border-color:var(--acc)}button:disabled{opacity:.45;cursor:default}
+input[type=number],select{font:inherit;color:var(--text);background:#14152a;border:1px solid var(--line);border-radius:6px;padding:3px 5px;width:72px}
+label{display:flex;align-items:center;gap:6px;cursor:pointer}
+.ok{color:var(--grn)}.warn{color:var(--amb)}.bad{color:var(--red)}.mut{color:var(--mut)}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11px}
+.btns{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}
+.note{color:var(--mut);font-size:11px;line-height:1.45;margin:4px 0}
+#msg{margin:6px 0;padding:6px 8px;border-radius:8px;background:#14152a;border:1px solid var(--line);min-height:30px;font-size:11.5px;white-space:pre-wrap}
+#hud{position:absolute;left:50%;transform:translateX(-50%);top:10px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:5px 12px;display:flex;gap:16px;font-variant-numeric:tabular-nums}
+#hint{position:absolute;left:50%;transform:translateX(-50%);bottom:12px;color:var(--mut);font-size:11px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:4px 10px}
+table{width:100%;border-collapse:collapse}td,th{padding:2px 4px;border-bottom:1px solid var(--line);text-align:left;font-weight:400}
+th{color:var(--mut);font-size:10.5px}
+.pill{display:inline-block;padding:0 7px;border-radius:9px;font-size:10.5px;border:1px solid var(--line)}
+.pill.ok{border-color:rgba(74,222,128,.5)}.pill.warn{border-color:rgba(255,184,77,.5)}.pill.bad{border-color:rgba(255,90,99,.6)}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+
+<div id="hud"><span id="hFps">- fps</span><span id="hSim">sim -</span><span id="hCnt">- cars · - people</span></div>
+
+<div id="left" class="panel">
+  <h2>Connection</h2>
+  <div id="conn"></div>
+  <div id="msg">Starting...</div>
+
+  <h2>The place</h2>
+  <div id="place" class="note"></div>
+  <div class="btns"><button id="bBuild">Build this exact place</button><button id="bLoad">Load it if built</button></div>
+
+  <h2>Simulation</h2>
+  <div class="btns"><button id="bPause">Pause</button><button id="bReset">Reset</button>
+    <select id="selSpeed"><option>1</option><option>2</option><option>4</option><option>8</option></select></div>
+  <div class="row"><span>Cars</span><input type="number" id="nCars" min="0" max="1000" step="10"></div>
+  <div class="row"><span>People</span><input type="number" id="nPeds" min="0" max="2000" step="10"></div>
+  <div class="row"><span title="share of cars that run red lights and do not wait at junctions">Red-light runners</span><input type="number" id="pCrash" min="0" max="1" step="0.05" value="0"></div>
+  <div class="row"><span title="share of cars that do not yield, and walkers who ignore signals">Not yielding / ignoring</span><input type="number" id="pHit" min="0" max="1" step="0.05" value="0"></div>
+  <div class="btns"><button id="bApply">Apply and restart</button></div>
+  <div class="note">Cars and people are limited by what the city holds; the numbers snap to its limits.</div>
+
+  <h2>Layers</h2>
+  <div id="layers"></div>
+  <div class="row"><span>Colour agents by</span><select id="selColour" style="width:90px"><option value="status">status</option><option value="speed">speed</option></select></div>
+  <div class="btns"><button id="bTop">Top view</button><button id="bFollow">Follow selected</button><button id="bFit">Fit map</button></div>
+</div>
+
+<div id="right" class="panel">
+  <h2>Selected</h2>
+  <div id="sel" class="note">Click a car or a person.</div>
+
+  <h2>Do the two maps agree?</h2>
+  <div id="align" class="note">Waiting for the map...</div>
+
+  <h2>Checks on the engine's agents</h2>
+  <div id="checks" class="note">Waiting for frames...</div>
+
+  <h2>Agents by status</h2>
+  <div id="status" class="note"></div>
+
+  <h2>Report</h2>
+  <div class="btns"><button id="bCopy">Copy report</button><button id="bSave">Save as JSON</button><button id="bClear">Clear counters</button></div>
+  <div class="note">Copy the report and paste it in the chat if you want me to look at what you see.</div>
+</div>
+
+<div id="hint">Drag: rotate · Shift or right-drag: move · Wheel: zoom · Click: select</div>
+
+<script src="/ui/three.bundle.js"></script>
+<script src="/ui/real_map.js"></script>
+<script>
+(() => {
+"use strict";
+const API = "/twin";
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const r1 = v => Math.round(v * 10) / 10, r2 = v => Math.round(v * 100) / 100;
+const angDelta = (a, b) => { let d = (b - a) % (2 * Math.PI); if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; return d; };
+const median = a => { if (!a.length) return 0; const s = a.slice().sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
+const pct = (a, p) => { if (!a.length) return 0; const s = a.slice().sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(s.length * p))]; };
+
+/* ============================== projection: lat/lon to the engine's local metres ============================== */
+// WGS 84 UTM, Krueger series. The engine's x east, y north are UTM metres from the window's centre (twin/citygen/area.py).
+function utm(lat, lon, zone, north = true) {
+  const a = 6378137, f = 1 / 298.257223563, k0 = .9996, n = f / (2 - f), A = a / (1 + n) * (1 + n * n / 4 + n ** 4 / 64 + n ** 6 / 256);
+  const al = [n / 2 - 2 * n * n / 3 + 5 * n ** 3 / 16, 13 * n * n / 48 - 3 * n ** 3 / 5, 61 * n ** 3 / 240];
+  const lam0 = ((zone - 1) * 6 - 180 + 3) * Math.PI / 180, phi = lat * Math.PI / 180, lam = lon * Math.PI / 180 - lam0, e = Math.sqrt(f * (2 - f));
+  const t = Math.sinh(Math.atanh(Math.sin(phi)) - e * Math.atanh(e * Math.sin(phi)));
+  const xi = Math.atan2(t, Math.cos(lam)), eta = Math.atanh(Math.sin(lam) / Math.sqrt(1 + t * t));
+  let xs = xi, es = eta; al.forEach((c, j) => { const k = j + 1; xs += c * Math.sin(2 * k * xi) * Math.cosh(2 * k * eta); es += c * Math.cos(2 * k * xi) * Math.sinh(2 * k * eta); });
+  return [500000 + k0 * A * es, (north ? 0 : 1e7) + k0 * A * xs];
+}
+const zoneOf = crs => { const m = /EPSG:32([67])(\d\d)/.exec(crs || ""); return m ? { zone: +m[2], north: m[1] === "6" } : null; };
+
+/* ============================== state ============================== */
+const MOCK = window.REAL_MAP || null;
+const S = {
+  map: null, dt: .1, geo: null, status: null, buf: [], sel: null, follow: false, trails: new Map(), info: new Map(), layers: {},
+  conn: { state: "connecting", frames: 0, bytes: 0, parseMs: [], wall: [], gaps: 0, since: 0, delay: 150 },
+  idx: null, mockIdx: null, cwIdx: null, mockToEngine: null, align: null, d: null, lamps: [], lampNode: null,
+};
+function newDiag() { return { frames: 0, tele: 0, teleList: [], snap: {}, still: new Map(), prevCars: new Map(), prevPeds: new Map(), prevT: null, worst: {}, byStatusC: {}, byStatusP: {} }; }
+S.d = newDiag();
+
+/* ============================== spatial index of segments ============================== */
+class SegIndex {
+  constructor(cell = 24) { this.c = cell; this.m = new Map(); this.segs = []; }
+  add(x1, y1, x2, y2, tag) {
+    const i = this.segs.length; this.segs.push([x1, y1, x2, y2, tag]);
+    const steps = Math.max(1, Math.ceil(Math.hypot(x2 - x1, y2 - y1) / (this.c / 2))), seen = new Set();
+    for (let k = 0; k <= steps; k++) {
+      const t = k / steps, cx = Math.floor((x1 + (x2 - x1) * t) / this.c), cy = Math.floor((y1 + (y2 - y1) * t) / this.c);
+      for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) { const key = (cx + dx) + "," + (cy + dy); if (!seen.has(key)) { seen.add(key); let l = this.m.get(key); if (!l) this.m.set(key, l = []); l.push(i); } }
+    }
+  }
+  nearest(x, y) {
+    const l = this.m.get(Math.floor(x / this.c) + "," + Math.floor(y / this.c)); if (!l) return null;
+    let best = null, bd = 1e9;
+    for (const i of l) { const s = this.segs[i], d = distSeg(x, y, s[0], s[1], s[2], s[3]); if (d < bd) { bd = d; best = s; } }
+    return best ? { d: bd, tag: best[4] } : null;
+  }
+}
+function distSeg(px, py, x1, y1, x2, y2) {
+  const dx = x2 - x1, dy = y2 - y1, L2 = dx * dx + dy * dy; let t = L2 ? ((px - x1) * dx + (py - y1) * dy) / L2 : 0; t = clamp(t, 0, 1);
+  return Math.hypot(px - (x1 + dx * t), py - (y1 + dy * t));
+}
+
+/* ============================== talking to the Twin ============================== */
+async function api(path, init) {
+  const r = await fetch(API + path, init), t = await r.text(); let j = null; try { j = JSON.parse(t); } catch (e) { /* not JSON */ }
+  if (!r.ok) throw new Error(`${r.status} ${(j && (j.detail && (j.detail.message || j.detail))) || t.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 160)}`);
+  return j;
+}
+const post = (path, body) => api(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+const say = (t, cls) => { const m = $("#msg"); m.textContent = t; m.className = cls || ""; };
+
+/* ============================== three.js scene ============================== */
+let R = null, scene = null, camera = null, G = {};      // renderer, scene, camera, groups and meshes
+const cam = { tx: 0, tz: 0, dist: 700, yaw: 0, pitch: 1.2 };
+function initScene() {
+  try {
+    R = new THREE.WebGLRenderer({ canvas: $("#gl"), antialias: true });
+    R.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+  } catch (e) { say("WebGL is not available here: " + e.message, "bad"); R = null; }
+  scene = new THREE.Scene(); scene.background = new THREE.Color(0x0b0c14);
+  camera = new THREE.PerspectiveCamera(45, 1, 1, 8000);
+  scene.add(new THREE.HemisphereLight(0xb8c4ff, 0x20222e, 1.1));
+  const sun = new THREE.DirectionalLight(0xffffff, 1.2); sun.position.set(300, 600, 200); scene.add(sun);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x10121c })); ground.position.y = -.05; scene.add(ground);
+  ["engine", "mock", "agents"].forEach(k => { G[k] = new THREE.Group(); scene.add(G[k]); });
+  applyCam(); resize(); addEventListener("resize", resize);
+}
+function resize() { if (!R) return; const w = innerWidth, h = innerHeight; R.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+function applyCam() {
+  const cp = Math.cos(cam.pitch);
+  camera.position.set(cam.tx + cam.dist * cp * Math.sin(cam.yaw), cam.dist * Math.sin(cam.pitch), cam.tz + cam.dist * cp * Math.cos(cam.yaw));
+  camera.lookAt(cam.tx, 0, cam.tz);
+}
+// sim (x east, y north) to world (x, y up, z = -north)
+const W3 = (x, y, h = 0) => [x, h, -y];
+
+class Tris {
+  constructor() { this.p = []; }
+  quad(a, b, c, d, h) { const A = W3(a[0], a[1], h), B = W3(b[0], b[1], h), C = W3(c[0], c[1], h), D = W3(d[0], d[1], h); this.p.push(...A, ...B, ...C, ...A, ...C, ...D); }
+  disc(x, y, r, h, n = 14) { const c = W3(x, y, h); for (let i = 0; i < n; i++) { const a0 = i / n * 6.2832, a1 = (i + 1) / n * 6.2832; this.p.push(...c, ...W3(x + Math.cos(a0) * r, y + Math.sin(a0) * r, h), ...W3(x + Math.cos(a1) * r, y + Math.sin(a1) * r, h)); } }
+  mesh(color, opacity = 1) {
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(this.p, 3));
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: opacity < 1, opacity, depthWrite: opacity >= 1 })); m.frustumCulled = false; return m;
+  }
+}
+function lines(segs, color, opacity = 1, h = .3) {
+  const p = []; segs.forEach(s => { p.push(...W3(s[0], s[1], h), ...W3(s[2], s[3], h)); });
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3));
+  const l = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color, transparent: opacity < 1, opacity })); l.frustumCulled = false; return l;
+}
+function clearGroup(g) { while (g.children.length) { const c = g.children.pop(); if (c.geometry) c.geometry.dispose(); } }
+
+/* ---- the engine's own map ---- */
+function buildEngine() {
+  clearGroup(G.engine); const map = S.map, nodes = new Map(map.roads.nodes.map(n => [n.id, n])), prof = map.profile || { kerb_m: 5, sidewalk_width_m: 3 };
+  const road = new Tris(), walk = new Tris(), pairs = new Map(), nodeHw = new Map();
+  for (const e of map.roads.edges) {
+    const a = nodes.get(e.u), b = nodes.get(e.v); if (!a || !b) continue;
+    const p = e.profile || prof, key = Math.min(e.u, e.v) + "-" + Math.max(e.u, e.v), hw = p.kerb_m, sw = p.sidewalk_width_m, old = pairs.get(key);
+    if (!old || old.hw < hw) pairs.set(key, { a, b, hw, sw, name: e.name || "", hwy: e.highway || "", u: e.u, v: e.v });
+  }
+  S.idx = new SegIndex(); S.cwIdx = new SegIndex();
+  for (const q of pairs.values()) {
+    const dx = q.b.x - q.a.x, dy = q.b.y - q.a.y, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
+    const P = (o) => [[q.a.x + nx * o, q.a.y + ny * o], [q.b.x + nx * o, q.b.y + ny * o]];
+    const r1_ = P(-q.hw), r2_ = P(q.hw), s1 = P(-q.hw - q.sw), s2 = P(q.hw + q.sw);
+    road.quad(r1_[0], r1_[1], r2_[1], r2_[0], .05);
+    walk.quad(s1[0], s1[1], r1_[1], r1_[0], .03); walk.quad(r2_[0], r2_[1], s2[1], s2[0], .03);
+    [q.a, q.b].forEach(n => nodeHw.set(n.id, Math.max(nodeHw.get(n.id) || 0, q.hw + q.sw)));
+    S.idx.add(q.a.x, q.a.y, q.b.x, q.b.y, { hw: q.hw, sw: q.sw, name: q.name, hwy: q.hwy });
+  }
+  for (const n of nodes.values()) { const r = nodeHw.get(n.id); if (r) { walk.disc(n.x, n.y, r, .03); } }
+  for (const n of nodes.values()) { const r = nodeHw.get(n.id); if (r) { let hw = 0; for (const q of pairs.values()) if (q.a === n || q.b === n) hw = Math.max(hw, q.hw); road.disc(n.x, n.y, hw * 1.02, .06); } }
+  G.engine.add(walk.mesh(0x4a4d63), road.mesh(0x23242f));
+  S.nodeHw = nodeHw; S.nodes = nodes;
+  // lane centrelines (thin), to compare with the mockup's streets
+  const cl = []; for (const q of pairs.values()) cl.push([q.a.x, q.a.y, q.b.x, q.b.y]);
+  G.centre = lines(cl, 0xffd24d, .9, .4); G.engine.add(G.centre);
+  // crosswalks
+  const zebra = new Tris();
+  for (const c of map.crosswalks || []) {
+    const dx = c.b[0] - c.a[0], dy = c.b[1] - c.a[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L, w = c.width || 3;
+    for (let o = -w / 2 + .4; o < w / 2; o += 1) zebra.quad([c.a[0] + nx * o - nx * .22, c.a[1] + ny * o - ny * .22], [c.b[0] + nx * o - nx * .22, c.b[1] + ny * o - ny * .22], [c.b[0] + nx * o + nx * .22, c.b[1] + ny * o + ny * .22], [c.a[0] + nx * o + nx * .22, c.a[1] + ny * o + ny * .22], .09);
+    S.cwIdx.add(c.a[0], c.a[1], c.b[0], c.b[1], { w, signalised: c.signalised });
+  }
+  G.engine.add(zebra.mesh(0xf1f1f6));
+  // stop lines
+  const stop = new Tris();
+  for (const s of map.stop_lines || []) { const px = -Math.sin(s.heading), py = Math.cos(s.heading), h = (s.length || 3) / 2, fx = Math.cos(s.heading) * .2, fy = Math.sin(s.heading) * .2;
+    stop.quad([s.x + px * h - fx, s.y + py * h - fy], [s.x - px * h - fx, s.y - py * h - fy], [s.x - px * h + fx, s.y - py * h + fy], [s.x + px * h + fx, s.y + py * h + fy], .1); }
+  G.engine.add(stop.mesh(0xffffff));
+  // parking bays
+  const park = new Tris();
+  for (const s of map.parking || []) { const L = (s.length || 5.5) / 2, Wd = (s.width || 2.4) / 2, c = Math.cos(s.heading), n = Math.sin(s.heading);
+    const pt = (u, v) => [s.x + c * u - n * v, s.y + n * u + c * v]; const o = .12;
+    [[-L, -Wd, L, -Wd], [L, -Wd, L, Wd], [L, Wd, -L, Wd], [-L, Wd, -L, -Wd]].forEach(l => { const a = pt(l[0], l[1]), b = pt(l[2], l[3]), t = [-(b[1] - a[1]), b[0] - a[0]], ln = Math.hypot(t[0], t[1]) || 1; const k = .08 / ln; park.quad([a[0] - t[0] * k, a[1] - t[1] * k], [b[0] - t[0] * k, b[1] - t[1] * k], [b[0] + t[0] * k, b[1] + t[1] * k], [a[0] + t[0] * k, a[1] + t[1] * k], o); }); }
+  G.engine.add(park.mesh(0x5b6ea8));
+  // buildings, extruded
+  const pos = [];
+  for (const b of map.buildings || []) {
+    const fp = b.footprint && b.footprint.length >= 3 ? b.footprint : [[b.x - b.width / 2, b.y - b.depth / 2], [b.x + b.width / 2, b.y - b.depth / 2], [b.x + b.width / 2, b.y + b.depth / 2], [b.x - b.width / 2, b.y + b.depth / 2]];
+    try { const sh = new THREE.Shape(fp.map(p => new THREE.Vector2(p[0], p[1]))), g = new THREE.ExtrudeGeometry(sh, { depth: Math.max(3, b.height || 9), bevelEnabled: false }); g.rotateX(-Math.PI / 2); const ng = g.index ? g.toNonIndexed() : g; pos.push(...ng.attributes.position.array); g.dispose(); if (ng !== g) ng.dispose(); } catch (e) { /* skip a bad footprint */ }
+  }
+  const bg = new THREE.BufferGeometry(); bg.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); bg.computeVertexNormals();
+  G.ebuild = new THREE.Mesh(bg, new THREE.MeshStandardMaterial({ color: 0x3a3d52, flatShading: true })); G.ebuild.frustumCulled = false; G.engine.add(G.ebuild);
+  // stations
+  for (const st of map.stations || []) for (const bay of st.bays || []) { const m = new THREE.Mesh(new THREE.BoxGeometry(5, .4, 2.4), new THREE.MeshBasicMaterial({ color: { hospital: 0xe5484d, police_station: 0x3b6fd4, fire_station: 0xf08a24 }[st.kind] || 0xffffff })); const w = W3(bay.x, bay.y, .3); m.position.set(...w); m.rotation.y = bay.heading; G.engine.add(m); }
+  // junction lamps (filled once frames show which approaches have a light)
+  S.lamps = []; if (G.lampMesh) { G.engine.remove(G.lampMesh); }
+  const n = [...nodes.values()].filter(x => x.has_light).length; S.lightNodes = n;
+  // fit the camera
+  fitCamera();
+  applyLayers();
+}
+function fitCamera() {
+  const xs = [], ys = []; (S.map.roads.nodes || []).forEach(n => { xs.push(n.x); ys.push(n.y); });
+  if (!xs.length) return; const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  cam.tx = (x0 + x1) / 2; cam.tz = -(y0 + y1) / 2; cam.dist = Math.max(300, Math.max(x1 - x0, y1 - y0) * 1.25); cam.yaw = 0; cam.pitch = 1.2; applyCam();
+}
+
+/* ---- the mockup's map, moved into the engine's frame ---- */
+function makeMockToEngine() {
+  if (!MOCK) return null;
+  const [lat0, lon0] = MOCK.origin, KX = 111320 * Math.cos(lat0 * Math.PI / 180), KZ = 110574;
+  const z = S.geo && zoneOf(S.geo.crs);
+  if (S.geo && z) {
+    const o = utm(S.geo.lat, S.geo.lon, z.zone, z.north);
+    return { mode: "utm", f: (x, zz) => { const u = utm(lat0 - zz / KZ, lon0 + x / KX, z.zone, z.north); return [u[0] - o[0], u[1] - o[1]]; } };
+  }
+  return { mode: "flat", f: (x, zz) => [x, -zz] };     // the two-block map has no place on Earth: assume the same centre
+}
+function buildMock() {
+  clearGroup(G.mock); S.mockToEngine = makeMockToEngine(); if (!MOCK || !S.mockToEngine) return;
+  const T = S.mockToEngine.f, ribbons = new Tris(), foot = [], bl = [], cl = [];
+  S.mockIdx = new SegIndex();
+  for (const r of MOCK.roads) {
+    const pts = r.p.map(q => T(q[0], q[1]));
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const a = pts[i], b = pts[i + 1];
+      if (r.t === "foot") { foot.push([a[0], a[1], b[0], b[1]]); continue; }
+      const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L * r.w / 2, ny = dx / L * r.w / 2;
+      ribbons.quad([a[0] - nx, a[1] - ny], [b[0] - nx, b[1] - ny], [b[0] + nx, b[1] + ny], [a[0] + nx, a[1] + ny], .2);
+      cl.push([a[0], a[1], b[0], b[1]]); S.mockIdx.add(a[0], a[1], b[0], b[1], { w: r.w, name: r.n || "", t: r.t });
+    }
+  }
+  G.mockRoads = ribbons.mesh(0xd9468f, .45); G.mock.add(G.mockRoads);
+  G.mockCentre = lines(cl, 0x38e1ff, 1, .5); G.mock.add(G.mockCentre);
+  G.mockFoot = lines(foot, 0x7aa6c8, .6, .3); G.mock.add(G.mockFoot);
+  for (const b of MOCK.buildings) { if (!b.real) continue; const pts = b.p.map(q => T(q[0], q[1])); for (let i = 0; i < pts.length; i++) { const a = pts[i], c = pts[(i + 1) % pts.length]; bl.push([a[0], a[1], c[0], c[1]]); } }
+  G.mockBuild = lines(bl, 0xffa14a, 1, 11); G.mock.add(G.mockBuild);
+  const tp = []; for (const t of MOCK.trees) { const q = T(t[0], t[1]); tp.push(...W3(q[0], q[1], 1.5)); }
+  const tg = new THREE.BufferGeometry(); tg.setAttribute("position", new THREE.Float32BufferAttribute(tp, 3)); G.mockTrees = new THREE.Points(tg, new THREE.PointsMaterial({ color: 0x4ade80, size: 3, sizeAttenuation: false })); G.mockTrees.frustumCulled = false; G.mock.add(G.mockTrees);
+  applyLayers();
+}
+
+/* ---- agents ---- */
+const CAP = { car: 2000, ped: 4000, unit: 40 };
+function buildAgents() {
+  clearGroup(G.agents); const body = S.map.vehicle || { length: 4.5, width: 1.8 }, L = body.length, Wd = body.width;
+  const mk = (geo, color, cap) => { const m = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: 0xffffff }), cap); m.count = 0; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.setColorAt(0, new THREE.Color(color)); G.agents.add(m); return m; };
+  G.cars = mk(new THREE.BoxGeometry(L, 1.1, Wd).translate(0, .75, 0), 0xdfe3ff, CAP.car);
+  G.cabs = mk(new THREE.BoxGeometry(L * .5, .55, Wd * .86).translate(-L * .06, 1.58, 0), 0x9aa0c8, CAP.car);
+  G.units = mk(new THREE.BoxGeometry(L * 1.25, 1.5, Wd * 1.1).translate(0, .95, 0), 0xffffff, CAP.unit);
+  G.peds = mk(new THREE.CylinderGeometry(.24, .24, 1.55, 8).translate(0, .78, 0), 0x38e1ff, CAP.ped);
+  G.noses = mk(new THREE.BoxGeometry(.55, .14, .14).translate(.32, 1.25, 0), 0xffffff, CAP.ped);
+  G.ring = new THREE.Mesh(new THREE.RingGeometry(2.6, 3.2, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd24d, side: THREE.DoubleSide })); G.ring.visible = false; G.ring.position.y = .5; G.agents.add(G.ring);
+  G.trail = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xffd24d })); G.trail.frustumCulled = false; G.agents.add(G.trail);
+  G.slots = { cars: [], peds: [], units: [] };
+}
+const STATUS_COL = { driving: 0xdfe3ff, parked: 0x6f7390, stalled: 0xffb84d, crashed: 0xff5a63, injured: 0xff5a63, trapped: 0xff5a63, walking: 0x38e1ff, waiting: 0xffb84d, calling: 0xc084fc, crew_walking: 0x4ade80, crew_treating: 0x4ade80, ambulance: 0xffffff, police: 0x6c8cff, fire: 0xff8a4d };
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1), _c = new THREE.Color(), _Y = new THREE.Vector3(0, 1, 0);
+const speedCol = (v, vmax) => _c.setHSL(.33 * clamp(v / vmax, 0, 1), .85, .55);
+function pose(mesh, i, x, y, h, color, len = 0) {
+  const c = Math.cos(h), s = Math.sin(h);
+  _p.set(x - c * len, 0, -(y - s * len)); _q.setFromAxisAngle(_Y, h); _m.compose(_p, _q, _s); mesh.setMatrixAt(i, _m); mesh.setColorAt(i, color);
+}
+
+/* ============================== frames ============================== */
+function onFrame(text) {
+  if (!S.map) return;
+  const t0 = performance.now(), f = JSON.parse(text), t1 = performance.now(), cn = S.conn;
+  if (!cn.t0 || !cn.frames) cn.t0 = t1;
+  cn.frames++; cn.bytes += text.length; cn.parseMs.push(t1 - t0); if (cn.parseMs.length > 120) cn.parseMs.shift();
+  const rec = { w: t1, f, cars: new Map(), peds: new Map(), units: new Map() };
+  for (const c of f.cars) (c.length >= 9 ? rec.units : rec.cars).set(c[0], c);
+  for (const p of f.pedestrians) rec.peds.set(p[0], p);
+  const last = S.buf[S.buf.length - 1];
+  if (last) { const gap = t1 - last.w; cn.wall.push(gap); if (cn.wall.length > 60) cn.wall.shift(); if (f.t - last.f.t > S.dt * 1.5) cn.gaps++; cn.delay = clamp(1.6 * median(cn.wall), 70, 450); }
+  S.buf.push(rec); if (S.buf.length > 40) S.buf.shift();
+  cn.state = "streaming"; cn.last = t1;
+  analyse(rec);
+  if (S.sel) trailPush(rec);
+  ensureLamps(f);
+}
+function connect() {
+  const es = new EventSource(API + "/stream/frames");
+  es.addEventListener("hello", e => { try { S.status = JSON.parse(e.data); showStatus(); } catch (x) { /* ignore */ } });
+  es.addEventListener("frame", e => onFrame(e.data));
+  es.addEventListener("reset", () => { S.buf.length = 0; S.d = newDiag(); S.trails.clear(); loadMap(); });
+  es.onopen = () => { S.conn.state = "open, waiting for a frame"; };
+  es.onerror = () => { S.conn.state = "lost, retrying"; };
+}
+
+/* ---- lamps: the traffic lights, coloured from each frame ---- */
+function ensureLamps(f) {
+  if (!f.lights || !S.nodes) return;
+  const key = Object.keys(f.lights).join(",");
+  if (S.lampKey === key) return;
+  S.lampKey = key; if (G.lampMesh) G.agents.remove(G.lampMesh);
+  S.lamps = [];
+  for (const [nid, ap] of Object.entries(f.lights)) { const n = S.nodes.get(+nid); if (!n) continue; for (const up of Object.keys(ap)) { const u = S.nodes.get(+up); if (!u) continue; const dx = u.x - n.x, dy = u.y - n.y, L = Math.hypot(dx, dy) || 1, hw = (S.nodeHw.get(n.id) || 6); S.lamps.push({ nid, up, x: n.x + dx / L * (hw + 1) + (-dy / L) * 2.2, y: n.y + dy / L * (hw + 1) + (dx / L) * 2.2 }); } }
+  G.lampMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }), Math.max(1, S.lamps.length)); G.lampMesh.frustumCulled = false;
+  S.lamps.forEach((l, i) => { _p.set(l.x, 4.5, -l.y); _q.identity(); _m.compose(_p, _q, _s); G.lampMesh.setMatrixAt(i, _m); G.lampMesh.setColorAt(i, _c.set(0x888888)); });
+  G.agents.add(G.lampMesh);
+}
+const LAMP = { green: 0x4ade80, yellow: 0xffd24d, red: 0xff5a63 };
+function paintLamps(f) { if (!G.lampMesh || !f.lights) return; S.lamps.forEach((l, i) => { const st = f.lights[l.nid] && f.lights[l.nid][l.up]; G.lampMesh.setColorAt(i, _c.set(LAMP[st] || 0x888888)); }); if (G.lampMesh.instanceColor) G.lampMesh.instanceColor.needsUpdate = true; }
+
+/* ============================== drawing agents (interpolated) ============================== */
+function drawAgents(now) {
+  if (!S.buf.length || !G.cars) return;
+  const rt = now - S.conn.delay; let j = S.buf.length - 1; while (j > 0 && S.buf[j].w > rt) j--;
+  const A = S.buf[j], B = S.buf[j + 1] || A, al = B.w > A.w ? clamp((rt - A.w) / (B.w - A.w), 0, 1) : 1, mode = $("#selColour").value;
+  const slots = G.slots; slots.cars.length = slots.peds.length = slots.units.length = 0;
+  const mix = (a, b, f) => a + (b - a) * f;
+  const put = (mesh, store, map, from, len, cap, colourOf, extra) => {
+    let n = 0;
+    for (const [id, b] of map) {
+      if (n >= cap) break; const a = from.get(id) || b;
+      const x = mix(a[1], b[1], al), y = mix(a[2], b[2], al), h = a[3] + angDelta(a[3], b[3]) * al, v = mix(a[4], b[4], al);
+      pose(mesh, n, x, y, h, colourOf(b, v, id), len); if (extra) extra(n, x, y, h, v, b); store.push(id); n++;
+    }
+    mesh.count = n; mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; return n;
+  };
+  const body = S.map.vehicle || { length: 4.5 }, L = body.length;
+  const colCar = (b, v, id) => id === S.sel ? _c.set(0xffd24d) : mode === "speed" ? speedCol(v, 17) : _c.set(STATUS_COL[b[5]] || 0xdfe3ff);
+  const nC = put(G.cars, slots.cars, B.cars, A.cars, L / 2, CAP.car, colCar);
+  // cabs follow the cars with the same slots
+  { let n = 0; for (const [id, b] of B.cars) { if (n >= CAP.car) break; const a = A.cars.get(id) || b; const x = mix(a[1], b[1], al), y = mix(a[2], b[2], al), h = a[3] + angDelta(a[3], b[3]) * al; pose(G.cabs, n, x, y, h, _c.set(0x9aa0c8), L / 2); n++; } G.cabs.count = n; G.cabs.instanceMatrix.needsUpdate = true; if (G.cabs.instanceColor) G.cabs.instanceColor.needsUpdate = true; }
+  put(G.units, slots.units, B.units, A.units, L * 1.25 / 2, CAP.unit, (b) => _c.set(STATUS_COL[b[5]] || 0xffffff));
+  const colPed = (b, v, id) => id === S.sel ? _c.set(0xffd24d) : mode === "speed" ? speedCol(v, 2.2) : _c.set(STATUS_COL[b[5]] || 0x38e1ff);
+  put(G.peds, slots.peds, B.peds, A.peds, 0, CAP.ped, colPed, (n, x, y, h) => { pose(G.noses, n, x, y, h, _c.set(0xffffff), 0); });
+  G.noses.count = G.peds.count; G.noses.instanceMatrix.needsUpdate = true; if (G.noses.instanceColor) G.noses.instanceColor.needsUpdate = true;
+  paintLamps(B.f);
+  // selection
+  G.ring.visible = false;
+  if (S.sel) { const b = B.cars.get(S.sel) || B.peds.get(S.sel) || B.units.get(S.sel), a = A.cars.get(S.sel) || A.peds.get(S.sel) || A.units.get(S.sel) || b;
+    if (b) { const x = mix(a[1], b[1], al), y = mix(a[2], b[2], al); G.ring.position.set(x, .5, -y); G.ring.visible = true; if (S.follow) { cam.tx = x; cam.tz = -y; } } }
+}
+function trailPush(rec) {
+  const b = rec.cars.get(S.sel) || rec.peds.get(S.sel) || rec.units.get(S.sel); if (!b) return;
+  let t = S.trails.get(S.sel); if (!t) S.trails.set(S.sel, t = []);
+  t.push(b[1], b[2]); if (t.length > 360) t.splice(0, 2);
+  const p = []; for (let i = 0; i < t.length; i += 2) p.push(...W3(t[i], t[i + 1], .8));
+  G.trail.geometry.dispose(); G.trail.geometry = new THREE.BufferGeometry(); G.trail.geometry.setAttribute("position", new THREE.Float32BufferAttribute(p, 3));
+}
+
+/* ============================== checks on the engine's output ============================== */
+function analyse(rec) {
+  const D = S.d, f = rec.f, dt = D.prevT == null ? S.dt : Math.max(1e-3, f.t - D.prevT); D.frames++;
+  const snap = { cars: rec.cars.size, peds: rec.peds.size, units: rec.units.size, offEngCar: 0, offMockCar: 0, offEngPed: 0, offMockPed: 0, pedOffWalk: 0, overlap: 0, pedInCar: 0, headBad: 0, stuckCars: 0, stuckPeds: 0, vmaxC: 0, vmaxP: 0, vsumC: 0, nMovingC: 0 };
+  D.byStatusC = {}; D.byStatusP = {};
+  const carsArr = [...rec.cars.values()];
+  const L = (S.map.vehicle || { length: 4.5 }).length, Wd = (S.map.vehicle || { width: 1.8 }).width;
+  for (const c of carsArr) {
+    const [id, x, y, h, v, st] = c; D.byStatusC[st] = (D.byStatusC[st] || 0) + 1; snap.vmaxC = Math.max(snap.vmaxC, v);
+    const cx = x - Math.cos(h) * L / 2, cy = y - Math.sin(h) * L / 2;     // the body's middle: x, y is the front bumper
+    if (st !== "parked" && S.idx) { const n = S.idx.nearest(cx, cy); if (!n || n.d > n.tag.hw + 1.5) { snap.offEngCar++; if (!D.worst.offEngCar || (n ? n.d : 99) > D.worst.offEngCar.d) D.worst.offEngCar = { id, d: n ? r1(n.d) : 99, at: [r1(x), r1(y)] }; } }
+    if (st !== "parked" && S.mockIdx) { const n = S.mockIdx.nearest(cx, cy); if (!n || n.d > n.tag.w / 2 + 3) snap.offMockCar++; }
+    const pv = D.prevCars.get(id);
+    if (pv) {
+      const dist = Math.hypot(x - pv[1], y - pv[2]), lim = Math.max(6, Math.max(v, pv[4]) * dt * 2.5 + 3);
+      if (dist > lim) { D.tele++; D.teleList.unshift(`car ${id}: ${r1(dist)} m in ${r2(dt)} s`); if (D.teleList.length > 8) D.teleList.pop(); }
+      if (v > 2 && dist > .3 && Math.abs(angDelta(Math.atan2(y - pv[2], x - pv[1]), h)) > 1.05) snap.headBad++;
+    }
+    if (v < .1 && st === "driving") { const t = (D.still.get(id) || 0) + dt; D.still.set(id, t); if (t > 60) snap.stuckCars++; } else D.still.delete(id);
+    if (v > .3) { snap.vsumC += v; snap.nMovingC++; }
+  }
+  // two cars on top of each other
+  const cell = new Map();
+  for (const c of carsArr) { const k = Math.floor(c[1] / 6) + "," + Math.floor(c[2] / 6); (cell.get(k) || cell.set(k, []).get(k)).push(c); }
+  for (const c of carsArr) { const cx = Math.floor(c[1] / 6), cy = Math.floor(c[2] / 6);
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (const o of cell.get((cx + dx) + "," + (cy + dy)) || []) {
+      if (o[0] <= c[0] || (c[5] === "parked" && o[5] === "parked")) continue;
+      const ax = c[1] - Math.cos(c[3]) * L / 2, ay = c[2] - Math.sin(c[3]) * L / 2, bx = o[1] - Math.cos(o[3]) * L / 2, by = o[2] - Math.sin(o[3]) * L / 2;
+      if (Math.hypot(ax - bx, ay - by) < 2.0) snap.overlap++; } }
+  for (const p of rec.peds.values()) {
+    const [id, x, y, h, v, st] = p; D.byStatusP[st] = (D.byStatusP[st] || 0) + 1; snap.vmaxP = Math.max(snap.vmaxP, v);
+    if (S.idx) { const n = S.idx.nearest(x, y); const cw = S.cwIdx && S.cwIdx.nearest(x, y);
+      const onWalk = n && n.d >= n.tag.hw - 1.5 && n.d <= n.tag.hw + n.tag.sw + 1.5, onCw = cw && cw.d <= cw.tag.w / 2 + 1.5;
+      if (!onWalk && !onCw && st !== "calling" && st !== "arrived") { snap.pedOffWalk++; if (!D.worst.pedOffWalk || (n ? Math.abs(n.d - n.tag.hw) : 99) > D.worst.pedOffWalk.d) D.worst.pedOffWalk = { id, d: n ? r1(n.d) : 99, at: [r1(x), r1(y)] }; } }
+    if (S.mockIdx) { const n = S.mockIdx.nearest(x, y); if (!n || n.d > n.tag.w / 2 + 12) snap.offMockPed++; }
+    // a person inside a car's body
+    const k = Math.floor(x / 6) + "," + Math.floor(y / 6);
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (const c of cell.get((Math.floor(x / 6) + dx) + "," + (Math.floor(y / 6) + dy)) || []) {
+      const ch = Math.cos(c[3]), sh = Math.sin(c[3]), rx = x - (c[1] - ch * L / 2), ry = y - (c[2] - sh * L / 2), lx = rx * ch + ry * sh, ly = -rx * sh + ry * ch;
+      if (Math.abs(lx) < L / 2 && Math.abs(ly) < Wd / 2 && c[5] !== "parked") { snap.pedInCar++; break; } }
+    const pv = D.prevPeds.get(id);
+    if (pv) { const dist = Math.hypot(x - pv[1], y - pv[2]), lim = Math.max(4, Math.max(v, pv[4]) * dt * 3 + 2); if (dist > lim) { D.tele++; D.teleList.unshift(`person ${id}: ${r1(dist)} m in ${r2(dt)} s`); if (D.teleList.length > 8) D.teleList.pop(); } }
+    if (v < .05 && st === "walking") { const t = (D.still.get(id) || 0) + dt; D.still.set(id, t); if (t > 60) snap.stuckPeds++; } else D.still.delete(id);
+  }
+  D.prevCars = rec.cars; D.prevPeds = rec.peds; D.prevT = f.t; D.snap = snap;
+  // keep the worst values over time too
+  D.max = D.max || {}; for (const k of ["offEngCar", "offMockCar", "pedOffWalk", "overlap", "pedInCar", "headBad", "stuckCars", "stuckPeds"]) D.max[k] = Math.max(D.max[k] || 0, snap[k]);
+  D.max.vmaxC = Math.max(D.max.vmaxC || 0, snap.vmaxC); D.max.vmaxP = Math.max(D.max.vmaxP || 0, snap.vmaxP);
+}
+
+/* ---- the two maps against each other ---- */
+function alignReport() {
+  if (!S.map || !MOCK || !S.idx || !S.mockIdx) return null;
+  const out = { mode: S.mockToEngine.mode, mockRoads: 0, engineRoads: 0 };
+  const sampleMock = [], sampleEng = [];
+  for (const s of S.mockIdx.segs) { const L = Math.hypot(s[2] - s[0], s[3] - s[1]), n = Math.max(1, Math.round(L / 8)); for (let k = 0; k < n; k++) { const t = (k + .5) / n; sampleMock.push([s[0] + (s[2] - s[0]) * t, s[1] + (s[3] - s[1]) * t, s[4]]); } }
+  for (const s of S.idx.segs) { const L = Math.hypot(s[2] - s[0], s[3] - s[1]), n = Math.max(1, Math.round(L / 8)); for (let k = 0; k < n; k++) { const t = (k + .5) / n; sampleEng.push([s[0] + (s[2] - s[0]) * t, s[1] + (s[3] - s[1]) * t, s[4]]); } }
+  const near = (idx, pts) => { const ds = []; let sx = 0, sy = 0, c = 0, miss = 0;
+    for (const p of pts) { const n = idx.nearest(p[0], p[1]); if (!n) { miss++; continue; } ds.push(n.d); } return { ds, miss }; };
+  const a = near(S.idx, sampleMock), b = near(S.mockIdx, sampleEng);
+  const stat = r => ({ n: r.ds.length + r.miss, median: r1(median(r.ds)), p95: r1(pct(r.ds, .95)), within5: r.ds.length ? Math.round(r.ds.filter(d => d <= 5).length / (r.ds.length + r.miss) * 100) : 0, miss: r.miss });
+  out.mockToEngine = stat(a); out.engineToMock = stat(b);
+  // a steady shift: the one translation that best moves the mockup's streets onto the engine's (least squares on the street normals;
+  // a shift along a street cannot be seen, so this needs streets in two directions)
+  let a11 = 0, a12 = 0, a22 = 0, b1 = 0, b2 = 0, c = 0;
+  for (const p of sampleMock) { const l = S.idx.m.get(Math.floor(p[0] / S.idx.c) + "," + Math.floor(p[1] / S.idx.c)); if (!l) continue; let bd = 1e9, bn = null, bs = 0;
+    for (const i of l) { const sg = S.idx.segs[i], dx = sg[2] - sg[0], dy = sg[3] - sg[1], L2 = dx * dx + dy * dy, L = Math.sqrt(L2) || 1; const t0 = L2 ? ((p[0] - sg[0]) * dx + (p[1] - sg[1]) * dy) / L2 : 0, t = clamp(t0, 0, 1);
+      const qx = sg[0] + dx * t, qy = sg[1] + dy * t, d = Math.hypot(p[0] - qx, p[1] - qy); if (d < bd) { bd = d; const nx = -dy / L, ny = dx / L; bn = t0 > .02 && t0 < .98 ? [nx, ny] : null; bs = nx * (qx - p[0]) + ny * (qy - p[1]); } }
+    if (bn && bd < 15) { a11 += bn[0] * bn[0]; a12 += bn[0] * bn[1]; a22 += bn[1] * bn[1]; b1 += bn[0] * bs; b2 += bn[1] * bs; c++; } }
+  const det = a11 * a22 - a12 * a12;
+  out.shift = c > 20 && det > .02 * c * c ? { dx: r1((a22 * b1 - a12 * b2) / det), dy: r1((a11 * b2 - a12 * b1) / det) } : null;
+  // buildings: how many of the mockup's real footprints have an engine building near their centre
+  const eb = (S.map.buildings || []).map(b => [b.x, b.y]); let hit = 0, tot = 0;
+  for (const b of MOCK.buildings) { if (!b.real) continue; tot++; let cx = 0, cy = 0; const T = S.mockToEngine.f; b.p.forEach(q => { const e = T(q[0], q[1]); cx += e[0]; cy += e[1]; }); cx /= b.p.length; cy /= b.p.length;
+    if (eb.some(e => Math.hypot(e[0] - cx, e[1] - cy) < 12)) hit++; }
+  out.buildings = { mock: tot, engine: eb.length, matched: hit };
+  if (S.geo && MOCK) { const [lat0, lon0] = MOCK.origin, dy = (S.geo.lat - lat0) * 110574, dx = (S.geo.lon - lon0) * 111320 * Math.cos(lat0 * Math.PI / 180); out.originOffsetM = r1(Math.hypot(dx, dy)); }
+  return out;
+}
+
+/* ============================== panels ============================== */
+const kv = (k, v, cls) => `<div class="kv"><span>${k}</span><b class="${cls || ""}">${v}</b></div>`;
+const pill = (t, cls) => `<span class="pill ${cls}">${t}</span>`;
+function showStatus() {
+  const st = S.status; if (!st) return;
+  $("#hSim").textContent = `sim ${r1(st.sim_time_s || 0)} s · run ${st.run_id} · ${st.scenario}`;
+  $("#bPause").textContent = st.paused ? "Resume" : "Pause"; if (st.params && document.activeElement !== $("#nCars")) { $("#nCars").value = st.params.cars; $("#nPeds").value = st.params.pedestrians; }
+}
+function showConn() {
+  const cn = S.conn, secs = Math.max(1, (performance.now() - (cn.t0 || cn.since)) / 1000), age = cn.last ? Math.round(performance.now() - cn.last) : null;
+  $("#conn").innerHTML = kv("Stream", cn.state, cn.state === "streaming" ? "ok" : "warn") + kv("Frames per second", r1(cn.frames / secs)) + kv("Frame size", cn.frames ? r1(cn.bytes / cn.frames / 1024) + " KB" : "-")
+    + kv("Parse time", cn.parseMs.length ? r2(median(cn.parseMs)) + " ms" : "-") + kv("Missed frames", cn.gaps, cn.gaps ? "warn" : "ok") + kv("Last frame", age == null ? "-" : age + " ms ago", age != null && age > 1500 ? "bad" : "") + kv("Smoothing delay", Math.round(cn.delay) + " ms");
+  $("#hFps").textContent = `${S.fps || 0} fps`;
+  const sn = S.d.snap || {}; $("#hCnt").textContent = `${sn.cars ?? "-"} cars · ${sn.peds ?? "-"} people`;
+}
+function showPlace() {
+  const g = S.map && S.map.geo; let h = "";
+  if (!g) h = `The Twin is running the two-block map: it has no place on Earth. Build the mockup's place below.`;
+  else { const o = S.align && S.align.originOffsetM; h = `Loaded city: ${esc(S.map.world || "?")}<br>centre ${g.lat.toFixed(5)}, ${g.lon.toFixed(5)} · ${esc(g.crs)}<br>Mockup centre ${MOCK ? MOCK.origin.join(", ") : "-"}` + (o != null ? `<br>${o < 6 ? `<span class="ok">same centre (${o} m apart)</span>` : `<span class="bad">centres ${o} m apart: build this exact place</span>`}` : ""); }
+  $("#place").innerHTML = h;
+}
+function showAlign() {
+  const a = S.align; if (!a) { $("#align").textContent = S.map ? (S.map.geo ? "Computing..." : "Needs a generated city (the two-block map has no place on Earth).") : "Waiting for the map..."; return; }
+  const q = (t, r) => `<tr><td>${t}</td><td>${r.median} m</td><td>${r.p95} m</td><td>${r.within5}%</td></tr>`;
+  const good = a.mockToEngine.p95 <= 6 && a.engineToMock.p95 <= 12;
+  $("#align").innerHTML = `${pill(good ? "streets line up" : "streets differ", good ? "ok" : "warn")} <span class="mut">projection: ${a.mode === "utm" ? "UTM, with the grid rotation" : "assumed the same centre"}</span>
+    <table><tr><th>Distance to the nearest street</th><th>median</th><th>95%</th><th>≤5 m</th></tr>${q("mockup street → engine", a.mockToEngine)}${q("engine street → mockup", a.engineToMock)}</table>
+    ${kv("Steady shift of the mockup (approx.)", a.shift ? `${a.shift.dx} m east, ${a.shift.dy} m north` : "-")}
+    ${kv("Buildings", `${a.buildings.matched} of ${a.buildings.mock} mockup footprints have an engine building within 12 m (engine has ${a.buildings.engine})`)}
+    <div class="note">Engine streets are the drivable network only, so the mockup's service lanes and the engine's merged junctions will not all match; a p95 under about 6 m is good.</div>`;
+}
+function showChecks() {
+  const D = S.d, s = D.snap, mx = D.max || {}; if (!s || s.cars == null) return;
+  const row = (t, v, hint, bad) => `<tr><td title="${esc(hint)}">${t}</td><td class="${v ? (bad ? "bad" : "warn") : "ok"}">${v}</td><td class="mut">${mx[hint.key] ?? ""}</td></tr>`;
+  const T = (t, v, max, hint, bad) => `<tr><td title="${esc(hint)}">${t}</td><td class="${v ? (bad ? "bad" : "warn") : "ok"}"><b>${v}</b></td><td class="mut">${max ?? ""}</td></tr>`;
+  $("#checks").innerHTML = `<table><tr><th>Now (this frame)</th><th>count</th><th>worst so far</th></tr>`
+    + T("Cars off the engine's street", s.offEngCar, mx.offEngCar, "A moving car whose body centre is farther from a street centreline than the street's half width + 1.5 m", 1)
+    + T("Cars off the mockup's street", s.offMockCar, mx.offMockCar, "Same test against the mockup's street ribbons: what you would see as 'driving on the grass' on the mockup's map")
+    + T("People off any walkway", s.pedOffWalk, mx.pedOffWalk, "Not on the kerb-to-sidewalk band of a street and not on a crosswalk (approximate near junction corners)")
+    + T("People far from a mockup street", s.offMockPed, "", "More than 12 m from the mockup's street ribbons")
+    + T("Two cars overlapping", s.overlap, mx.overlap, "Body centres less than 2 m apart", 1)
+    + T("A person inside a car", s.pedInCar, mx.pedInCar, "A pedestrian inside a moving car's rectangle", 1)
+    + T("Car facing away from its motion", s.headBad, mx.headBad, "Moving over 2 m/s while the heading differs from the direction of travel by more than 60 degrees")
+    + T("Cars still for 60 s while driving", s.stuckCars, mx.stuckCars, "Speed under 0.1 m/s with status driving for a full minute: a red light is normal, a minute-long wait is worth a look")
+    + T("People still for 60 s while walking", s.stuckPeds, mx.stuckPeds, "Speed under 0.05 m/s with status walking for a full minute")
+    + T("Jumps (teleports), total", D.tele, "", "A position change far beyond what the speed allows between two frames", D.tele > 0) + `</table>`
+    + kv("Fastest car", `${r1((s.vmaxC || 0) * 3.6)} km/h`, "") + kv("Mean speed, moving cars", s.nMovingC ? `${r1(s.vsumC / s.nMovingC * 3.6)} km/h` : "-") + kv("Fastest person", `${r2(s.vmaxP || 0)} m/s`, (s.vmaxP || 0) > 3.2 ? "warn" : "")
+    + (D.teleList.length ? `<div class="note mono">${D.teleList.map(esc).join("<br>")}</div>` : "") + (D.worst.offEngCar ? `<div class="note mono">worst car off street: ${esc(JSON.stringify(D.worst.offEngCar))}</div>` : "") + (D.worst.pedOffWalk ? `<div class="note mono">worst person off walkway: ${esc(JSON.stringify(D.worst.pedOffWalk))}</div>` : "");
+  const row2 = o => Object.entries(o).map(([k, v]) => `${esc(k)} ${v}`).join(" · ") || "-";
+  $("#status").innerHTML = `<div>Cars: ${row2(D.byStatusC)}</div><div>People: ${row2(D.byStatusP)}</div>`;
+}
+function showSel() {
+  const box = $("#sel"); if (!S.sel) { box.textContent = "Click a car or a person."; return; }
+  const last = S.buf[S.buf.length - 1]; if (!last) return; const c = last.cars.get(S.sel), p = last.peds.get(S.sel), u = last.units.get(S.sel), a = c || p || u;
+  if (!a) { box.innerHTML = `${esc(S.sel)} is no longer on the road.`; return; }
+  const kind = c ? "car" : u ? "emergency unit" : "person", inf = S.info.get(S.sel);
+  let h = kv("Id", esc(S.sel)) + kv("Kind", kind) + kv("Status", esc(a[5])) + kv("Speed", `${r1(a[4] * 3.6)} km/h (${r2(a[4])} m/s)`) + kv("Heading", `${Math.round(a[3] * 180 / Math.PI)}° (0 = east)`) + kv("Position", `${r1(a[1])}, ${r1(a[2])} m`);
+  if (c || u) h += kv("Steering", a[6] != null ? `${r2(a[6] * 180 / Math.PI)}°` : "-") + kv("Acceleration", a[7] != null ? `${r2(a[7])} m/s²` : "-");
+  if (inf) { h += kv("Role", esc(inf.role)) + kv("Doing", esc(inf.label || "")) + (inf.at ? kv("At", esc(inf.at.name)) : "") + (inf.destination ? kv("Heading for", `${esc(inf.destination.name)} (${Math.round((inf.probability || 0) * 100)}%)`) : kv("Heading for", "not decided")) + (inf.alternatives && inf.alternatives.length ? kv("Other options", inf.alternatives.map(x => `${esc(x.name)} ${Math.round(x.p * 100)}%`).join(", ")) : "") + `<div class="note mono">${Object.entries(inf.traits || {}).map(([k, v]) => `${k.replace(/_/g, " ")} ${v}`).join(" · ")}</div>`; }
+  box.innerHTML = h;
+}
+
+/* ============================== controls ============================== */
+function layerList() { return [["engine", "Engine streets and sidewalks"], ["centre", "Engine street centrelines"], ["ebuild", "Engine buildings"], ["mockRoads", "Mockup streets (width)"], ["mockCentre", "Mockup street centrelines"], ["mockFoot", "Mockup footways"], ["mockBuild", "Mockup building outlines"], ["mockTrees", "Mockup trees"]]; }
+function buildLayerUi() {
+  const defaults = { engine: true, centre: true, ebuild: true, mockRoads: true, mockCentre: true, mockFoot: false, mockBuild: true, mockTrees: false };
+  S.layers = { ...defaults, ...S.layers };
+  $("#layers").innerHTML = layerList().map(([k, n]) => `<label><input type="checkbox" data-l="${k}" ${S.layers[k] ? "checked" : ""}>${n}</label>`).join("");
+  $("#layers").onchange = e => { const k = e.target.dataset.l; if (k) { S.layers[k] = e.target.checked; applyLayers(); } };
+}
+function applyLayers() {
+  const L = S.layers, set = (o, v) => { if (o) o.visible = !!v; };
+  set(G.centre, L.centre); set(G.ebuild, L.ebuild); set(G.mockRoads, L.mockRoads); set(G.mockCentre, L.mockCentre); set(G.mockFoot, L.mockFoot); set(G.mockBuild, L.mockBuild); set(G.mockTrees, L.mockTrees);
+  // the engine group holds street surfaces too: hide those with the "engine" switch
+  (G.engine.children || []).forEach(c => { if (c !== G.centre && c !== G.ebuild) c.visible = !!L.engine; });
+}
+async function loadMap() {
+  try {
+    const j = await api("/live/map"); S.map = j.map; S.dt = j.dt || .1; S.geo = j.map.geo || null; S.lampKey = null;
+    buildEngine(); buildMock(); buildAgents(); S.align = alignReport(); showPlace(); showAlign();
+    const c = S.map.crowd; if (c) { $("#nCars").max = c.max_cars; $("#nPeds").max = c.max_pedestrians; }
+    say(`Map loaded: ${S.map.roads.nodes.length} junctions, ${S.map.roads.edges.length} street segments, ${(S.map.buildings || []).length} buildings, ${(S.map.crosswalks || []).length} crosswalks.`, "ok");
+    return true;
+  } catch (e) { say(/^502/.test(e.message) ? "The Twin is not running.\nStart it from the twin folder:\n  uv run uvicorn twin.main:app --port 8001\n(this page retries every 3 s)\n" + e.message : "Cannot read the map: " + e.message, "bad"); return false; }
+}
+async function control(body, label) {
+  try { S.status = await post("/live/control", body); showStatus(); say(label + " done.", "ok"); } catch (e) { say(label + " failed: " + e.message + (/401/.test(e.message) ? "\nThe Twin has an operator key: start serve.py with TWIN_OPERATOR_KEY set." : ""), "bad"); }
+}
+async function pollStatus() { try { S.status = await api("/live/status"); showStatus(); } catch (e) { /* the stream shows the state */ } }
+async function pollAgents() {
+  if (!S.sel) return; try { const j = await api("/live/agents"); S.info = new Map(j.agents.map(a => [a.id, a])); } catch (e) { /* ignore */ }
+}
+async function buildSame() {
+  if (!MOCK) return say("The mockup's map data is not loaded.", "bad");
+  const [lat, lon] = MOCK.origin;
+  try {
+    say("Looking for a city already built at this centre...");
+    const list = await api("/cities"), near = (list.cities || list).find(c => c.geo && Math.hypot((c.geo.lat - lat) * 110574, (c.geo.lon - lon) * 111320 * Math.cos(lat * Math.PI / 180)) < 8);
+    if (near) { say(`Found ${near.slug}. Loading it...`); await post(`/cities/${near.slug}/load`, {}); await loadMap(); return; }
+    say("Building it from open data (about 5 minutes the first time)..."); const job = await post("/cities/builds", { centre: [lon, lat], window_km2: 0.45 }), id = job.id || job.job_id;
+    for (;;) { await new Promise(r => setTimeout(r, 1500)); const s = await api(`/cities/builds/${id}`);
+      if (s.status === "failed") throw new Error(`step ${s.failed_step}: ${s.error}`);
+      if (s.status === "done") { say("Built. Loading it..."); await post(`/cities/${s.slug}/load`, {}); await loadMap(); return; }
+      say(`Building: ${s.step || s.status} ${s.progress != null ? Math.round(s.progress * 100) + "%" : ""}`); }
+  } catch (e) { say("Build failed: " + e.message + (/401/.test(e.message) ? "\nStart serve.py with TWIN_OPERATOR_KEY set." : ""), "bad"); }
+}
+function report() {
+  const a = S.align, D = S.d, s = D.snap || {}, cn = S.conn, secs = Math.max(1, (performance.now() - (cn.t0 || cn.since)) / 1000);
+  return { when: new Date().toISOString(), twin: { world: S.map && S.map.world, geo: S.geo, status: S.status && { run_id: S.status.run_id, scenario: S.status.scenario, sim_time_s: S.status.sim_time_s, speed: S.status.speed, params: S.status.params } },
+    connection: { frames_per_s: r1(cn.frames / secs), frame_kb: cn.frames ? r1(cn.bytes / cn.frames / 1024) : null, parse_ms_median: r2(median(cn.parseMs)), missed_frames: cn.gaps, delay_ms: Math.round(cn.delay), fps: S.fps },
+    alignment: a, counts: { cars: s.cars, people: s.peds, units: s.units }, checks_now: s, checks_worst: D.max, teleports: D.tele, recent_teleports: D.teleList, worst: D.worst, cars_by_status: D.byStatusC, people_by_status: D.byStatusP };
+}
+function bindUi() {
+  $("#bPause").onclick = () => control({ action: S.status && S.status.paused ? "resume" : "pause" }, "Pause or resume");
+  $("#bReset").onclick = () => control({ action: "reset" }, "Reset");
+  $("#selSpeed").onchange = e => control({ action: "speed", speed: +e.target.value }, "Speed");
+  $("#bApply").onclick = () => control({ action: "reset", scenario: S.status && S.status.scenario, params: { cars: +$("#nCars").value, pedestrians: +$("#nPeds").value, car_crash_risk: +$("#pCrash").value, ped_hit_risk: +$("#pHit").value, fire_risk: 0, flood_risk: 0 } }, "Apply");
+  $("#bBuild").onclick = buildSame; $("#bLoad").onclick = buildSame;
+  $("#bTop").onclick = () => { cam.pitch = 1.5; cam.yaw = 0; applyCam(); };
+  $("#bFit").onclick = () => { if (S.map) fitCamera(); };
+  $("#bFollow").onclick = e => { S.follow = !S.follow; e.target.classList.toggle("on", S.follow); };
+  $("#bCopy").onclick = async () => { const t = JSON.stringify(report(), null, 1); try { await navigator.clipboard.writeText(t); say("Report copied. Paste it in the chat.", "ok"); } catch (e) { say("Could not copy; use Save as JSON.", "warn"); } };
+  $("#bSave").onclick = () => { const b = new Blob([JSON.stringify(report(), null, 1)], { type: "application/json" }), u = URL.createObjectURL(b), a = document.createElement("a"); a.href = u; a.download = "engine-test-report.json"; a.click(); setTimeout(() => URL.revokeObjectURL(u), 1000); };
+  $("#bClear").onclick = () => { S.d = newDiag(); S.conn.gaps = 0; S.conn.frames = 0; S.conn.bytes = 0; S.conn.since = performance.now(); S.conn.t0 = 0; };
+  // camera and picking
+  const cv = $("#gl"); let drag = null;
+  cv.addEventListener("pointerdown", e => { drag = { x: e.clientX, y: e.clientY, pan: e.shiftKey || e.button === 2, moved: 0 }; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener("contextmenu", e => e.preventDefault());
+  cv.addEventListener("pointermove", e => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; drag.moved += Math.abs(dx) + Math.abs(dy);
+    if (drag.pan) { const k = cam.dist * .0016; cam.tx -= (dx * Math.cos(cam.yaw) + dy * Math.sin(cam.yaw) * Math.sin(cam.pitch)) * k; cam.tz -= (-dx * Math.sin(cam.yaw) + dy * Math.cos(cam.yaw) * Math.sin(cam.pitch)) * k; }
+    else { cam.yaw -= dx * .005; cam.pitch = clamp(cam.pitch + dy * .005, .12, 1.55); } applyCam(); });
+  cv.addEventListener("pointerup", e => { if (drag && drag.moved < 4) pick(e); drag = null; });
+  cv.addEventListener("wheel", e => { e.preventDefault(); cam.dist = clamp(cam.dist * Math.exp(e.deltaY * .001), 25, 4000); applyCam(); }, { passive: false });
+}
+function pick(e) {
+  if (!R || !G.cars) return; const rc = new THREE.Raycaster(), v = new THREE.Vector2(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); rc.setFromCamera(v, camera);
+  let best = null;
+  const test = (mesh, ids) => { const h = rc.intersectObject(mesh); if (h.length && (!best || h[0].distance < best.d)) best = { d: h[0].distance, id: ids[h[0].instanceId] }; };
+  test(G.cars, G.slots.cars); test(G.peds, G.slots.peds); test(G.units, G.slots.units);
+  S.sel = best ? (best.id === S.sel ? null : best.id) : null; if (!S.sel) { G.trail.geometry.dispose(); G.trail.geometry = new THREE.BufferGeometry(); } else { S.trails.delete(S.sel); pollAgents(); } showSel();
+}
+
+/* ============================== main loop ============================== */
+let fpsN = 0, fpsT = performance.now(), panelT = 0;
+function loop(now) {
+  requestAnimationFrame(loop);
+  drawAgents(now); if (R) R.render(scene, camera);
+  fpsN++; if (now - fpsT > 1000) { S.fps = fpsN; fpsN = 0; fpsT = now; }
+  if (now - panelT > 500) { panelT = now; showConn(); showChecks(); showSel(); }
+}
+async function boot() {
+  if (!(await loadMap())) { setTimeout(boot, 3000); return; }     // the Twin may be starting: try again
+  connect(); pollStatus(); setInterval(pollStatus, 2000); setInterval(pollAgents, 1500); setInterval(() => { S.align = alignReport(); showPlace(); showAlign(); }, 5000);
+}
+function start() {
+  S.conn.since = performance.now(); initScene(); buildLayerUi(); bindUi();
+  if (!MOCK) say("The mockup's map data (real_map.js) did not load.", "warn");
+  boot(); requestAnimationFrame(loop);
+}
+window.__engineTest = { utm, SegIndex, S, analyse, alignReport, onFrame, makeMockToEngine, report, composeForTest: () => ({ initScene, buildEngine, buildMock, buildAgents, drawAgents, showChecks, showAlign, showConn, showSel, showPlace }) };
+if (!window.__NO_START) start();
+})();
+</script>
+</body>
+</html>
