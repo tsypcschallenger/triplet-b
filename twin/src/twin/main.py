@@ -5,7 +5,7 @@ Write side: GET /actuators, POST /actuators/call
 Push side : the emitter pushes signed readings to the Guardian (see emitter.py).
 Partners  : the City Brain's carriers, GET /readings, GET /topology, GET /capabilities, POST /actuators/{action},
             and the same as MCP tools at /mcp; the Guardian's POST /tools/{action} (see twin/partners/).
-Viewer    : GET /live/status, GET /live/map, GET /live/agents, GET /stream/frames (SSE)
+Viewer    : GET /live/status, GET /live/map, GET /live/agents, GET /live/congestion, GET /stream/frames (SSE)
 Operator  : POST /live/control, POST /scenarios/{id}/run, GET /scenarios, GET /scenarios/runs[/{n}],
             GET /timeline (ground truth included),
             POST /simulators/ignite_fire (set a building on fire)
@@ -30,6 +30,7 @@ from twin.city.base import CitySource
 from twin.city_builds import CityBuilds
 from twin.city.two_blocks import TwoBlocksCity
 from twin.config import Settings
+from twin.congestion_history import CongestionHistory
 from twin.contract import CONTRACT_VERSION, ActuatorCall
 from twin.devices import DeviceRegistry
 from twin.emitter import Emitter
@@ -69,7 +70,7 @@ def create_app(settings: Settings | None = None, city: CitySource | None = None,
     settings = settings or Settings.from_env()
     city = city or make_city(settings)
     events = EventLog("twin", settings.log_dir)
-    live = LiveRunner(city, events, settings.live_speed) if settings.live else None
+    live = LiveRunner(city, events, settings.live_speed, history=CongestionHistory(settings.log_dir)) if settings.live else None
     devices = DeviceRegistry()
     links = IncidentLinks(city)
     reading_log = ReadingLog()
@@ -157,6 +158,11 @@ def create_app(settings: Settings | None = None, city: CitySource | None = None,
     @app.get("/live/status")
     def live_status():
         return {**_need_live().status(), "contract_version": CONTRACT_VERSION}
+
+    @app.get("/live/congestion")
+    def live_congestion():
+        """The city's congestion over the current run, one point per simulated minute (congestion_history.py)."""
+        return _need_live().history.as_dict()
 
     @app.get("/live/map")
     def live_map():
