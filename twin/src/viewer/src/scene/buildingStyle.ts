@@ -80,6 +80,15 @@ const VARIANTS: [number, number][] = [
   [-3, -0.05],
 ]
 
+/** Steps in hue (degrees) and lightness for roofs: neighbouring roofs differ, so a city seen from above is not one grey. */
+const ROOF_VARIANTS: [number, number][] = [
+  [0, 0],
+  [-6, 0.07],
+  [5, -0.06],
+  [8, 0.12],
+  [-4, -0.1],
+]
+
 /** Today's look for a building with nothing known but its id. */
 function plainLook(id: string): BuildingLook {
   const wall = pick(WALLS, id, 1)
@@ -131,7 +140,7 @@ function kindLook(id: string, kindName: BuildingKind, traits: LookTraits): Build
     awning: pick(AWNINGS, id, 6),
     roofUnits: kindName === 'religious' || kindName === 'emergency' ? 0 : hash(id, 7) % 3,
     textureKey: `${wall}|${brick}|${trim}|${windowW}|${windowH}|${style.glass}`,
-    roof: roofGiven ?? style.roof,
+    roof: roofGiven ?? shifted(style.roof, ...pick(ROOF_VARIANTS, id, 13)),
     glass: style.glass,
     roofGiven: roofGiven !== null,
     groundM: style.groundM,

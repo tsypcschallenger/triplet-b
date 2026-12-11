@@ -21,7 +21,7 @@ function area(g: NonNullable<ReturnType<typeof groundCover>>): number {
 describe('groundColour', () => {
   it('has the colour of each kind, and a fallback for an unknown one', () => {
     expect(groundColour('water')).toBe('#5aa9d6')
-    expect(groundColour('park')).toBe('#7fc46b')
+    expect(groundColour('park')).toBe('#6fbf5d')
     expect(groundColour('wood')).toBe('#4f9a55')
     expect(groundColour('farmland')).toBe('#c9d27a')
     expect(groundColour('sand')).toBe('#e6d8a8')
