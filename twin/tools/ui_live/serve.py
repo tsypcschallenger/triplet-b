@@ -146,7 +146,7 @@ class Handler(SimpleHTTPRequestHandler):
 
 
 def make_server(port: int, twin_url: str, operator_key: str, ui_dir: Path = UI_DIR,
-                guardian: tuple[str, str] | None = None, brain: tuple[str, str] | None = None) -> ThreadingHTTPServer:
+                guardian: tuple[str, str] | None = None, brain: tuple[str, str] | None = None, host: str = "127.0.0.1") -> ThreadingHTTPServer:
     """guardian and brain: (url, key), or None when that layer is not wired."""
     ups = {"twin": Upstream(twin_url.rstrip("/"), {"X-Operator-Key": operator_key} if operator_key else {}, TWIN_GET, TWIN_POST)}
     if guardian and guardian[0]:
@@ -154,21 +154,22 @@ def make_server(port: int, twin_url: str, operator_key: str, ui_dir: Path = UI_D
     if brain and brain[0]:
         ups["brain"] = Upstream(brain[0].rstrip("/"), {"Authorization": "Bearer " + brain[1]}, BRAIN_GET)
     handler = type("LiveHandler", (Handler,), {"upstreams": ups})
-    return ThreadingHTTPServer(("127.0.0.1", port), partial(handler, directory=str(ui_dir)))
+    return ThreadingHTTPServer((host, port), partial(handler, directory=str(ui_dir)))
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--port", type=int, default=8090)
+    ap.add_argument("--host", default="127.0.0.1", help="address to listen on; the page holds every layer's key, so keep it local or put it behind your own sign-in")
     ap.add_argument("--ui-dir", type=Path, default=UI_DIR, help="the page's folder (default: twin/docs/ui-reference)")
     args = ap.parse_args()
     env = os.environ.get
     twin = env("TWIN_URL", "http://127.0.0.1:8011")
     server = make_server(args.port, twin, env("TWIN_OPERATOR_KEY", ""), args.ui_dir,
                          guardian=(env("GUARDIAN_URL", ""), env("OPS_API_KEY", "")),
-                         brain=(env("BRAIN_URL", ""), env("BRAIN_SCENARIO_KEY", "")))
+                         brain=(env("BRAIN_URL", ""), env("BRAIN_SCENARIO_KEY", "")), host=args.host)
     wired = ", ".join(k for k, v in (("Guardian", env("GUARDIAN_URL")), ("Brain", env("BRAIN_URL"))) if v) or "no partner"
-    print(f"Twin UI on http://127.0.0.1:{args.port}/ , live from {twin} ({wired} wired)", flush=True)
+    print(f"Twin UI on http://{args.host}:{args.port}/ , live from {twin} ({wired} wired)", flush=True)
     server.serve_forever()
 
 

@@ -20,13 +20,18 @@ Exit code 0 only when every hop passed. Keys come from secrets.env and are never
 from __future__ import annotations
 
 import json
+import os
 import sys
 import time
 import urllib.error
 import urllib.request
 from pathlib import Path
 
-TWIN, BRAIN, GUARDIAN = "http://127.0.0.1:8011", "http://127.0.0.1:8012", "http://127.0.0.1:8013"
+# the local stack by default; E2E_TWIN_URL, E2E_BRAIN_URL, E2E_GUARDIAN_URL and E2E_ENV (the env file holding the keys) point it at another one,
+# for example the docker compose stack (README.md)
+TWIN = os.environ.get("E2E_TWIN_URL", "http://127.0.0.1:8011")
+BRAIN = os.environ.get("E2E_BRAIN_URL", "http://127.0.0.1:8012")
+GUARDIAN = os.environ.get("E2E_GUARDIAN_URL", "http://127.0.0.1:8013")
 TIMEOUT_S = 180
 STARTS = ("sim_incident", "sim_fire_started")                              # how an incident begins in the Twin
 REPORTS = ("emergency_call_reading", "building_fire_reading")             # the readings that report it
@@ -102,7 +107,7 @@ def http(method: str, url: str, headers: dict, body=None):
 
 def main() -> int:
     scenario = (sys.argv[1:] or ["t1"])[0]
-    env = dict(l.split("=", 1) for l in Path("secrets.env").read_text().splitlines() if "=" in l and not l.startswith("#"))
+    env = dict(l.split("=", 1) for l in Path(os.environ.get("E2E_ENV", "secrets.env")).read_text().splitlines() if "=" in l and not l.startswith("#"))
     op = {"X-Operator-Key": env["TWIN_OPERATOR_KEY"]}
     ops = {"X-API-Key": env["OPS_API_KEY"]}
     brain = {"Authorization": "Bearer " + env["BRAIN_SCENARIO_KEY"]}
