@@ -9,6 +9,7 @@ from typing import Any
 
 import httpx
 
+from twin.connection import Link, Timer
 from twin.events import EventLog
 from twin.partners.guardian_dialect import GuardianDialect
 
@@ -16,8 +17,9 @@ MAX_BATCH = 1000   # the Guardian's limit per request
 
 
 class GuardianPush:
-    def __init__(self, url: str, api_key: str, dialect: GuardianDialect, events: EventLog) -> None:
+    def __init__(self, url: str, api_key: str, dialect: GuardianDialect, events: EventLog, link: Link | None = None) -> None:
         self.url, self.api_key, self.dialect, self.events = url, api_key, dialect, events
+        self.link = link   # connection.py: the send-to-verdict time of each batch, and whether the Guardian answers
 
     def judges(self, reading: dict[str, Any]) -> bool:
         """False for a reading the Guardian will have no verdict on. With no Guardian configured, nothing is withheld."""
@@ -33,16 +35,23 @@ class GuardianPush:
         refused: list[dict[str, Any]] = []
         for start in range(0, len(envelopes), MAX_BATCH):
             batch = envelopes[start:start + MAX_BATCH]
+            ms = Timer()
             try:
                 resp = await client.post(self.url, json=batch, headers=headers)
             except httpx.HTTPError as exc:
+                if self.link:
+                    self.link.failed(f"{type(exc).__name__}: {exc}")
                 self.events.emit("delivery_failed", f"guardian unreachable: {type(exc).__name__}", target="guardian",
                                  count=len(envelopes), error=str(exc)[:200])
                 return
             if resp.status_code >= 400:
+                if self.link:
+                    self.link.failed(f"HTTP {resp.status_code}", answered_in_ms=ms() if resp.status_code < 500 else None)
                 self.events.emit("delivery_failed", f"guardian refused the batch: HTTP {resp.status_code}", target="guardian",
                                  count=len(batch), error=resp.text[:300])
                 return
+            if self.link:
+                self.link.succeeded(ms(), len(batch))
             results = _results(resp)
             refused += [{"sensor_id": e["sensor_id"], **r["error"]} for e, r in zip(batch, results) if isinstance(r, dict) and "error" in r]
         if refused:
