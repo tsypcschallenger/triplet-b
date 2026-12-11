@@ -105,8 +105,14 @@ def test_risk_decides_who_is_reckless_and_zero_means_nobody():
     assert not any(p.distracted for p in clean.pedestrians.values())
 
 
-@pytest.mark.parametrize("params", [{"cars": 48}, {"pedestrians": 101}, {"cars": -1},
+@pytest.mark.parametrize("params", [{"cars": 1001}, {"pedestrians": 2001}, {"cars": -1},
                                     {"car_crash_risk": 1.5}, {"ped_hit_risk": -0.1}])
 def test_city_params_out_of_range_are_refused_clearly(params):
     with pytest.raises(ValueError, match=next(iter(params))):
         CityParams(**params)
+
+
+@pytest.mark.parametrize("params", [{"cars": 48}, {"pedestrians": 101}])
+def test_the_two_block_map_refuses_more_than_it_holds_when_it_is_run(params):
+    with pytest.raises(ValueError, match=next(iter(params))):
+        scenarios.build("city", params=CityParams(**params))
