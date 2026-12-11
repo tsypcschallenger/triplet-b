@@ -35,6 +35,7 @@ from twin.engine.mobil import LaneChangeInputs, should_change_lane
 from twin.engine.models import Car
 from twin.engine.parking import SPOT_LENGTH_M, ParkingSpot, build_parking_spots, free_spots_near, spot_front_pose, spot_world_xy
 from twin.engine.ped_facing import turn_toward, walking_facing
+from twin.engine.ped_neighbours import NearbyIndex
 from twin.engine.ped_separation import separate
 from twin.engine.pedestrian import Pedestrian
 from twin.engine.places import generate_places, places_from_buildings
@@ -1668,20 +1669,16 @@ class Simulation(EmergencyDriving, BodyAvoidance, LaneChoice, IncidentResponse, 
     def _tick_pedestrians(self, dt: float) -> None:
         moving = [p for p in self.pedestrians.values() if not p.finished]
 
-        # coarse neighbor lookup: only pedestrians within interaction range matter,
-        # fine to brute-force at the pedestrian counts this sim targets (tens-hundreds)
+        # only pedestrians within interaction range matter: found through a grid (ped_neighbours.py)
+        everyone = list(self.pedestrians.values())
+        place = {p.id: k for k, p in enumerate(everyone)}
+        neighbours = NearbyIndex(everyone)
         for ped in moving:
             calling = ped.status == "calling"
             if not calling:
                 self._hold_at_kerb_if_signal_changed(ped)
             goal_x, goal_y = self._callers[ped.id]["hold"] if calling else self.walk.xy(ped.route_nodes[ped.edge_index])
-            nearby = [
-                other.force
-                for other in self.pedestrians.values()
-                if other is not ped
-                and abs(other.force.x - ped.force.x) < 6.0
-                and abs(other.force.y - ped.force.y) < 6.0
-            ]
+            nearby = neighbours.near(place[ped.id])
             frame = self._walkway_frame(ped)
             if frame is None:
                 walkway_perp, offset = None, 0.0
@@ -1700,6 +1697,7 @@ class Simulation(EmergencyDriving, BodyAvoidance, LaneChoice, IncidentResponse, 
                 stop_at_goal=ped.status in ("waiting", "calling"),
             )
             self._keep_on_walkway(ped)
+            neighbours.moved(place[ped.id])
             self._update_pedestrian_facing(ped, dt)
 
         # bodies never overlap; standing and injured people count as obstacles too.
