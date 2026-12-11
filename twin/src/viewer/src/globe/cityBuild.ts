@@ -11,6 +11,7 @@ export const BUILD_STEPS: { id: string; label: string }[] = [
   { id: 'buildings data', label: 'Fetching the buildings' },
   { id: 'places', label: 'Fetching shops, schools and emergency services' },
   { id: 'ground', label: 'Fetching parks, water and land use' },
+  { id: 'population', label: 'Counting the people who live there' },
   { id: 'roads', label: 'Fitting the streets to the simulation' },
   { id: 'buildings', label: 'Placing the buildings' },
   { id: 'facilities', label: 'Placing hospitals, police and fire stations' },

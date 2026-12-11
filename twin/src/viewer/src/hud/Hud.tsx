@@ -116,7 +116,7 @@ export function Hud({
       <Toolbar tools={live ? (people ? [...LIVE_TOOLS, PEOPLE_TOOL] : LIVE_TOOLS) : RECORDING_TOOLS} open={open} onToggle={toggle} />
       <div className="hud-drawer-slot">
         {open === 'scenarios' && live && <ScenarioDrawer onClose={close} />}
-        {open === 'sandbox' && liveRun?.status?.params && <SandboxDrawer key={liveRun.status.run_id} current={liveRun.status.params} onClose={close} />}
+        {open === 'sandbox' && liveRun?.status?.params && <SandboxDrawer key={liveRun.status.run_id} current={liveRun.status.params} map={recording.map} onClose={close} />}
         {open === 'people' && live && people?.(close)}
         {open === 'camera' && <CameraDrawer followId={followId} carIds={carIds} pedIds={pedIds} onFollow={onFollow} cctvViews={cctvViews} cctv={cctv} onCctv={onCctv} onClose={close} />}
         {open === 'settings' && <SettingsDrawer live={live} onClose={close} />}

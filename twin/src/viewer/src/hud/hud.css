@@ -709,6 +709,12 @@
   font-variant-numeric: tabular-nums;
 }
 
+.slider-note {
+  color: var(--muted, #5b6270);
+  font-size: 11px;
+  line-height: 1.35;
+}
+
 .hud input[type='range'] {
   width: 100%;
   accent-color: var(--accent);

@@ -1,6 +1,8 @@
 import { Building2, Car, CloudRain, Flame, PersonStanding, Siren, TrafficCone, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import type { CityParams } from '../api/twinApi'
+import type { CityMap } from '../recording/types'
+import { crowdMax, residentsLine } from './crowd'
 import { Drawer } from './Drawer'
 import { useLive } from './LiveContext'
 
@@ -16,7 +18,7 @@ const FIELDS: { key: keyof CityParams; label: string; hint: string; icon: Lucide
 const show = (key: keyof CityParams, value: number): string => (key === 'cars' || key === 'pedestrians' ? String(value) : `${Math.round(value * 100)}%`)
 
 /** The default city's size and how much goes wrong in it. Applied by starting a new run. */
-export function SandboxDrawer({ current, onClose }: { current: CityParams; onClose: () => void }) {
+export function SandboxDrawer({ current, map, onClose }: { current: CityParams; map: CityMap; onClose: () => void }) {
   const live = useLive()
   const [params, setParams] = useState<CityParams>(current)
   return (
@@ -28,15 +30,20 @@ export function SandboxDrawer({ current, onClose }: { current: CityParams; onClo
           void live?.run({ action: 'load', scenario: 'city', params })
         }}
       >
-        {FIELDS.map(({ key, label, hint, icon: Icon, min, max, step }) => (
+        {FIELDS.map(({ key, label, hint, icon: Icon, min, max: fixedMax, step }) => {
+          const max = crowdMax(map, key) ?? fixedMax
+          const note = key === 'pedestrians' ? residentsLine(map, params.pedestrians) : null
+          return (
           <label key={key} title={hint}>
             <span className="slider-head">
               <Icon size={16} /> {label}
               <b>{show(key, params[key])}</b>
             </span>
-            <input type="range" min={min} max={max} step={step} value={params[key]} onChange={(e) => setParams({ ...params, [key]: Number(e.target.value) })} />
+            <input type="range" min={min} max={max} step={step} value={Math.min(params[key], max)} onChange={(e) => setParams({ ...params, [key]: Number(e.target.value) })} />
+            {note && <small className="slider-note">{note}</small>}
           </label>
-        ))}
+          )
+        })}
         <button type="submit" className="big-button">
           <Building2 size={18} /> Start this city
         </button>
