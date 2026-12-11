@@ -58,7 +58,7 @@ Fill in and keep current.
   T1 (pedestrian hit) was missing for a timing reason and is fixed (2026-12-11): the pedestrian was released 6.4 s before the car arrives, a value tuned for the two-block crosswalk (20 m); on Tunis's 8.7 m one it was across before the car (closest approach 2.9 m).
   `ped_release_lead_s()` in `twin/src/twin/world/scenarios.py` now shortens the lead for a narrower crosswalk (fitted on that one crosswalk) and keeps 6.4 s exactly from 20 m up, so the two-block run is unchanged (pinned test passes).
   On Tunis the incident now happens at 48.8 s on seeds 1, 2 and 7, and the stack passes T1 9 of 9 there. Fitted on one real crosswalk only, so another city may need a look.
-  Still open: T2 needs a junction the 0.45 km2 window lacks, so it needs a larger Tunis window (network build, about 5 minutes).
+  T2 (car crash) cannot run on Tunis: a 1.5 km2 window around the same centre was built (2026-12-11, 15 minutes, local only) and has just 2 signalised junctions and no anchor for T1 or T2 (`no signalised junction where a left turn crosses a straight-on lane, with parking on every street`). The map data holds too few mapped signals of that shape. T2 needs either a city with more mapped signalised junctions or a change to the anchor rules, which is a design decision for the Twin owners.
 - **Checked against the Guardian of `e219ab8` (2026-12-11, thegreenXD).**
   After pulling it: T1 to T4 pass 9 of 9, G1 to G7 pass on a freshly restarted stack, its own 84 tests pass, and the UI's Guardian routes still work.
   G1 and G5 fail when run after other scenarios without a restart (they need the Twin's dry, fresh state), so restart before the attacks.
