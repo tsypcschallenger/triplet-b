@@ -11,8 +11,8 @@ export const KERB_W = 0.25
 export const KERB_H = 0.12
 
 // A generated city's own palette (the grid map keeps the ones above).
-export const GROUND_BASE = '#b9c7a8'
-export const ASPHALT_MINOR = '#46484c'
-export const ASPHALT_MAJOR = '#5d6065'
-export const SIDEWALK = '#d6d3cb'
+export const GROUND_BASE = '#b7c2a4'
+export const ASPHALT_MINOR = '#3c3e43'
+export const ASPHALT_MAJOR = '#505357'
+export const SIDEWALK = '#ece8de'
 export const KERB_LIGHT = '#e9e6df'

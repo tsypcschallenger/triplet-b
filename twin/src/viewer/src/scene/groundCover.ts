@@ -10,16 +10,16 @@ export type GroundKind = GroundArea['kind']
 /** What each kind of ground looks like from above. */
 export const GROUND_COLOURS: Record<GroundKind, string> = {
   water: '#5aa9d6',
-  park: '#7fc46b',
+  park: '#6fbf5d',
   wood: '#4f9a55',
   grass: '#93c46d',
   farmland: '#c9d27a',
   sand: '#e6d8a8',
-  residential: '#d9d4c7',
-  commercial: '#d2d0cc',
-  industrial: '#c9c7c0',
-  institutional: '#d6d0bf',
-  other: '#cfd5c4',
+  residential: '#d3c7ae',
+  commercial: '#c3c0ba',
+  industrial: '#b8b6ae',
+  institutional: '#d9cfae',
+  other: '#c9cdb8',
 }
 
 const SAME_POINT_M = 0.01
