@@ -7,6 +7,7 @@
     facilities.place     -> [Station], [RawPlace]  hospitals, police and fire stations in the window, with their bays
     zones.grid           -> [ZoneArea]
     drains.place         -> [Drain]
+    fetch.population     -> RawPopulation          residents of the window, from the GHSL population grid
     builder.build        -> WorldSpec, saved as a city package (package.py)
 
 Coordinates: every step after `area` works in local metres, x east and y north, with (0, 0) at the
@@ -80,6 +81,15 @@ class RawPlace:
     name: str | None = None
     source: str = ""                  # "osm" | "overture" | "placed" (put there by facilities.place when the city had none)
     source_id: str | None = None
+
+
+@dataclass(frozen=True)
+class RawPopulation:
+    """How many people live in the window, from a population grid."""
+    total: float                      # residents in the window, overlap-weighted over the grid cells it touches
+    year: int                         # the grid's epoch
+    source: str                       # e.g. "GHS-POP R2023A"
+    cells: int                        # grid cells that overlap the window
 
 
 Progress = Callable[[str, float], None]   # (step name, fraction done 0..1)
