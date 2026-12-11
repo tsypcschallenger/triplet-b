@@ -28,7 +28,7 @@ from twin.engine.flood import RainProfile
 from twin.engine.flood_response import FloodResponse
 from twin.engine.crossing_rules import may_cross, pedestrian_in_path
 from twin.engine import vehicle_dynamics as vd
-from twin.engine.idm import idm_acceleration
+from twin.engine.idm import IDMParams, idm_acceleration
 from twin.engine.lane_choice import LaneChoice
 from twin.engine.junctions import SAMPLES as JUNCTION_SAMPLES, JunctionBoxes, Movement
 from twin.engine.mobil import LaneChangeInputs, should_change_lane
@@ -259,6 +259,11 @@ class Simulation(EmergencyDriving, BodyAvoidance, LaneChoice, IncidentResponse, 
 
     def edge_length(self, u: int, v: int) -> float:
         return self.edge_data(u, v).get("length", 1.0)
+
+    def free_flow_ms(self, u: int, v: int) -> float:
+        """How fast a lone car drives this edge: its speed limit, or a driver's desired speed if that is lower
+        (cars drive at the IDM desired speed, idm.IDMParams.v0, whatever the sign says)."""
+        return min(self.edge_data(u, v).get("speed_kph", 50.0) / 3.6, IDMParams().v0)
 
     def edge_lanes(self, u: int, v: int) -> int:
         return self.edge_data(u, v).get("lanes", 1)
@@ -1631,7 +1636,9 @@ class Simulation(EmergencyDriving, BodyAvoidance, LaneChoice, IncidentResponse, 
             at_red = self._light_state(u, w) in ("red", "yellow") and self.edge_length(u, w) - v.dist_on_edge < 40.0
             status = "stalled" if getattr(v, "stalled", False) else v.status  # a camera sees a stopped car, not a crash
             vehicles.append({"id": v.id, "x": v.x, "y": v.y, "speed": v.speed, "status": status,
-                             "stopped_since": self._stopped_since.get(v.id), "at_red": at_red})
+                             "stopped_since": self._stopped_since.get(v.id), "at_red": at_red,
+                             "edge": (u, w), "free_flow_ms": self.free_flow_ms(u, w),
+                             "capacity": cams.segment_capacity(self.edge_lanes(u, w), self.edge_length(u, w))})
         for anomaly in cams.update(self.cameras, self.corridors, vehicles, t):
             if anomaly["anomaly_type"] == "collision":  # the call centre opens or joins an incident for it
                 incident = self.call_centre.alert(t, anomaly["x"], anomaly["y"])

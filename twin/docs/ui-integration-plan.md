@@ -41,8 +41,11 @@ Each item is its own commit with tests.
 Run the whole `cd twin && uv run pytest` before every commit.
 
 1. **Congestion score.**
-   1 minus the mean speed over the free-flow speed, per street segment, averaged over the segments a camera sees.
-   Exposed on `/live/status` and in the camera readings.
+   Per street segment a camera sees: its occupancy (vehicles over what its lanes hold in view) times its slowness (1 minus the mean speed over the free-flow speed).
+   A camera reports its worst segment, and the city the mean over its cameras.
+   Slowness alone was the first idea, but at a signalised junction a lone car is nearly always braking, waiting or pulling away, so an empty two-block map read about 0.7.
+   The free-flow speed of a segment is what a lone car drives there: its limit, or the drivers' desired speed if that is lower.
+   Exposed on `/live/status` (`traffic`: city score, per-camera scores, mean speed of the cars on the road) and in the camera readings.
    Tested with a known jam and a free road.
 2. **Congestion history.**
    A ring buffer of one point per minute (1440 points), persisted to a file and reset on a new run.
