@@ -46,6 +46,10 @@ Details, protocol and one scenario end to end: [`INTEGRATION.md`](INTEGRATION.md
 
 The Twin page (`http://127.0.0.1:8090/`) shows the city, the incident chain, the units, and a Citizens tab with the city's profile (roles, what residents say, a risk estimate) and, in free play, live AI-written messages. The Guardian console (`http://127.0.0.1:8013/`) shows the threat level and every verdict.
 
+| Citizens tab: profile, sample and live messages |
+|---|
+| ![Citizens tab with the city profile, the sample messages and live AI-written messages](docs/images/citizens-profile-and-live-messages.png) |
+
 ## Quick start
 
 **With Docker** (all three layers and the page, one command after generating your keys):
