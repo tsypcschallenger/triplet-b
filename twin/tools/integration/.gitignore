@@ -1,0 +1,9 @@
+secrets.env
+guardian.env
+guardian-tls.env
+.env.phase2
+certs/
+run/
+logs/
+src/
+venv-*/
