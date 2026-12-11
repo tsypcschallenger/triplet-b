@@ -21,7 +21,7 @@ Fill in and keep current.
 
 | Item | State |
 |---|---|
-| Layers integrated on the two-block map | Twin, Guardian (NexaGuard, HTTP only) and Brain (CIVIS) run together. `check_e2e.py t1` to `t4` pass 9 of 9 hops (2026-12-11). The Brain does not call the Guardian's approval route itself: `civis_relay.py` carries its chosen responses there (see Known open issues). |
+| Layers integrated on the two-block map | Twin, Guardian (NexaGuard, HTTP only) and Brain (CIVIS) run together. `check_e2e.py t1` to `t4` pass 9 of 9 hops (2026-12-11, last run after the final code: T1 to T4 back to back, G1 to G7 on a fresh restart, and a live switch Tunis and back). The Brain sends its own chosen responses to the Guardian's audit route (`brain/docs/PHASE_2.md`); the relay is no longer started. |
 | Scenarios T1 to T4 on the stack | Pass end to end on the two-block map. In the Tunis package T3 and T4 pass, T1 passes 9 of 9 end to end, and T2 has no junction to run on (see Known open issues). |
 | Seeded scenarios | Done (Phase 2): seeds 7, 4, 7, 3 pinned, determinism tested, seed on `/live/status`. |
 | Twin back end (Phase 1) | Done: congestion and its history, `/connection`, `/outbox`, `/guardian/stats`, `/brain/decisions`, forecast and risk. Signal control: read only (spike, see the plan). |
