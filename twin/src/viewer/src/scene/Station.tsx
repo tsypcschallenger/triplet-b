@@ -1,5 +1,5 @@
-import { Html } from '@react-three/drei'
 import type { StationData, StationKind } from '../recording/types'
+import { StationLabel } from './StationLabel'
 
 const WIDTH_M = 14 // along the street
 const DEPTH_M = 12 // away from the street
@@ -32,11 +32,7 @@ export function Station({ data }: { data: StationData }) {
           <meshStandardMaterial color={style.band} />
         </mesh>
         {data.kind === 'hospital' && <RedCross />}
-        <Html position={[0, HEIGHT_M + 1.5, DEPTH_M / 2]} center>
-          <div className="station-label" style={{ background: style.band }}>
-            {data.label}
-          </div>
-        </Html>
+        <StationLabel position={[0, HEIGHT_M + 1.5, DEPTH_M / 2]} kind={data.kind} text={data.label} />
       </group>
       {data.bays.map((b) => (
         <mesh key={b.spot_id} position={[b.x, 0.02, -b.y]} rotation-y={b.heading} receiveShadow>
