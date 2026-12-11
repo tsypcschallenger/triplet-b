@@ -89,6 +89,8 @@ class Phase2State:
         self.operations = compile_operations()
         self.twin_status = "connecting"
         self.guardian_status = "unconfigured"
+        self.actuation_enabled = False   # on only when responses are sent through the Guardian (guardian_dispatch.py)
+        self.executions = OrderedDict()   # what the Guardian and the Twin answered to each call CIVIS made
 
     def record(self, kind, message, *, refs=(), **fields):
         stamp = utc_now().isoformat(timespec="milliseconds").replace("+00:00", "Z")
@@ -220,6 +222,8 @@ class Phase2State:
             self.record("incident_candidate", "CIVIS is tracking a Twin incident candidate.",
                         refs=[ref], incident_id=incident, sensor_id=sensor, sequence_no=sequence,
                         decision_id=candidate["decision_id"], code=BLOCKER)
+            self.record("incident_reported", "CIVIS lists a Twin incident from a signed report.",
+                        refs=[ref], incident_id=incident, decision_id=candidate["decision_id"])
         candidate["observed_at"] = max(candidate["observed_at"], row["timestamp"],
                                        key=datetime.fromisoformat)
         candidate["reports"] = [*candidate["reports"][-31:], {
@@ -255,8 +259,9 @@ class Phase2State:
             self._record_plans(decisions)
         return {"run_id": self.run_id, "stream_id": self.stream_id, "twin_run_id": self.twin_run,
                 "cursor": self.cursor, "twin": self.twin_status,
-                "guardian": self.guardian_status, "actuation_enabled": False,
-                "blockers": ["GUARDIAN_READING_CORRELATION_UNAVAILABLE", BLOCKER],
+                "guardian": self.guardian_status, "actuation_enabled": self.actuation_enabled,
+                "blockers": [] if self.actuation_enabled else ["GUARDIAN_READING_CORRELATION_UNAVAILABLE", BLOCKER],
+                "executions": list(self.executions.values())[-50:],
                 "incidents": decisions, "area_assessments": areas,
                 "resource_snapshot_fresh": snapshot_fresh, "telemetry": list(self.telemetry.values())}
 

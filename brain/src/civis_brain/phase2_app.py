@@ -4,6 +4,7 @@ import asyncio
 import hmac
 import os
 import ssl
+import time
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 
@@ -15,6 +16,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
 from pydantic import BaseModel, ConfigDict, Field
 
+from civis_brain.guardian_dispatch import GuardianDispatcher
 from civis_brain.integration.journal import Journal
 from civis_brain.operations_brief import build_briefing, gemini_selector
 from civis_brain.phase2 import CONTRACT, Phase2State, identifier, utc_now
@@ -52,18 +54,26 @@ async def get_json(client, url, **kwargs):
     return response.json()
 
 
-async def poll_twin(state, client, twin_url):
-    """Use the documented HTTP equivalent of Twin's MCP cursor and discovery tools."""
-    discovered = False
+DISCOVERY_REFRESH_S = 15.0
+
+
+async def poll_twin(state, client, twin_url, discovery_refresh_s=DISCOVERY_REFRESH_S):
+    """Use the documented HTTP equivalent of Twin's MCP cursor and discovery tools.
+
+    Discovery is read again every `discovery_refresh_s`: the Twin can load another city without changing its stream,
+    and stations, zones and sensors change with it."""
+    discovered, discovered_at = False, 0.0
     while True:
         try:
+            if discovered and time.monotonic() - discovered_at >= discovery_refresh_s:
+                discovered = False
             if not discovered:
                 topology, actions = await asyncio.gather(
                     get_json(client, f"{twin_url}/topology"), get_json(client, f"{twin_url}/capabilities"),
                 )
                 validate_discovery(topology, actions)
                 state.topology, state.actions = topology, actions
-                discovered = True
+                discovered, discovered_at = True, time.monotonic()
             page = await get_json(client, f"{twin_url}/readings", params={"cursor": state.cursor, "limit": 200})
             accepted = state.accept_page(page)
             if not accepted:
@@ -145,6 +155,16 @@ async def poll_guardian(state, client, guardian_url):
         await asyncio.sleep(3)
 
 
+async def dispatch_loop(state, dispatcher):
+    """Sends the responses CIVIS chose through the Guardian, as they appear."""
+    while True:
+        try:
+            await dispatcher.run_once(state.report(utc_now())["incidents"])
+        except (httpx.HTTPError, ValueError, TypeError, KeyError):
+            pass   # the next pass tries again; nothing was assumed to have been sent
+        await asyncio.sleep(1)
+
+
 def create_app() -> FastAPI:
     twin_url = os.environ["TWIN_URL"].rstrip("/")
     guardian_url = os.getenv("CIVIS_GUARDIAN_HEALTH_URL", "").rstrip("/")
@@ -156,8 +176,12 @@ def create_app() -> FastAPI:
     configured = [value for value in read_keys.values() if value]
     if len(configured) != len(set(configured)) or any(not value.isascii() for value in configured):
         raise ValueError("Use distinct ASCII keys for Phase 2 callers")
-    journal = Journal(run_log_dir=Path(os.getenv("CIVIS_LOG_DIR", "logs")), secrets=configured)
+    # Sending chosen responses through the Guardian is off unless asked for and fully configured.
+    execute_url, execute_key = os.getenv("CIVIS_GUARDIAN_URL", "").rstrip("/"), os.getenv("CIVIS_GUARDIAN_API_KEY", "")
+    dispatching = os.getenv("CIVIS_PHASE2_EXECUTE") == "1" and bool(execute_url and execute_key)
+    journal = Journal(run_log_dir=Path(os.getenv("CIVIS_LOG_DIR", "logs")), secrets=[*configured, *filter(None, [execute_key])])
     state = Phase2State(key, journal)
+    state.actuation_enabled = dispatching
     mcp = MCPServer("civis_brain_phase2")
     tool_names = ["get_capabilities", "get_active_incidents", "explain_decision"]
     briefing_budget = 3
@@ -179,7 +203,7 @@ def create_app() -> FastAPI:
 
     @mcp.tool()
     def get_capabilities(ctx: Context) -> Phase2Capabilities:
-        return Phase2Capabilities(protocol_version=ctx.request_context.protocol_version,
+        return Phase2Capabilities(protocol_version=ctx.request_context.protocol_version, actuation_enabled=state.actuation_enabled,
                                   implemented_tools=tool_names, authenticated_as=mcp_identity(ctx))
 
     @mcp.tool()
@@ -215,6 +239,11 @@ def create_app() -> FastAPI:
                      asyncio.create_task(poll_city_state(state, twin, twin_url))]
             if guardian_url:
                 tasks.append(asyncio.create_task(poll_guardian(state, guardian, guardian_url)))
+            if dispatching:
+                dispatcher = GuardianDispatcher(httpx.AsyncClient(base_url=execute_url, timeout=3, trust_env=False, verify=guardian_tls()),
+                                                execute_key, state.record)
+                state.executions = dispatcher.results
+                tasks.append(asyncio.create_task(dispatch_loop(state, dispatcher)))
             try:
                 yield
             finally:
