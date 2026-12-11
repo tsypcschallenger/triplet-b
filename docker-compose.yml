@@ -1,71 +1,118 @@
-# Starts the whole city: docker compose up --build
-# Each layer provides <layer>/Dockerfile and adds its own service here when its folder lands.
-# Partner addresses and keys come from .env (see .env.example), never from code.
-# Until the City Brain is added, the Twin logs its deliveries to it as failed and keeps running.
-
-x-partners: &partners
-  TWIN_URL: ${TWIN_URL:-http://twin:8001}
-  BRAIN_URL: ${BRAIN_URL:-http://brain:8002}
-  GUARDIAN_URL: ${GUARDIAN_URL:-http://guardian:8003}
-  TWIN_HMAC_SECRET: ${TWIN_HMAC_SECRET:-dev-only-twin-secret}
-  BRAIN_HMAC_SECRET: ${BRAIN_HMAC_SECRET:-dev-only-brain-secret}
-  GUARDIAN_HMAC_KEY: ${GUARDIAN_HMAC_KEY:-dev-only-guardian-secret}
-  TWIN_API_KEY: ${TWIN_API_KEY:-dev-only-twin-key}
-  BRAIN_API_KEY: ${BRAIN_API_KEY:-dev-only-brain-key}
-  OPS_API_KEY: ${OPS_API_KEY:-dev-only-ops-key}
+# The whole triplet: docker compose up --build
+#
+#   python scripts/init_env.py      # once: writes .env with fresh random keys (never committed, never printed)
+#   docker compose up --build       # Twin 8001, Brain 8002, Guardian 8003, 3D viewer 8080, Twin page 8090
+#
+# The Twin page (http://localhost:8090) is wired to all three layers and starts T1 to T4. It holds every layer's operator key
+# on the server side and is published on localhost only: to serve it beyond this machine, put your own sign-in in front of it
+# (UI_BIND=0.0.0.0 only behind that). Each layer receives only the keys it needs; none is in the repo.
 
 services:
+  # The Twin: the simulated city, the source of truth. Seeds and real cities: cities/README.md
   twin:
     build: ./twin
     user: "${UID:-1000}:${GID:-1000}"
     environment:
-      <<: *partners
-      LOG_DIR: /logs # scenario runs leave their log in the triplet's logs/ (R2)
-      TWIN_CITY_DIR: /cities # real cities built from open data (cities/README.md)
-      TWIN_BRAIN_API_KEY: ${TWIN_BRAIN_API_KEY:-dev-only-twin-brain-key}
-      TWIN_GUARDIAN_API_KEY: ${TWIN_GUARDIAN_API_KEY:-dev-only-twin-guardian-key}
-      TWIN_OPERATOR_KEY: ${TWIN_OPERATOR_KEY:-dev-only-operator-key}
-      TWIN_SCENARIO: ${TWIN_SCENARIO:-city}
-      TWIN_SEED: ${TWIN_SEED:-}
+      LOG_DIR: /logs
+      TWIN_CITY_DIR: /cities
+      GUARDIAN_URL: http://guardian:8003
+      BRAIN_URL: http://brain:8002
       # the Guardian has registered these types (guardian/config/registry.json); unset, the Twin would withhold them
       GUARDIAN_EXTENDED_TYPES: ${GUARDIAN_EXTENDED_TYPES:-cctv_anomaly,building_fire,unit_status}
+      TWIN_SCENARIO: ${TWIN_SCENARIO:-city}
+      TWIN_SEED: ${TWIN_SEED:-7}
+      TWIN_HMAC_SECRET: ${TWIN_HMAC_SECRET:?run python scripts/init_env.py first}
+      TWIN_OPERATOR_KEY: ${TWIN_OPERATOR_KEY:?run python scripts/init_env.py first}
+      TWIN_API_KEY: ${TWIN_API_KEY:?run python scripts/init_env.py first}
+      TWIN_TOOLS_API_KEY: ${TWIN_TOOLS_API_KEY:?run python scripts/init_env.py first}
+      TWIN_BRAIN_API_KEY: ${TWIN_BRAIN_API_KEY:?run python scripts/init_env.py first}
+      TWIN_GUARDIAN_API_KEY: ${TWIN_GUARDIAN_API_KEY:?run python scripts/init_env.py first}
+      BRAIN_HMAC_SECRET: ${BRAIN_HMAC_SECRET:?run python scripts/init_env.py first}
+      # live citizen messages in free play: off unless both are set (twin/src/twin/live_messages.py)
+      TWIN_LIVE_MESSAGES: ${TWIN_LIVE_MESSAGES:-0}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
     ports: ["8001:8001"]
     volumes: ["./logs:/logs", "./cities:/cities"]
     healthcheck:
-      test:
-        [
-          "CMD",
-          "python",
-          "-c",
-          "import urllib.request as u; u.urlopen('http://127.0.0.1:8001/health', timeout=2)",
-        ]
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8001/health', timeout=2)"]
       interval: 5s
       timeout: 3s
       retries: 12
       start_period: 5s
+    restart: unless-stopped
 
-  # The Guardian (NexaGuard): verdicts on every reading, containment, audited Brain actions. Console: http://localhost:8003
+  # The Guardian (NexaGuard): verdicts on every reading, containment, audit of the Brain's calls. Console: http://localhost:8003
   guardian:
     build: ./guardian
     user: "${UID:-1000}:${GID:-1000}"
     environment:
-      <<: *partners
       LOG_DIR: /logs
       GUARDIAN_STATE_DIR: /data
+      TWIN_URL: http://twin:8001
+      BRAIN_URL: http://brain:8002
+      TWIN_HMAC_SECRET: ${TWIN_HMAC_SECRET:?run python scripts/init_env.py first}
+      TWIN_API_KEY: ${TWIN_API_KEY:?run python scripts/init_env.py first}
+      TWIN_TOOLS_API_KEY: ${TWIN_TOOLS_API_KEY:?run python scripts/init_env.py first}
+      GUARDIAN_HMAC_KEY: ${GUARDIAN_HMAC_KEY:?run python scripts/init_env.py first}
+      BRAIN_API_KEY: ${BRAIN_API_KEY:?run python scripts/init_env.py first}
+      OPS_API_KEY: ${OPS_API_KEY:?run python scripts/init_env.py first}
     ports: ["8003:8003"]
     volumes: ["./logs:/logs", "guardian-data:/data"]
     healthcheck:
-      test:
-        [
-          "CMD",
-          "python",
-          "-c",
-          "import urllib.request as u; u.urlopen('http://127.0.0.1:8003/health', timeout=2)",
-        ]
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8003/health', timeout=2)"]
       interval: 5s
       timeout: 3s
       retries: 12
       start_period: 5s
+    restart: unless-stopped
+
+  # The City Brain (CIVIS), Triplet B profile: reads the Twin, plans a response, sends it through the Guardian's audit.
+  brain:
+    build: ./brain
+    command: ["python", "-m", "civis_brain", "--phase2"]
+    environment:
+      BRAIN_HOST: 0.0.0.0
+      BRAIN_PORT: "8002"
+      TWIN_URL: http://twin:8001
+      CIVIS_LOG_DIR: /app/brain/logs
+      CIVIS_GEMINI_BRIEFING: "0"
+      CIVIS_MCP_ALLOWED_HOSTS: "localhost:*,127.0.0.1:*,brain:*"
+      CIVIS_GUARDIAN_HEALTH_URL: http://guardian:8003/health?from=brain
+      # sending the responses it chose through the Guardian's audit (brain/docs/PHASE_2.md); CIVIS_PHASE2_EXECUTE=0 turns it off
+      CIVIS_PHASE2_EXECUTE: ${CIVIS_PHASE2_EXECUTE:-1}
+      CIVIS_GUARDIAN_URL: http://guardian:8003
+      CIVIS_GUARDIAN_API_KEY: ${BRAIN_API_KEY:?run python scripts/init_env.py first}
+      TWIN_HMAC_SECRET: ${TWIN_HMAC_SECRET:?run python scripts/init_env.py first}
+      BRAIN_TWIN_CALLER_KEY: ${BRAIN_TWIN_CALLER_KEY:?run python scripts/init_env.py first}
+      BRAIN_GUARDIAN_CALLER_KEY: ${BRAIN_GUARDIAN_CALLER_KEY:?run python scripts/init_env.py first}
+      BRAIN_SCENARIO_KEY: ${BRAIN_SCENARIO_KEY:?run python scripts/init_env.py first}
+    ports: ["8002:8002"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8002/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 8s
+    depends_on:
+      twin: { condition: service_healthy }
+      guardian: { condition: service_healthy }
+    restart: unless-stopped
+
+  # The Twin page: the HTML UI wired to the three layers, with the scenario buttons T1 to T4: http://localhost:8090
+  ui:
+    build:
+      context: .
+      dockerfile: twin/tools/ui_live/Dockerfile
+    environment:
+      TWIN_URL: http://twin:8001
+      TWIN_OPERATOR_KEY: ${TWIN_OPERATOR_KEY:?run python scripts/init_env.py first}
+      GUARDIAN_URL: http://guardian:8003
+      OPS_API_KEY: ${OPS_API_KEY:?run python scripts/init_env.py first}
+      BRAIN_URL: http://brain:8002
+      BRAIN_SCENARIO_KEY: ${BRAIN_SCENARIO_KEY:?run python scripts/init_env.py first}
+    ports: ["${UI_BIND:-127.0.0.1}:${UI_PORT:-8090}:8090"]
+    depends_on:
+      twin: { condition: service_healthy }
     restart: unless-stopped
 
   # The city in 3D, with its scenario buttons and the live timeline: http://localhost:8080
@@ -73,7 +120,7 @@ services:
     build: ./twin/src/viewer
     environment:
       TWIN_URL: http://twin:8001
-      TWIN_OPERATOR_KEY: ${TWIN_OPERATOR_KEY:-dev-only-operator-key}
+      TWIN_OPERATOR_KEY: ${TWIN_OPERATOR_KEY:?run python scripts/init_env.py first}
     ports: ["${VIEWER_PORT:-8080}:80"]
     depends_on:
       twin: { condition: service_healthy }

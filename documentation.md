@@ -83,16 +83,37 @@ docker compose up --build
 
 Stop with `Ctrl+C`, then `docker compose down`.
 
-### 4.2 The triplet from the root (Docker)
+### 4.2 The whole triplet from the root (Docker, also the way to deploy)
 
 ```
-cp .env.example .env      # then replace every change-me value
+python scripts/init_env.py      # once: writes .env with a fresh random key for every secret; never printed, never committed
 docker compose up --build
 ```
 
-Today this starts the Twin and the viewer; the City Brain and the Guardian join when their services are added to the root `docker-compose.yml`.
-Until then the Twin logs its deliveries to them as `delivery_failed` and keeps running.
-Built cities in `cities/` are mounted into the Twin (`TWIN_CITY_DIR=/cities`).
+This starts all three layers and the page, wired together:
+
+| Service | Address | What it is |
+|---|---|---|
+| `twin` | http://localhost:8001 | the simulated city |
+| `brain` | http://localhost:8002 | the City Brain (CIVIS), sending its chosen responses through the Guardian's audit |
+| `guardian` | http://localhost:8003 | NexaGuard, with its console |
+| `ui` | http://localhost:8090 | the Twin page with the scenario buttons T1 to T4 |
+| `viewer` | http://localhost:8080 | the 3D viewer |
+
+Every key comes from `.env`, and each service receives only the ones it needs. Compose refuses to start if one is missing.
+Built cities in `cities/` are mounted into the Twin (`TWIN_CITY_DIR=/cities`); a clone starts on the two-block map.
+
+Prove it end to end against the containers (from `twin/tools/integration`, with Python 3):
+
+```
+E2E_TWIN_URL=http://localhost:8001 E2E_BRAIN_URL=http://localhost:8002 E2E_GUARDIAN_URL=http://localhost:8003 \
+E2E_ENV=../../../.env python check_e2e.py t1        # t1 to t4: nine hops each, exit code 0 only when all pass
+```
+
+**Deploying it.** The page holds every layer's operator key on its server and is published on `localhost` only (`UI_BIND`).
+To serve it beyond one machine, put your own sign-in (a reverse proxy with authentication, over HTTPS) in front of the `ui` service and only then set `UI_BIND=0.0.0.0`.
+Do not publish the layers' own ports (8001 to 8003) to the internet: they are the partners' doors and the Guardian's console.
+Optional settings (`UI_PORT`, `TWIN_SEED`, `CIVIS_PHASE2_EXECUTE`, live messages) are listed in `.env.example`.
 
 ### 4.3 The Twin and the viewer without Docker (for development)
 

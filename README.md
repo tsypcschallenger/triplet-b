@@ -48,15 +48,14 @@ The Twin page (`http://127.0.0.1:8090/`) shows the city, the incident chain, the
 
 ## Quick start
 
-**With Docker** (the Twin, its 3D viewer and the Guardian):
+**With Docker** (all three layers and the page, one command after generating your keys):
 
 ```bash
-cp .env.example .env     # partner addresses and keys live here, never in code
-docker compose up --build
+python scripts/init_env.py   # writes .env with fresh random keys, never printed
+docker compose up --build    # then open http://localhost:8090 and press T1 to T4
 ```
 
-**The full triplet on one machine** (Twin, Brain, Guardian and the HTML page), then press T1 to T4 in the page:
-see [`documentation.md`](documentation.md), section 4, and [`twin/tools/integration/README.md`](twin/tools/integration/README.md).
+**Step by step, without Docker** (Twin, Brain, Guardian and the HTML page on one machine): see [`documentation.md`](documentation.md), section 4, and [`twin/tools/integration/README.md`](twin/tools/integration/README.md).
 Run a single layer alone with its mocks: [`twin/README.md`](twin/README.md), [`guardian/README.md`](guardian/README.md), [`brain/README.md`](brain/README.md).
 
 ## What is in it
