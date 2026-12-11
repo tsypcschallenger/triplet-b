@@ -130,7 +130,8 @@ python3 gen_secrets.py        # fresh matching keys, or adds the ones an older s
 Then, each time:
 
 ```
-./stack.sh restart all        # Twin 8011, Brain 8012, Guardian 8013 (HTTP only, its console on http://127.0.0.1:8013/)
+./stack.sh restart all        # Twin 8011, Brain 8012, Guardian 8013 (console on http://127.0.0.1:8013/), and the relay that takes
+                              # the Brain's chosen responses to the Guardian's audit (civis_relay.py)
 ./stack.sh status
 ```
 
