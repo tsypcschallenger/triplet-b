@@ -81,6 +81,7 @@
 
   /* ---------- verdicts and the messages to the Guardian, from the outbox ---------- */
   function applyOutbox(page) {
+    if ((page.latest || 0) < L.outboxAfter) { L.outboxAfter = 0; L.verdict = {}; }   // a restarted Twin numbers its outbox from 1 again
     const fresh = page.messages.filter(m => m.n > L.outboxAfter).reverse();
     L.outboxAfter = Math.max(L.outboxAfter, page.latest || 0);
     const count = { trusted: 0, untrusted: 0, other: 0 };
