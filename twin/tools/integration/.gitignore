@@ -1,4 +1,5 @@
 secrets.env
+live.env
 guardian.env
 guardian-tls.env
 .env.phase2
