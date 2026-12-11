@@ -19,6 +19,26 @@
   const post = (p, body) => fetch(API + p, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) })
     .then(r => r.json().catch(() => ({})).then(j => ({ ok: r.ok, status: r.status, j })));
 
+  /* ---------- extra sources: each view module (live-*.js) asks for what it shows ---------- */
+  // use(name, url, every, apply, views): fetch `url` (a full path through this page's server: /twin/, /guardian/, /brain/)
+  // every `every` polls; when its answer changes and one of `views` (rail tabs) is open, the panels are drawn again.
+  // A source that fails keeps its last L.data[name] and sets L.down[name], so its widgets say the layer is not answering.
+  const SOURCES = [], STARTERS = [];
+  L.data = {}; L.down = {}; L.tick = 0;
+  const use = (name, url, every, apply, views) => SOURCES.push({ name, url, every: every || 1, apply, views: views || [], last: "" });
+  const onStart = fn => STARTERS.push(fn);
+  const getAbs = p => fetch(p, { cache: "no-store" }).then(r => { if (!r.ok) throw new Error(`${p}: HTTP ${r.status}`); return r.json(); });
+  async function pollSources() {
+    const due = SOURCES.filter(s => L.tick % s.every === 0);
+    await Promise.all(due.map(s => getAbs(s.url).then(j => {
+      const text = JSON.stringify(j), wasDown = L.down[s.name];
+      L.data[s.name] = j; L.down[s.name] = false; if (s.apply) s.apply(j);
+      if ((text !== s.last || wasDown) && s.views.includes(S.domain)) L.dirty = true;
+      s.last = text;
+    }).catch(() => { if (!L.down[s.name] && s.views.includes(S.domain)) L.dirty = true; L.down[s.name] = true; })));
+  }
+  window.LIVE_CORE = { L, use, onStart, getAbs, post: (p, b) => post(p, b), postAbs: (p, body) => fetch(p, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) }).then(r => r.json().catch(() => ({})).then(j => ({ ok: r.ok, status: r.status, j }))) };
+
   /* ---------- the page's types and the Twin's ---------- */
   const PAGE_TYPE = { rain_gauge: "rainfall" };
   const SKIP_TYPES = new Set(["unit_status"]);
@@ -66,7 +86,12 @@
       s.m = { ...s.m, ...v }; s.type = type; s.zone = r.zone_id; s.seq = r.sequence_no; s.live = true;
       s.interval = r.type === "water_level" || r.type === "flow_meter" ? 5 : s.interval;
       s.uptime = r.value.sim_time_s ?? s.uptime;
-      if (fresh) { if (!s.live_hist) { s.hist = []; s.live_hist = true; } grow(s.hist, histValue(s)); }
+      if (fresh) {
+        if (!s.live_hist) { s.hist = []; s.live_hist = true; s.recent = []; }
+        grow(s.hist, histValue(s));
+        s.recent.unshift({ seq: r.sequence_no, ts: r.timestamp, value: r.value, hmac: ((r.provenance || {}).hmac || "").slice(0, 12) });
+        if (s.recent.length > 12) s.recent.length = 12;
+      }
     });
     for (let i = SENSORS.length - 1; i >= 0; i--) if (!live.has(SENSORS[i].id) && !KEPT_IDS.has(SENSORS[i].id)) SENSORS.splice(i, 1);
     SENSORS.forEach(s => {
@@ -301,12 +326,15 @@
       });
       if (L.seen.size > 20000) L.seen = new Set([...L.seen].slice(-5000));
       applyUnits(units.units);
+      await pollSources(); L.tick++;
       // numbers the Twin computed
       if (L.traffic) S.congestion = L.traffic.congestion_score;
+      L.congPoints = hist.points; L.congSinceIso = hist.since;
       const pts = hist.points.map(p => p.congestion_score);
       S.congHist.length = 0; (pts.length ? pts.slice(-HIST) : []).forEach(v => S.congHist.push(v)); S.congHist.push(S.congestion);
       if (S.congHist.length === 1) S.congHist.push(S.congestion);
       L.congSince = hist.since ? "since " + new Date(hist.since).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : "since this page opened";
+      L.gstats = stats;
       const tot = stats.totals || {};
       S.verdicts = { trusted: tot.trusted || 0, distrusted: (tot.total || 0) - (tot.trusted || 0), quarantined: L.quarantined.length };
       const aq = SENSORS.find(s => s.id === "aq-zone-01"), rain = SENSORS.find(s => s.type === "rainfall");
@@ -314,9 +342,10 @@
       if (L.traffic) { grow(S.vehHist, L.traffic.cars_on_road); grow(S.spdHist, L.traffic.avg_speed_kmh); }
       // the city clock: 08:00 at the start of a run, one city hour per simulated minute
       SIMBASE = 8 * 60; SIMMS = status.sim_time_s * 60 * 1000;
+      if (S.paused !== !!status.paused || S.speed !== status.speed) { S.paused = !!status.paused; S.speed = status.speed; renderChrome(); }
       L.errors = 0;
       bar();
-      if (changed) { renderPanelsKeepFocus(); renderChrome(); } else liveTick();
+      if (changed || L.dirty) { L.dirty = false; renderPanelsKeepFocus(); renderChrome(); } else liveTick();
     } catch (err) {
       L.errors++; bar(String(err.message || err));
     } finally { L.busy = false; }
@@ -350,6 +379,12 @@
     toast(L.lastRun); bar();
   }
 
+  async function control(body) {
+    const r = await post("/live/control", body);
+    toast(r.ok ? (body.action === "speed" ? `Twin speed ${body.speed}x` : body.action === "pause" ? "Twin paused" : "Twin running") : `Twin refused: ${(r.j && r.j.detail) || "HTTP " + r.status}`);
+    poll();
+  }
+
   /* ---------- the console's own actions are off ---------- */
   const OFF = ["connCut", "quickDispatch", "dispatch", "recall", "pump", "pumpOn", "toggleBarrier", "broadcast", "quarantine", "clearq", "quarantineToggle", "fault", "acPower", "acMode"];
   function disableActions() {
@@ -364,6 +399,7 @@
       const v = orig();
       v.right = v.right.replace("sample traffic, real routes", "live traffic").replace(/<button[^>]*data-act="connCut"[^>]*>[^<]*<\/button>/g, "");
       v.left = v.left.replace("Brain round trip, median", "Brain round trip: not measured by the Twin");
+      v.left = v.left.replace("Sample values: the Twin does not measure round trips yet.", "From the Twin's GET /connection: the Guardian's send-to-verdict round trip and reachability, the Brain's pulls.");
       return v;
     };
     window.connTick = function () {};
@@ -383,6 +419,9 @@
     S.aqiHist.length = 0; S.rainHist.length = 0; S.vehHist.length = 0; S.spdHist.length = 0;
     FIRE_B.fire = false;
     disableActions(); liveConnectionTab();
+    A.paused = () => control({ action: S.paused ? "resume" : "pause" });
+    A.speed = el => control({ action: "speed", speed: +el.dataset.v });
+    STARTERS.forEach(fn => { try { fn(); } catch (e) { console.error("live module", e); } });
     window.tick = liveTick;
     await poll(); render(); renderChrome();
     setInterval(poll, POLL_MS);
