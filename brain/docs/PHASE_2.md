@@ -30,6 +30,28 @@ The Twin feed also carries traffic and air-quality measurements. The Phase 1 con
 2. **Guardian and Twin command binding.** Guardian's running `/rpc` exposes reading verdicts and device status. It needs an exact-intent approval method, or a forwarding route with equivalent enforcement. The current Twin requires a `trust_ref` string but needs to validate its binding to the exact run, action, actuator, parameters, evidence and expiry before CIVIS enables submission.
 3. **Containment and shared evidence.** Agree on how Twin receives and acknowledges Guardian's device control and how Brain maps those notices and rollback IDs to its signed reading references. Twin and Guardian's checked-in timeline routes also differ. A successful joint trace must show the verdict, Brain decision, Twin receipt and outcome with matching references. Candidate logs alone do not meet that gate.
 
+### Sending chosen responses through the Guardian (opt-in)
+
+Item 2 above is met by the Guardian's `POST /v1/actuator-calls`: it audits a call against a trusted verdict (`trust_ref`) and forwards it to the Twin's `/tools/{action}`. `guardian_dispatch.py` uses it for the responses CIVIS itself marked `candidate_only`. It is off by default, and with it off the Brain behaves exactly as before: every response stays a blocked candidate and `/phase2/status` reports `actuation_enabled: false` with its two blockers.
+
+| Setting | Meaning |
+| --- | --- |
+| `CIVIS_PHASE2_EXECUTE=1` | Switches it on. Also needs both settings below, otherwise it stays off. |
+| `CIVIS_GUARDIAN_URL` | The Guardian's API address (not the health URL). |
+| `CIVIS_GUARDIAN_API_KEY` | The Brain's key at the Guardian (`X-API-Key`, the Guardian's `BRAIN_API_KEY`). It is redacted from the journal. |
+
+What it does, and what it does not:
+
+- It sends only `candidate_only` responses, never `deferred` or `blocked` ones, and only after the Guardian itself has called one of the response's evidence readings trusted (`POST /v1/verdicts/request` by sensor and sequence number). No trusted verdict means no call, and the response stays a candidate.
+- The Brain does not approve, contain, release or issue tokens. The Guardian can still deny the call and the Twin can still refuse it; the outcome is recorded in `executions` of `/phase2/status` and in an `actuator_called` event (`outcome`, `guardian`, `reason`).
+- One call per decision, action and target: the call id is derived from them, so a repeat is a replay the Guardian answers from memory. A `twin_unreachable` answer is retried up to three times with a new call id; any other refusal is final.
+- With it on, `actuation_enabled` is `true` and `blockers` is empty.
+
+Two smaller changes for the Triplet B profile:
+
+- A new `incident_reported` event is recorded when CIVIS first lists an incident from a verified Twin report (the Test Book expects it next to `incident_candidate`).
+- The Twin's topology and capabilities are read again every 15 seconds. The Twin can load another city without changing its stream id, and stations, zones and sensors change with it; before, the Brain kept planning with the first city's.
+
 To reproduce the observation path, start all three services, trigger the Twin operator scenario with the scenario runner in `twin/scenarios/`, and read the authenticated CIVIS status plus the Twin result. An accepted trigger is not a passed scenario. `python -m pytest -q` from `brain/` exercises the standalone Brain tests and the Phase 2 signature, expiry, cursor, grouping and no-execution checks.
 
 ## 10 December results

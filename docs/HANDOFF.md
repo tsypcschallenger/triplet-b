@@ -34,14 +34,16 @@ Fill in and keep current.
 
 ## Known open issues
 
-- **The Brain does not execute.**
-  CIVIS decides and marks its responses `candidate_only`, but never calls the Guardian's `POST /v1/actuator-calls`.
-  `twin/tools/integration/civis_relay.py` does it for now, only for responses CIVIS chose.
-  Needs the Brain team: call that route, then remove the relay.
+- **The Brain now executes, but only when switched on (fixed 2026-12-11, `brain/`).**
+  `brain/src/civis_brain/guardian_dispatch.py` sends the responses CIVIS itself marked `candidate_only` to the Guardian's `POST /v1/actuator-calls`, with the Guardian's own trusted verdict as `trust_ref`.
+  It is off by default (`CIVIS_PHASE2_EXECUTE=1`, `CIVIS_GUARDIAN_URL`, `CIVIS_GUARDIAN_API_KEY`; see `brain/docs/PHASE_2.md`), and `stack.sh` turns it on.
+  `civis_relay.py` is no longer started; it stays only for `STACK_BRAIN_EXECUTE=0`.
+  The Brain team still has to review it: the change is in `brain/`, which the ownership rules give to `codex/civis-elyes`.
 - **Switching city in a running stack breaks the Brain.**
   After loading Tunis and then the two-block city, T1 from the UI saw only 3 of 10 events: the Brain never listed the incident and no unit was dispatched.
   After a restart of the whole stack the same click gave 8 of 10.
-  Restart the stack after changing city until the Brain reads the topology again; needs the Brain team.
+  Change made (2026-12-11, `brain/`): the Brain now reads the Twin's topology and capabilities again every 15 s, and records `incident_reported` and `actuator_called` events.
+  Not yet re-checked by switching city live: until it is, restart the whole stack after changing city.
 - **A new city cannot be built from the globe in the HTML UI.**
   The Twin builds and loads cities (`POST /cities/builds`), but the page draws the baked Tunis geometry in `real_map.js`, not the Twin's world, so a new city would load and still show Tunis.
   Plan 6.2 needs the React viewer, which draws from the Twin. Left unbuilt on purpose.

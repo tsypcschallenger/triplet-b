@@ -14,7 +14,7 @@ The envelope holds exactly these fields: `contract_version` (`"1.0"`), `sensor_i
 | `sensor_type` | `value` | Sensor ids | Cadence |
 |---|---|---|---|
 | `traffic_camera` | `vehicle_count:int`, `avg_speed_kmh:float`, `congestion_score:float 0..1` | `cam-n2`, `cam-n5`, `cam-zone-01`, `cam-zone-02` | 10 s |
-| `air_quality` | `aqi:float 0..500`, `smoke:bool` | `aq-zone-01..03` | 10 s |
+| `air_quality` | `aqi:float 0..500`, `smoke:bool` | `aq-zone-01..03`; a real city names them after its grid zones, `aq-zone-r<row>-c<col>` (pattern `^aq-zone-[a-z0-9-]+$`) | 10 s |
 | `rain_gauge` | `rainfall_mm_h:float` | `rain-dip-<u>-<v>` | 10 s |
 | `water_level` | `level_m:float` | `wl-dip-<u>-<v>` | 5 s |
 | `flow_meter` | `flow_rate_m3s:float` | `flow-dip-<u>-<v>` | 5 s |
