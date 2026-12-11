@@ -130,6 +130,15 @@ def cities_router(builds: CityBuilds, load_world: Callable, require_operator: Ca
         return {"cities": [{"slug": TWO_BLOCKS, "name": "two blocks (hand-built)", "geo": None}] + package.list_packages(),
                 "builds": builds.list(), "builder_version": BUILDER_VERSION}
 
+    @router.get("/cities/{slug}/profile")
+    def profile(slug: str):
+        """The citizen profile of a built city: aggregates only, with its source and date, or the labelled fallback."""
+        from twin import profiles  # noqa: PLC0415
+        try:
+            return profiles.for_city(slug)
+        except (FileNotFoundError, package.PackageError):
+            raise HTTPException(404, f"no built city {slug!r}")
+
     @router.post("/cities/{slug}/load")
     async def load(slug: str, body: dict | None = None, x_operator_key: str | None = Header(default=None)):
         require_operator(x_operator_key)
