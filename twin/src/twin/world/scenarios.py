@@ -24,6 +24,7 @@ Usage: scenario = build("ped-hit"); scenario.step() each tick (see record.py).
 """
 from __future__ import annotations
 
+import inspect
 import math
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field, replace
@@ -383,6 +384,13 @@ SCENARIOS: dict[str, Callable[..., Scenario]] = {
     "building-fire": _building_fire,
     "flood": _flood,
 }
+
+
+def default_seed(name: str) -> int:
+    """The seed a scenario runs with when none is given: the default its builder was tuned with."""
+    if name not in SCENARIOS:
+        raise ValueError(f"unknown scenario {name!r}; one of {', '.join(SCENARIOS)}")
+    return inspect.signature(SCENARIOS[name]).parameters["seed"].default
 
 
 def build(name: str, seed: int | None = None, params: CityParams | None = None,
