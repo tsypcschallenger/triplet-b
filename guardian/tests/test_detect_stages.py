@@ -53,6 +53,15 @@ def test_schema_rejects_extra_missing_and_wrong_fields():
     assert any(f.code == "schema_mismatch" for f in schema.check(call, ctx()))
 
 
+def test_a_real_citys_zone_ids_are_known_air_quality_sensors():
+    """The Twin names a real city's air-quality sensors after its grid zones (aq-zone-r00-c01), not aq-zone-01."""
+    e = env("air_quality")
+    for sid in ("aq-zone-r00-c01", "aq-zone-r12-c03", "aq-zone-01"):
+        assert not any(f.code in ("unknown_sensor", "type_mismatch") for f in schema.check({**e, "sensor_id": sid}, ctx())), sid
+    for sid in ("aq-zone-", "aq-zone-R00 C01", "aq-zone-r00_c01", "aq-zone-r00-c01/../x"):
+        assert any(f.code == "unknown_sensor" for f in schema.check({**e, "sensor_id": sid}, ctx())), sid
+
+
 def test_schema_clock_skew():
     assert any(f.code == "clock_skew" for f in schema.check(env("water_level", ts=NOW - 600), ctx()))
     assert schema.check(env("water_level", ts=NOW - 60), ctx()) == []

@@ -48,7 +48,7 @@
       "periodic": true,
       "fixed_zone": true,
       "id_patterns": [
-        "^aq-zone-[0-9]{2}$"
+        "^aq-zone-[a-z0-9-]+$"
       ]
     },
     "rain_gauge": {
