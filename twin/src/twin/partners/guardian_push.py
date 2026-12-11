@@ -5,23 +5,29 @@ contract mismatch shows instead of failing in silence.
 """
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Protocol
 
 import httpx
 
 from twin.connection import Link, Timer
 from twin.events import EventLog
-from twin.outbox import Outbox
 from twin.partners.guardian_dialect import GuardianDialect
 
 MAX_BATCH = 1000   # the Guardian's limit per request
 
 
+class Observer(Protocol):
+    """Told about every batch and its answer: the outbox (outbox.py) and the verdict counts (verdict_stats.py)."""
+
+    def record(self, to: str, envelopes: list[dict[str, Any]], results: list[Any] | None = None,
+               failure: str | None = None) -> None: ...
+
+
 class GuardianPush:
     def __init__(self, url: str, api_key: str, dialect: GuardianDialect, events: EventLog, link: Link | None = None,
-                 outbox: Outbox | None = None) -> None:
+                 observers: tuple[Observer, ...] = ()) -> None:
         self.url, self.api_key, self.dialect, self.events = url, api_key, dialect, events
-        self.outbox = outbox   # outbox.py: every envelope sent, with the Guardian's answer
+        self.observers = observers
         self.link = link   # connection.py: the send-to-verdict time of each batch, and whether the Guardian answers
 
     def judges(self, reading: dict[str, Any]) -> bool:
@@ -44,24 +50,21 @@ class GuardianPush:
             except httpx.HTTPError as exc:
                 if self.link:
                     self.link.failed(f"{type(exc).__name__}: {exc}")
-                if self.outbox:
-                    self.outbox.record("guardian", batch, failure=f"{type(exc).__name__}: {exc}")
+                self._tell(batch, failure=f"{type(exc).__name__}: {exc}")
                 self.events.emit("delivery_failed", f"guardian unreachable: {type(exc).__name__}", target="guardian",
                                  count=len(envelopes), error=str(exc)[:200])
                 return
             if resp.status_code >= 400:
                 if self.link:
                     self.link.failed(f"HTTP {resp.status_code}", answered_in_ms=ms() if resp.status_code < 500 else None)
-                if self.outbox:
-                    self.outbox.record("guardian", batch, failure=f"HTTP {resp.status_code}: {resp.text[:150]}")
+                self._tell(batch, failure=f"HTTP {resp.status_code}: {resp.text[:150]}")
                 self.events.emit("delivery_failed", f"guardian refused the batch: HTTP {resp.status_code}", target="guardian",
                                  count=len(batch), error=resp.text[:300])
                 return
             if self.link:
                 self.link.succeeded(ms(), len(batch))
             results = _results(resp)
-            if self.outbox:
-                self.outbox.record("guardian", batch, results)
+            self._tell(batch, results=results)
             refused += [{"sensor_id": e["sensor_id"], **r["error"]} for e, r in zip(batch, results) if isinstance(r, dict) and "error" in r]
         if refused:
             first = refused[0]
@@ -71,6 +74,10 @@ class GuardianPush:
         else:
             self.events.emit("reading_emitted", f"feed sent to Guardian: {len(envelopes)} readings", target="guardian",
                              count=len(envelopes))
+
+    def _tell(self, batch: list[dict[str, Any]], results: list[Any] | None = None, failure: str | None = None) -> None:
+        for observer in self.observers:
+            observer.record("guardian", batch, results, failure)
 
 
 def _results(resp: httpx.Response) -> list[Any]:

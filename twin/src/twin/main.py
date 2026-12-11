@@ -8,7 +8,7 @@ Partners  : the City Brain's carriers, GET /readings, GET /topology, GET /capabi
 Viewer    : GET /live/status, GET /live/map, GET /live/agents, GET /live/congestion, GET /stream/frames (SSE)
 Operator  : POST /live/control, POST /scenarios/{id}/run, GET /scenarios, GET /scenarios/runs[/{n}],
             GET /timeline (ground truth included), GET /connection (the links to the partners),
-            GET /outbox (what we sent the Guardian),
+            GET /outbox (what we sent the Guardian), GET /guardian/stats (its verdicts, counted),
             POST /simulators/ignite_fire (set a building on fire)
             POST /simulators/flood_street (block a street's drain and bring a downpour over it)
 Cities    : POST /cities/search, POST /cities/builds, GET /cities/builds/{id}, GET /cities, POST /cities/{slug}/load
@@ -34,6 +34,7 @@ from twin.config import Settings
 from twin.congestion_history import CongestionHistory
 from twin.connection import ConnectionMetrics
 from twin.outbox import CAPACITY as OUTBOX_CAPACITY, Outbox
+from twin.verdict_stats import KEEP_S as VERDICTS_KEPT_S, VerdictStats
 from twin.contract import CONTRACT_VERSION, ActuatorCall
 from twin.devices import DeviceRegistry
 from twin.emitter import Emitter
@@ -78,11 +79,12 @@ def create_app(settings: Settings | None = None, city: CitySource | None = None,
     links = IncidentLinks(city)
     connection = ConnectionMetrics()
     outbox = Outbox()
+    verdict_stats = VerdictStats()
     wires = connection.links   # not `links`: that name is the incident links below
     reading_log = ReadingLog(on_read=lambda n: wires["brain_pull"].succeeded(count=n))
     guardian_push = GuardianPush(settings.guardian_ingest_url, settings.guardian_push_api_key,
                                  GuardianDialect(settings.hmac_key, settings.guardian_extended_types), events, link=wires["guardian"],
-                                 outbox=outbox)
+                                 observers=(outbox, verdict_stats))
     brain_timeline = (BrainTimeline(settings.brain_events_url, settings.brain_push_token, events, link=wires["brain_timeline"])
                       if settings.brain_events_url else None)
     emitter = Emitter(settings, city, events, step_city=live is None, devices=devices, log=reading_log, guardian=guardian_push, produced=connection.produced,
@@ -311,6 +313,13 @@ def create_app(settings: Settings | None = None, city: CitySource | None = None,
         `after`: only those numbered above it, for a viewer that polls."""
         require_operator(x_operator_key)
         return outbox.page(limit, after)
+
+    @app.get("/guardian/stats")
+    def guardian_stats(window: int = Query(3600, ge=60, le=VERDICTS_KEPT_S), x_operator_key: str | None = Header(default=None)):
+        """The Guardian's verdicts on our readings over the last `window` seconds, by sensor type and per minute
+        (verdict_stats.py). `since` and `covers_window` say what was really recorded."""
+        require_operator(x_operator_key)
+        return verdict_stats.summary(window)
 
     @app.get("/timeline")
     async def timeline(since: str = "", limit: int = 500, routine: bool = False, x_operator_key: str | None = Header(default=None)):
