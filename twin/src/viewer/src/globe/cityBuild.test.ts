@@ -95,7 +95,7 @@ describe('the loading bar', () => {
 
   it('marks each step done, running or waiting', () => {
     const s = stepStates('roads', 'build', false)
-    expect(s.map((x) => x.state)).toEqual(['done', 'done', 'done', 'done', 'done', 'running', 'waiting', 'waiting', 'waiting', 'waiting'])
+    expect(s.map((x) => x.state)).toEqual(['done', 'done', 'done', 'done', 'done', 'done', 'running', 'waiting', 'waiting', 'waiting', 'waiting'])
     expect(stepStates(null, 'load', false).every((x) => x.state === 'done')).toBe(true)
     expect(stepStates(null, 'build', true).every((x) => x.state === 'done')).toBe(true)
     expect(s).toHaveLength(BUILD_STEPS.length)
