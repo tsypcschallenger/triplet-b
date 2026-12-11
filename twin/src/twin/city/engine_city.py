@@ -325,9 +325,8 @@ class EngineCity:
         t = round(self.sim._sim_time, 2)
         for cam in self.sim.cameras:
             zone = self.zone_of(cam.x, cam.y)
-            congestion = 0.0 if cam.vehicle_count == 0 else max(0.0, min(1.0, 1.0 - cam.avg_speed_ms / self._free_flow_ms(cam.node)))
             out.append({"sensor_id": cam.id, "type": "traffic_camera", "zone_id": zone, "department": "police",
-                        "value": {"congestion_score": round(congestion, 2), "vehicle_count": cam.vehicle_count,
+                        "value": {"congestion_score": round(cam.congestion, 2), "vehicle_count": cam.vehicle_count,
                                   "avg_speed_kmh": round(cam.avg_speed_ms * 3.6, 1),
                                   "smoke_detected": self.sim.smoke_near(cam.x, cam.y), "sim_time_s": t}})
             for anomaly in cam.anomalies.values():
@@ -421,9 +420,10 @@ class EngineCity:
     def zone_of(self, x: float, y: float) -> str:
         return self.zoning.zone_of(x, y)
 
-    def _free_flow_ms(self, node: int) -> float:
-        """Congestion is 0 at this mean speed: the fastest speed limit of the streets a camera's junction joins."""
-        graph = self.sim.graph
-        limits = [d.get("speed_kph", 40.0) for _, _, d in graph.in_edges(node, data=True)]
-        limits += [d.get("speed_kph", 40.0) for _, _, d in graph.out_edges(node, data=True)]
-        return max(limits or [40.0]) / 3.6
+    def traffic(self) -> dict[str, Any]:
+        """Traffic now, computed here so the browser never does: the congestion score of each road camera (engine/cameras.py),
+        the city's (the mean over the road cameras) and the mean speed of the cars on the road."""
+        cameras = {cam.id: round(cam.congestion, 3) for cam in self.sim.cameras}
+        on_road = [c.speed for c in self.sim.cars.values() if not c.finished and c.status != "parked"]
+        return {"congestion_score": round(sum(cameras.values()) / len(cameras), 3) if cameras else None, "cameras": cameras,
+                "avg_speed_kmh": round(sum(on_road) / len(on_road) * 3.6, 1) if on_road else None, "cars_on_road": len(on_road)}

@@ -131,7 +131,8 @@ class LiveRunner:
         return {"instance": self.instance, "run_id": self.city.run_id, "scenario": self.city.scenario_name,
                 "seed": self.city.seed, "sim_time_s": self.city.sim_time, "paused": self.paused, "speed": self.speed,
                 "engine_error": self.engine_error, "scenarios": list(self.city.SCENARIOS),
-                "params": self.city.params_dict(), "world": getattr(getattr(self.city, "world", None), "name", None)}
+                "params": self.city.params_dict(), "world": getattr(getattr(self.city, "world", None), "name", None),
+                "traffic": self.city.traffic() if hasattr(self.city, "traffic") else None}
 
     # ---- streaming ----------------------------------------------------------------------
 
