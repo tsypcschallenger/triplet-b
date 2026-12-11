@@ -52,7 +52,7 @@ Sources were checked against the Twin's endpoints and actuators, not every field
 | Verdicts by sensor type, verdicts over a window | `/guardian/stats` | build | 1.5 |
 | Per-sensor trust and reasons | Guardian API through the proxy | build | 3.3 |
 | Containment | `/quarantine`, Guardian quarantine and release | real | 5.4 |
-| What the Twin sends the Guardian | `/outbox` | build | 1.4 |
+| What the Twin sends the Guardian | `/outbox` | real | 1.4 |
 
 ## Brain
 
@@ -76,7 +76,7 @@ Sources were checked against the Twin's endpoints and actuators, not every field
 | Widget | Source | State | Plan |
 |---|---|---|---|
 | Round trip (ms), reachable, throughput | `/connection` (Guardian: send to verdict; Brain: timeline push round trip and its pulls) | real | 1.3 |
-| Who sends what, the message | `/outbox`, `/timeline` | build | 1.4 |
+| Who sends what, the message | `/outbox`, `/timeline` | real | 1.4 |
 | Sequence diagram, layer status | existing `timeline/` components | real | 5.6 |
 
 ## Cities and scenarios
