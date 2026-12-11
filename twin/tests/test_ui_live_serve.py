@@ -163,3 +163,15 @@ def test_the_city_picker_may_search_build_and_load(triplet):
 def test_a_partner_not_configured_is_a_503(stack):
     status, body = call(stack + "/guardian/api/sensors")
     assert status == 503 and b"not_configured" in body
+
+
+def test_the_page_listens_on_localhost_only_unless_a_host_is_given(tmp_path):
+    """The proxy holds every layer's operator key: it must not be reachable from other machines by default."""
+    default = serve.make_server(0, "http://127.0.0.1:9", "k", tmp_path)
+    explicit = serve.make_server(0, "http://127.0.0.1:9", "k", tmp_path, host="0.0.0.0")
+    try:
+        assert default.server_address[0] == "127.0.0.1"
+        assert explicit.server_address[0] == "0.0.0.0"
+    finally:
+        default.server_close()
+        explicit.server_close()
