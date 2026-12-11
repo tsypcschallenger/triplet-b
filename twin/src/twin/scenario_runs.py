@@ -48,13 +48,16 @@ class ScenarioRunner:
         if self.current is not None:
             raise ScenarioBusy(f"{self.current['id']} is still running")
         self._number += 1
+        pinned = seed is None
+        seed = scenario.seed if pinned else seed   # no seed named: the Test Book's pinned one, so the run repeats
         self.current = {"run": self._number, "id": scenario.id, "name": scenario.name, "started_at": now_iso(), "seed": seed,
-                        "speed": speed, "brain": brain}
+                        "seed_pinned": pinned, "speed": speed, "brain": brain}
         self._task = asyncio.create_task(self._run(scenario, seed, speed, brain), name=f"scenario {scenario.id}")
         return self.current
 
     async def _run(self, scenario: TestBookScenario, seed: int | None, speed: float, brain: str) -> None:
         started, number = self.current["started_at"], self.current["run"]
+        seeded = {"seed": seed, "seed_pinned": self.current["seed_pinned"]}
         try:
             await self._set_brain_mode(brain)
             self.events.emit("scenario_started", f"{scenario.id} {scenario.name} (brain: {brain})", scenario=scenario.id)
@@ -63,11 +66,11 @@ class ScenarioRunner:
             self.on_new_run()
             ended = await self._wait_until_closed(scenario)
             report, events = await self._report(scenario, started, ended)
-            self.last = {"run": number, "name": scenario.name, "started_at": started, **report}
+            self.last = {"run": number, "name": scenario.name, "started_at": started, **seeded, **report}
             self.events.emit("scenario_finished", f"{scenario.id}: {self.last['result']} ({self.last['log']})", **self.last)
         except Exception as exc:  # a failed run must say so and leave the runner usable
             log.exception("scenario %s failed", scenario.id)
-            self.last = {"run": number, "id": scenario.id, "name": scenario.name, "started_at": started, "result": "ERROR",
+            self.last = {"run": number, "id": scenario.id, "name": scenario.name, "started_at": started, **seeded, "result": "ERROR",
                          "error": repr(exc)[:300], "log": None, "finished_at": now_iso()}
             self.events.emit("scenario_failed", f"{scenario.id} could not finish: {exc}", scenario=scenario.id)
             events = []

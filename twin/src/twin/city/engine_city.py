@@ -80,7 +80,9 @@ class EngineCity:
         scenario = scenario or self.scenario_name
         if scenario not in self.SCENARIOS:
             raise ValueError(f"unknown scenario {scenario!r}; one of {', '.join(self.SCENARIOS)}")
-        self.scenario_name, self.seed, self.params = scenario, seed, params or self.params
+        # the seed this run really uses, also when none is given (the scenario's default), so /live/status can show it
+        self.scenario_name, self.params = scenario, params or self.params
+        self.seed = scenarios.default_seed(scenario) if seed is None else seed
         self.scenario = scenarios.build(scenario, seed, self.params, world=self.world)
         self.sim = self.scenario.sim
         if self.decision == "student":

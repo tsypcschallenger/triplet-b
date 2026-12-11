@@ -72,9 +72,13 @@ def test_a_scenario_ends_with_a_pass_and_one_log_file(monkeypatch, tmp_path, sce
     twin, brain = _world(monkeypatch, tmp_path)
     last = asyncio.run(_run_until_done(twin, brain, scenario_id, {"speed": 8}))
     assert last["result"] == "PASS", [c for c in last["checks"] if not c["seen"]]
+    pinned = SCENARIOS[scenario_id].seed   # no seed in the request: the Test Book's pinned one, shown everywhere
+    assert (last["seed"], last["seed_pinned"]) == (pinned, True)
+    assert twin.state.live.status()["seed"] == pinned
     logs = list(tmp_path.glob(f"{scenario_id}-*.log"))
     assert [p.name for p in logs] == [last["log"]]
     text = logs[0].read_text()
+    assert f", seed {pinned}, " in text.splitlines()[1]
     assert text.rstrip().endswith("# result: PASS")
     for layer in ("twin", "guardian", "city_brain"):
         assert f" {layer} " in text
@@ -106,6 +110,27 @@ def test_operator_endpoints_need_the_operator_key(monkeypatch, tmp_path, method,
             return await client.request(method, f"http://twin:8000{path}", json=body)
 
     assert asyncio.run(scenario()).status_code == 401
+
+
+def test_an_explicit_seed_overrides_the_pinned_one(monkeypatch, tmp_path):
+    twin, _ = _world(monkeypatch, tmp_path)
+
+    async def scenario():
+        async with httpx.AsyncClient() as client:
+            before = twin.state.live.city.run_id
+            started = await client.post("http://twin:8000/scenarios/t1/run", json={"seed": 11}, headers=H)
+            for _ in range(500):   # until the run has loaded its engine scenario
+                if twin.state.live.city.run_id > before:
+                    break
+                await asyncio.sleep(0.01)
+            status = twin.state.live.status()
+            twin.state.runs._task.cancel()
+            return started, status
+
+    started, status = asyncio.run(scenario())
+    assert started.status_code == 202
+    assert (started.json()["seed"], started.json()["seed_pinned"]) == (11, False)
+    assert status["seed"] == 11
 
 
 @pytest.mark.parametrize("body,code", [({"speed": 99}, 422), ({"brain": "nobody"}, 422), ({"seed": "x"}, 422)])

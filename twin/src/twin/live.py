@@ -108,7 +108,7 @@ class LiveRunner:
                 self.paused = False
                 self.engine_error, self._failed_ticks = None, 0
                 self.events.emit("live_reset", f"live run {self.city.run_id}: scenario {self.city.scenario_name}",
-                                 run_id=self.city.run_id, scenario=self.city.scenario_name, seed=seed)
+                                 run_id=self.city.run_id, scenario=self.city.scenario_name, seed=self.city.seed)
                 self._publish("reset", {"instance": self.instance, "run_id": self.city.run_id,
                                         "scenario": self.city.scenario_name})
             else:
