@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Triplet B: proof of integration</title>
+<!-- One screen that shows the three layers doing their part in one seeded run, and what was imported to run it.
+     Served by twin/tools/ui_live/serve.py: it reads the layers through the proxy, so no key reaches this page. Logic: demo.js. -->
+<style>
+  :root { --bg:#0b0e14; --card:#131824; --line:#232b3d; --ink:#e8ecf4; --mut:#8a94aa;
+          --twin:#5b9cff; --guardian:#3ddc97; --brain:#b07cff; --warn:#ffb84d; --bad:#ff5a63; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.45 "Segoe UI", system-ui, sans-serif; }
+  header { display:flex; align-items:center; gap:18px; padding:10px 22px; border-bottom:1px solid var(--line); }
+  h1 { font-size:18px; margin:0; letter-spacing:.2px; }
+  .case { color:var(--mut); }
+  .case b { color:var(--ink); }
+  .spacer { flex:1; }
+  button { background:#1d2740; color:var(--ink); border:1px solid #33416a; border-radius:8px; padding:9px 18px; font:600 14px inherit; cursor:pointer; }
+  button:hover { background:#26345a; }
+  button:disabled { opacity:.5; cursor:default; }
+  .badge { display:inline-block; padding:2px 9px; border-radius:99px; font-size:12px; font-weight:600; border:1px solid var(--line); }
+  .live { color:var(--guardian); border-color:#1f6b4c; }
+  .off { color:var(--bad); border-color:#7a2a30; }
+
+  /* the proof strip: eight steps across the three layers */
+  #steps { display:grid; grid-template-columns:repeat(8,1fr); gap:10px; padding:12px 22px 4px; }
+  .step { background:var(--card); border:1px solid var(--line); border-top:4px solid var(--line); border-radius:10px; padding:8px 11px; min-height:128px; opacity:.45; transition:opacity .3s; }
+  .step .who { font-size:11px; font-weight:700; letter-spacing:.8px; text-transform:uppercase; }
+  .step .what { font-weight:600; margin:3px 0; }
+  .step .detail { font-size:12px; color:var(--mut); overflow-wrap:anywhere; }
+  .step .at { font-size:11px; color:var(--mut); margin-top:3px; }
+  .step.done { opacity:1; }
+  .step.pulse { animation:pulse 1.6s ease-out; }
+  .twin { border-top-color:var(--twin); } .twin .who { color:var(--twin); }
+  .guardian { border-top-color:var(--guardian); } .guardian .who { color:var(--guardian); }
+  .brain { border-top-color:var(--brain); } .brain .who { color:var(--brain); }
+  @keyframes pulse { 0% { box-shadow:0 0 0 0 rgba(255,255,255,.55); transform:translateY(-3px); } 100% { box-shadow:0 0 0 14px rgba(255,255,255,0); transform:none; } }
+  #verdict { padding:2px 22px 10px; font-weight:700; font-size:15px; min-height:26px; }
+  #verdict.ok { color:var(--guardian); }
+
+  main { display:grid; grid-template-columns:1fr 1fr; gap:10px; padding:0 22px 74px; }
+  .pane { background:var(--card); border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+  .pane > h2 { margin:0; padding:9px 14px; font-size:13px; letter-spacing:.8px; text-transform:uppercase; border-bottom:1px solid var(--line); display:flex; gap:10px; align-items:center; }
+  .pane.twin > h2 { color:var(--twin); } .pane.guardian > h2 { color:var(--guardian); } .pane.brain > h2 { color:var(--brain); } .pane.imports > h2 { color:var(--warn); }
+  .pane .body { padding:6px 14px 8px; max-height:178px; overflow:auto; font:12.5px/1.5 Consolas, "Cascadia Mono", monospace; }
+  .row { padding:2px 0; border-bottom:1px dashed #1c2334; overflow-wrap:anywhere; }
+  .row.new { animation:flash 2.2s ease-out; }
+  @keyframes flash { 0% { background:rgba(255,255,255,.22); } 100% { background:transparent; } }
+  .t { color:var(--mut); } .k { font-weight:700; }
+  .twin .k { color:var(--twin); } .guardian .k { color:var(--guardian); } .brain .k { color:var(--brain); }
+  .chip { display:inline-block; margin:1px 4px 1px 0; padding:0 7px; border-radius:6px; font-size:11px; border:1px solid #1f6b4c; color:var(--guardian); }
+  .chip.no { border-color:#7a2a30; color:var(--bad); }
+  .kv { display:grid; grid-template-columns:150px 1fr; gap:2px 10px; margin-bottom:8px; }
+  .kv span:nth-child(odd) { color:var(--mut); }
+  .sec { color:var(--warn); font-weight:700; margin:6px 0 3px; }
+  .imports .body { font-family:"Segoe UI", system-ui, sans-serif; font-size:13px; }
+  .tiny { color:var(--mut); font-size:12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Triplet B: proof of integration</h1>
+  <span class="case" id="case">Seeded case: <b>T1 pedestrian hit</b> · seed <b id="seed">7</b> · real map <b id="mapname">loading</b></span>
+  <span class="spacer"></span>
+  <span id="layers"></span>
+  <button id="run">Run the seeded case</button>
+</header>
+
+<div id="steps"></div>
+<div id="verdict"></div>
+
+<main>
+  <section class="pane twin"><h2>Twin <span class="tiny" id="twin-sub"></span></h2><div class="body" id="twin"></div></section>
+  <section class="pane guardian"><h2>Guardian <span class="tiny" id="guardian-sub"></span></h2><div class="body" id="guardian"></div></section>
+  <section class="pane brain"><h2>City Brain <span class="tiny" id="brain-sub"></span></h2><div class="body" id="brain"></div></section>
+  <section class="pane imports"><h2>Imports: map and profile</h2><div class="body" id="imports"></div></section>
+</main>
+<script src="demo.js"></script>
+</body>
+</html>
