@@ -85,6 +85,9 @@ def _area_summary(area) -> dict[str, Any]:
 def cities_router(builds: CityBuilds, load_world: Callable, require_operator: Callable[[str | None], None],
                   resolve: Callable | None = None) -> APIRouter:
     """`load_world(world)`: runs a WorldSpec from now on (async); `resolve`: area.resolve, swappable in tests."""
+    from twin import live_messages  # noqa: PLC0415
+
+    live = live_messages.from_env()   # off unless TWIN_LIVE_MESSAGES=1 and GROQ_API_KEY are set
     router = APIRouter()
     throttle = _Throttle(SEARCH_INTERVAL_S)
 
@@ -138,6 +141,33 @@ def cities_router(builds: CityBuilds, load_world: Callable, require_operator: Ca
             return profiles.for_city(slug)
         except (FileNotFoundError, package.PackageError):
             raise HTTPException(404, f"no built city {slug!r}")
+
+    @router.get("/cities/{slug}/messages/live")
+    async def live_messages_for(slug: str):
+        """Free play only: AI-written messages from the city's profile aggregates, labelled; an empty list when off, spent or failed."""
+        from twin import profiles  # noqa: PLC0415
+        try:
+            profile = profiles.for_city(slug)
+        except (FileNotFoundError, package.PackageError):
+            raise HTTPException(404, f"no built city {slug!r}")
+        return await run_in_threadpool(live.messages, slug, profile)
+
+    @router.get("/live-messages/status")
+    def live_messages_status(x_operator_key: str | None = Header(default=None)):
+        require_operator(x_operator_key)
+        return live.status()
+
+    @router.post("/live-messages/kill")
+    def live_messages_kill(x_operator_key: str | None = Header(default=None)):
+        require_operator(x_operator_key)
+        live.kill()
+        return live.status()
+
+    @router.post("/live-messages/revive")
+    def live_messages_revive(x_operator_key: str | None = Header(default=None)):
+        require_operator(x_operator_key)
+        live.revive()
+        return live.status()
 
     @router.post("/cities/{slug}/load")
     async def load(slug: str, body: dict | None = None, x_operator_key: str | None = Header(default=None)):
