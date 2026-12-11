@@ -50,7 +50,9 @@ Fill in and keep current.
   Plan 6.2 needs the React viewer, which draws from the Twin. Left unbuilt on purpose.
 - **Barrier closed for a pedestrian hit.**
   CIVIS asks for `set_barrier_state` on incidents the Twin does not count as an accident, and the Twin refuses (`no_open_accident_at_incident`).
-  Not reproduced in the runs after the Brain change (T1 on both maps, barrier allowed and carried out); left open until it shows again, then reproduce it with a test first.
+  Reproduced on 2026-12-11 on a Tunis T1 run started from the page: the Brain asked for `set_barrier_state` on `inc-0001`, the Guardian allowed it, the Twin answered `rejected no_open_accident_at_incident` and the Brain recorded it as rejected (nothing assumed done).
+  Cause: the Twin closes a street only around an open accident with wrecks (`engine/incident_response.py`, `set_road_state`). In a pedestrian hit the car drives on, so there is none. On the two-block map the same call succeeded, so the plan is right only some of the time.
+  Fix needed in `brain/` (plan rule for police incidents: no street barrier unless the evidence is a collision between vehicles); then a test first.
 - **Scenarios on the Tunis package (Twin).**
   With the pattern above, T3 and T4 pass 9 of 9 there.
   T2 (car crash) cannot run: the Twin logs `no signalised junction where a left turn crosses a straight-on lane, with parking on every street`, the 0.45 km2 window has none.
