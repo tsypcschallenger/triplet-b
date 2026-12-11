@@ -42,3 +42,48 @@
 .scene-marker[data-detail='far'] .scene-marker-text {
   display: none;
 }
+
+/* A station's name: a dark tag with a dot in its kind's colour; smaller further away, a dot far away. */
+
+.station-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 190px;
+  padding: 2px 8px 2px 6px;
+  border-radius: 999px;
+  background: rgba(30, 38, 52, 0.9);
+  color: #f4f6f8;
+  box-shadow: 0 1px 4px rgba(20, 26, 40, 0.4);
+  font: 700 10px/1.2 ui-rounded, 'Nunito', system-ui, sans-serif;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.station-tag-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1.5px solid #fff;
+}
+
+.station-tag-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.station-tag[data-detail='mid'] {
+  font-size: 9px;
+}
+
+.station-tag[data-detail='far'] {
+  padding: 0;
+  gap: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.station-tag[data-detail='far'] .station-tag-text {
+  display: none;
+}
