@@ -47,20 +47,23 @@ Fill in and keep current.
   Plan 6.2 needs the React viewer, which draws from the Twin. Left unbuilt on purpose.
 - **Barrier closed for a pedestrian hit.**
   CIVIS asks for `set_barrier_state` on incidents the Twin does not count as an accident, and the Twin refuses (`no_open_accident_at_incident`).
-- **Scenarios on the Tunis package.**
-  T1 (pedestrian hit) starts no incident within its timeout, T2 (car crash) was not seen by the Brain in one run, T3 starts 11 fires instead of one.
-  Reproduce: open Tunis from the globe, then `python3 check_e2e.py t1` in `twin/tools/integration`.
+- **Scenarios on the Tunis package (Twin).**
+  With the pattern above, T3 and T4 pass 9 of 9 there.
+  T2 (car crash) cannot run: the Twin logs `no signalised junction where a left turn crosses a straight-on lane, with parking on every street`, the 0.45 km2 window has none.
+  T1 (pedestrian hit) runs but misses: the pedestrian is released `HIT_PED_LEAD_S` = 6.4 s before the car arrives, a value tuned for the two-block crosswalk; on Tunis's shorter one the pedestrian is across at 47.9 s and the car passes at 48.7 s (closest approach 2.9 m).
+  Fixes: compute the lead from the crosswalk geometry (must keep the two-block timing exactly), and build a larger Tunis window that has a car-crash junction.
 - **Checked against the Guardian of `e219ab8` (2026-12-11, thegreenXD).**
   After pulling it: T1 to T4 pass 9 of 9, G1 to G7 pass on a freshly restarted stack, its own 84 tests pass, and the UI's Guardian routes still work.
   G1 and G5 fail when run after other scenarios without a restart (they need the Twin's dry, fresh state), so restart before the attacks.
   It does not fix the two items below: the real city is still judged `unknown_sensor` (RED 20 s after loading Tunis), and CIVIS still does not call `POST /v1/actuator-calls`.
-- **Back-to-back scenarios lose the emergency call (Twin).**
-  `ReadingCadence` keeps its call window (5 calls per zone, 2 per incident, per 60 s of wall time) across runs, and incident ids restart at `inc-0001` each run.
-  T2 started within a minute of T1 emits no `emergency_call_reading` and stalls; with a 75 s pause both pass 9 of 9.
-  Fix in the Twin: clear the cadence on a new run. Not fixed here, it is outside the UI work.
-- **The Guardian does not know a real city's sensors.**
-  Its configuration lists the two-block city's sensors, so after loading the Tunis package it judges the Twin's other sensors `unknown_sensor` and goes RED.
-  Needs the Guardian team: register sensors from the Twin's topology, or accept a configured list per city.
+- **Back-to-back scenarios lose the emergency call (Twin): fixed.**
+  The call window (5 calls per zone, 2 per incident, per minute) carried over between runs and incident ids restart at `inc-0001`, so T2 right after T1 emitted no call and stalled.
+  `ReadingCadence.reset_calls()` now runs on every new run (tests in `test_reading_cadence.py`); T1 then T2 with no pause passes 9 of 9.
+- **The Guardian judges 9 of Tunis's 448 sensors `unknown_sensor` (RED).**
+  It does reload the Twin's topology when the city changes, so the sensor list is not the problem.
+  The cause is one id pattern in `guardian/config/registry.json`: `air_quality` accepts only `^aq-zone-[0-9]{2}$`, and the real city names them `aq-zone-r00-c01` and so on.
+  Changing it to `^aq-zone-[a-z0-9-]+$` (tested in a scratch copy only, `guardian/` untouched) keeps the Guardian GREEN on Tunis for 90 s.
+  Needs the Guardian team to widen that pattern.
 - **Guardian anomaly floor.**
   The Guardian's pipeline ignores `ANOMALY_MIN_SCORE` outside the Brain profile, so during warm-up it marks many readings "suspicious".
   We keep a patch for a local copy in `twin/tools/integration/guardian-native-anomaly-floor.patch`.
