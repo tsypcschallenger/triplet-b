@@ -7,6 +7,7 @@ import { Drains } from './Drains'
 import { Crosswalk } from './Crosswalk'
 import { atmosphere } from './atmosphere'
 import { Ground } from './Ground'
+import { EdgeFade } from './EdgeFade'
 import { GroundCover } from './GroundCover'
 import { Kerbs } from './Kerbs'
 import { ParkingBay } from './ParkingBay'
@@ -48,6 +49,7 @@ export function StaticCity({
     <group>
       <Ground area={area} apron={grid ? profile.sidewalkOuter : 0} concrete={grid} half={grid ? undefined : atmosphere(area).groundHalf} />
       {!grid && <GroundCover map={map} />}
+      {!grid && <EdgeFade area={area} />}
       {grid ? (
         <>
           {streetList.map((s) => (
