@@ -37,6 +37,7 @@ RESPONSE_REASONS = {
     "NOT_ADVERTISED": "The Twin does not offer this action to CIVIS.",
     "INCIDENT_ALREADY_CLEARED": "The Twin reports this incident is cleared or closed.",
     "RESPONSE_ALREADY_OBSERVED": "Twin feedback already shows this response.",
+    "WRECK_UNCONFIRMED": "The Twin has not reported a wreck at this incident, and it closes a street only around one.",
     "NO_DISCOVERED_STATION": "No compatible station was advertised.",
     "RESOURCE_STATUS_UNAVAILABLE": "A current unit snapshot for this run is unavailable.",
     "RESOURCE_PRIORITIZED_ELSEWHERE": "A higher ranked response already uses this unit in the provisional plan.",
@@ -217,6 +218,8 @@ def _refine(item, state, used):
         notes.append("INCIDENT_ALREADY_CLEARED")
     elif response == "barrier" and feedback.get("road_closed") is True:
         notes.append("RESPONSE_ALREADY_OBSERVED")
+    elif response == "barrier" and feedback.get("has_wreck") is not True:
+        notes.append("WRECK_UNCONFIRMED")   # the Twin closes a street only around an open accident with wrecks
     elif item["unit_type"]:
         units_reported = incident.get("unit_updates", {}).values()
         if any(u.get("unit_type") == item["unit_type"] and u.get("state") in UNIT_STEPS for u in units_reported):

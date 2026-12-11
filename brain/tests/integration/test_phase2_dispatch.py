@@ -142,3 +142,33 @@ def test_the_twins_topology_is_read_again_so_a_new_city_is_not_planned_with_the_
 
     state = asyncio.run(go())
     assert served["topology"] >= 3 and state.topology["zones"][0]["id"] in {"zone-2", "zone-3"}
+
+
+def _police_state(tmp_path, feedback):
+    state = runtime(tmp_path)
+    state.actions["set_barrier_state"] = "listed"
+    state.units = []
+    state.snapshot_time = NOW
+    state.twin_run = state.twin_run if hasattr(state, "twin_run") else None
+    state.accept_page(page(signed("caller-12", "emergency_call", {"category": "police", "incident_id": "inc-7"}),
+                           signed("cam-3", "cctv_anomaly", {"anomaly_type": "collision", "incident_id": "inc-7"})), now=NOW)
+    state.feedback = feedback
+    return state
+
+
+def _barrier(state):
+    return next(r for r in state.report(NOW)["incidents"][0]["responses"] if r["action"] == "set_barrier_state")
+
+
+def test_a_barrier_waits_until_the_twin_confirms_a_wreck_at_the_incident(tmp_path):
+    none_yet = _barrier(_police_state(tmp_path, {}))
+    assert none_yet["status"] == "deferred" and "WRECK_UNCONFIRMED" in none_yet["reason_codes"]
+    hit = _barrier(_police_state(tmp_path, {"inc-7": {"incident_id": "inc-7", "phase": "dispatched", "has_wreck": False}}))
+    assert hit["status"] == "deferred" and "WRECK_UNCONFIRMED" in hit["reason_codes"]
+    older_twin = _barrier(_police_state(tmp_path, {"inc-7": {"incident_id": "inc-7", "phase": "dispatched"}}))
+    assert older_twin["status"] == "deferred"
+
+
+def test_a_barrier_is_a_candidate_once_the_twin_confirms_a_wreck(tmp_path):
+    crash = _barrier(_police_state(tmp_path, {"inc-7": {"incident_id": "inc-7", "phase": "dispatched", "has_wreck": True}}))
+    assert "WRECK_UNCONFIRMED" not in crash["reason_codes"]
