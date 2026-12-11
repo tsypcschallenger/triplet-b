@@ -1,16 +1,57 @@
+<div align="center">
+
 # triplet-b
 
-**A connected three-layer smart city.** A simulated city (the **Twin**), an operational decision-maker (the **City Brain**, CIVIS) and a trust and security watchdog (the **Guardian**, NexaGuard) run together: the Twin produces signed sensor readings, the Guardian judges whether they can be trusted, the Brain decides a response, the Guardian audits that response, and the Twin carries it out.
+### A connected three-layer smart city
 
-![The Twin showing a live incident on the real map of Tunis, with the three layers reporting LIVE](docs/images/twin-live-incident.jpg)
+**Twin** simulates it &nbsp;·&nbsp; **Guardian** keeps its data honest &nbsp;·&nbsp; **City Brain** decides what to do
 
-| Layer | Team | Folder | Key question |
-|-------|------|--------|--------------|
-| Twin | Onymous | [`twin/`](twin/) | What is happening in the city? |
-| City Brain | CIVIS | [`brain/`](brain/) | What should we do? |
-| Guardian | NexaGuard | [`guardian/`](guardian/) | Is this data telling the truth? |
+![Twin](https://img.shields.io/badge/Twin-Onymous-5b9cff?style=for-the-badge)
+![Guardian](https://img.shields.io/badge/Guardian-NexaGuard-3ddc97?style=for-the-badge)
+![City Brain](https://img.shields.io/badge/City%20Brain-CIVIS-b07cff?style=for-the-badge)
+
+![Python](https://img.shields.io/badge/python-3.11-3776ab?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+![Docker](https://img.shields.io/badge/docker%20compose-2496ed?logo=docker&logoColor=white)
+![Tests](https://img.shields.io/badge/Twin%20tests-836%20passing-3ddc97)
+![Scenarios](https://img.shields.io/badge/end--to--end-T1%E2%80%93T4%209%2F9-3ddc97)
+
+<img src="docs/images/twin-live-incident.jpg" alt="The Twin showing a live incident on the real map of Tunis, with the three layers reporting LIVE" width="92%">
+
+</div>
+
+A simulated city (the **Twin**), an operational decision-maker (the **City Brain**, CIVIS) and a trust and security watchdog (the **Guardian**, NexaGuard) run together. The Twin produces signed sensor readings, the Guardian judges whether they can be trusted, the Brain decides a response, the Guardian audits that response, and the Twin carries it out.
+
+> **At a glance:** real cities from open data &nbsp;·&nbsp; four incident scenarios followed across all three layers &nbsp;·&nbsp; seven Guardian attack scenarios &nbsp;·&nbsp; citizen profiles and live AI messages &nbsp;·&nbsp; one proof page that shows a seeded run end to end
+
+| | Layer | Team | Folder | Key question |
+|---|-------|------|--------|--------------|
+| 🏙️ | **Twin** | Onymous | [`twin/`](twin/) | What is happening in the city? |
+| 🧠 | **City Brain** | CIVIS | [`brain/`](brain/) | What should we do? |
+| 🛡️ | **Guardian** | NexaGuard | [`guardian/`](guardian/) | Is this data telling the truth? |
 
 **Members:** each team lists its members in its own layer README.
+
+## Proof that it is integrated
+
+One seeded case (a pedestrian hit on the real map of Tunis, seed 7) followed across the three layers on a single page, `twin/docs/ui-reference/demo.html`. Each step lights up only when the layer that owns it has logged it:
+
+<div align="center">
+<img src="docs/images/proof-of-integration.png" alt="The proof page: eight steps across Twin, Guardian and City Brain, with a log window per layer and the map and profile imports" width="92%">
+</div>
+
+| # | Layer | What happens |
+|---|---|---|
+| 1 | Twin | Simulates the incident |
+| 2 | Guardian | Judges the signed readings |
+| 3 | City Brain | Lists the incident |
+| 4 | City Brain | Picks a response and asks the Guardian |
+| 5 | Guardian | Audits the call against a trusted verdict |
+| 6 | Twin | Carries out the approved request |
+| 7 | Twin | The unit reaches the scene |
+| 8 | City Brain | Sees the outcome and closes the loop |
+
+The same seeded run gave the same result every time we repeated it.
 
 ## How the layers work together
 
@@ -40,9 +81,13 @@ Details, protocol and one scenario end to end: [`INTEGRATION.md`](INTEGRATION.md
 
 ## See it running
 
+<div align="center">
+
 | The Twin on a real map | The Guardian's console |
 |---|---|
 | ![Twin UI](docs/images/twin-live-incident.jpg) | ![Guardian console](docs/images/guardian-console.jpg) |
+
+</div>
 
 The Twin page (`http://127.0.0.1:8090/`) shows the city, the incident chain, the units, and a Citizens tab with the city's profile (roles, what residents say, a risk estimate) and, in free play, live AI-written messages. The Guardian console (`http://127.0.0.1:8013/`) shows the threat level and every verdict.
 
