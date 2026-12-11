@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Integration test stack: Twin 8011, Brain 8012, Guardian 8013 (NexaGuard, HTTP only). Usage: stack.sh start|stop|restart|status [twin|brain|guardian|all]
+# Integration test stack: Twin 8011, Brain 8012, Guardian 8013 (NexaGuard, HTTP only). Usage: stack.sh start|stop|restart|status [twin|brain|guardian|relay|all]
 # Everything lives in .temp/integration (never committed); keys come from secrets.env and are never printed.
 set -u
 ROOT="$(cd "$(dirname "$0")" && pwd)"
@@ -22,6 +22,10 @@ start_brain() {
   # the Brain polls {url}/healthz and the Guardian answers /health: the query string absorbs the Brain's suffix
   (cd "$ROOT/src/brain" && PYTHONPATH="$PWD/src" CIVIS_GUARDIAN_HEALTH_URL="http://127.0.0.1:8013/health?from=brain" \
    setsid nohup "$ROOT/venv-brain/bin/python" -m civis_brain --phase2 --env-file "$ROOT/.env.phase2" > "$ROOT/logs/brain.out" 2>&1 & echo $! > "$ROOT/run/brain.pid")
+}
+# The relay (civis_relay.py): the City Brain's chosen responses to the Guardian's audit, which forwards them to the Twin.
+start_relay() {
+  (cd "$ROOT" && setsid nohup python3 civis_relay.py > "$ROOT/logs/relay.out" 2>&1 & echo $! > "$ROOT/run/relay.pid")
 }
 # The Guardian (guardian/INTERFACE.md): the Twin's signing key, the Twin's key at its door, its own verdict key, the operator
 # key of its console, and the key it shows on the Twin's /tools/*. Its state starts clean on every start.
@@ -52,16 +56,17 @@ status() {
   for s in twin brain guardian; do
     printf "%-9s " "$s"; curl -s -m 2 -o /dev/null -w "HTTP %{http_code}\n" "http://127.0.0.1:$(port_of $s)/health" 2>/dev/null || echo "down"
   done
+  printf "%-9s " relay; if [ -f "$ROOT/run/relay.pid" ] && kill -0 "$(cat "$ROOT/run/relay.pid")" 2>/dev/null; then echo "running"; else echo "down"; fi
 }
 wait_up() { for _ in $(seq 1 60); do curl -sf -m 2 -o /dev/null "http://127.0.0.1:$(port_of $1)/health" && return 0; sleep 1; done; echo "$1 did not come up; see logs/$1.out"; return 1; }
 
 cmd="${1:-status}"; which="${2:-all}"
-targets=$([ "$which" = all ] && echo "guardian twin brain" || echo "$which")
+targets=$([ "$which" = all ] && echo "guardian twin brain relay" || echo "$which")
 case "$cmd" in
-  stop)    for t in brain twin guardian; do [ "$which" = all ] || [ "$which" = "$t" ] && stop_one "$t"; done ;;
-  start)   for t in $targets; do "start_$t"; wait_up "$t"; done ;;
-  restart) for t in brain twin guardian; do [ "$which" = all ] || [ "$which" = "$t" ] && stop_one "$t"; done
-           for t in $targets; do "start_$t"; wait_up "$t"; done ;;
+  stop)    for t in relay brain twin guardian; do [ "$which" = all ] || [ "$which" = "$t" ] && stop_one "$t"; done ;;
+  start)   for t in $targets; do "start_$t"; [ "$t" = relay ] || wait_up "$t"; done ;;
+  restart) for t in relay brain twin guardian; do [ "$which" = all ] || [ "$which" = "$t" ] && stop_one "$t"; done
+           for t in $targets; do "start_$t"; [ "$t" = relay ] || wait_up "$t"; done ;;
   status)  status ;;
-  *) echo "usage: $0 start|stop|restart|status [twin|brain|guardian|all]" ;;
+  *) echo "usage: $0 start|stop|restart|status [twin|brain|guardian|relay|all]" ;;
 esac
