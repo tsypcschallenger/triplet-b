@@ -26,6 +26,7 @@ Fill in and keep current.
 | Seeded scenarios | Done (Phase 2): seeds 7, 4, 7, 3 pinned, determinism tested, seed on `/live/status`. |
 | Twin back end (Phase 1) | Done: congestion and its history, `/connection`, `/outbox`, `/guardian/stats`, `/brain/decisions`, forecast and risk. Signal control: read only (spike, see the plan). |
 | Citizen profiles (Phase 7) | Done for Tunis: `twin/tools/profiles/build_profiles.py` writes `profiles.json` into the city package (counts and AI-written sample messages only), the Twin serves `GET /cities/<slug>/profile` with a labelled synthetic fallback, the Citizens tab shows it. Live message generation (7.4, free play) is not built: every run uses the pool. The risk values are shown, not used by the simulation. |
+| Phase 8 check through the UI (2026-12-11) | T1 to T4 started with the page's buttons on a clean stack, seeds 7, 4, 7, 3: every Twin and Guardian event of the Test Book was seen (8 of 10, 8 of 10, 7 of 9, 10 of 12). The only misses are `incident_reported` and `actuator_called`, which CIVIS should post to the Twin itself and does not (first open issue). No frame rate or tick cost measured yet (8.5). |
 | Proxy (Phase 3) | `twin/tools/ui_live/serve.py` forwards `/twin/`, `/guardian/` and `/brain/` with each key added on the server, read only apart from the operator controls. It is not nginx. |
 | City builder, `/cities/*` API, 500 pedestrians, population-sized crowds | On this branch (cherry-picked from our `feat/city-builder`). |
 | Pedestrian behaviour (own lanes, own speeds, trapped caller) | On this branch (cherry-picked from our `feat/pedestrian-behaviour`). The full Twin suite passes with both: 715 passed, 3 skipped, 3 expected failures. |
@@ -37,6 +38,13 @@ Fill in and keep current.
   CIVIS decides and marks its responses `candidate_only`, but never calls the Guardian's `POST /v1/actuator-calls`.
   `twin/tools/integration/civis_relay.py` does it for now, only for responses CIVIS chose.
   Needs the Brain team: call that route, then remove the relay.
+- **Switching city in a running stack breaks the Brain.**
+  After loading Tunis and then the two-block city, T1 from the UI saw only 3 of 10 events: the Brain never listed the incident and no unit was dispatched.
+  After a restart of the whole stack the same click gave 8 of 10.
+  Restart the stack after changing city until the Brain reads the topology again; needs the Brain team.
+- **A new city cannot be built from the globe in the HTML UI.**
+  The Twin builds and loads cities (`POST /cities/builds`), but the page draws the baked Tunis geometry in `real_map.js`, not the Twin's world, so a new city would load and still show Tunis.
+  Plan 6.2 needs the React viewer, which draws from the Twin. Left unbuilt on purpose.
 - **Barrier closed for a pedestrian hit.**
   CIVIS asks for `set_barrier_state` on incidents the Twin does not count as an accident, and the Twin refuses (`no_open_accident_at_incident`).
 - **Scenarios on the Tunis package.**
