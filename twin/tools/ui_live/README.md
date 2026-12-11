@@ -27,7 +27,7 @@ Add `#Monitoring/traffic/District/morning/real` to the address to open the real 
   - `live.js`: the core. Fills the page's state from the Twin every two seconds, and runs the sources the other modules ask for.
   - `live-views.js`: Traffic, Sensors, Emergency, Environment, Guardian and the bottom chart.
   - `live-brain.js`: the Brain tab.
-  - `live-citizens.js`: the Citizens tab.
+  - `live-citizens.js`: the Citizens tab, with the loaded city's profile (roles, what residents say, risk estimate, sample messages).
   - `live-cities.js`: the globe's city list, seeds and loading a city into the Twin.
 - Opened any other way (from disk, or a plain static server) none of them runs, and the page keeps its sample data.
 
@@ -39,7 +39,7 @@ Not live, and said so on the page:
 
 - The 3D cars and crowd, and the camera pictures: the page draws them.
 - Incidents are placed by zone on the drawing, which is not the Twin's geometry.
-- Citizen roles and messages (plan phase 7) and a real build of a new city (plan 6.2): not built, so they show nothing or a labelled replay.
+- A real build of a new city (plan 6.2) and live message generation (plan 7.4): not built, so they show a labelled replay or the message pool.
 - The Brain's round trip: the Twin cannot measure it.
 
 The console's own actions (dispatch, pumps, barrier, quarantine) are off in live mode.

@@ -25,10 +25,11 @@ Fill in and keep current.
 | Scenarios T1 to T4 on the stack | Pass end to end on the two-block map. In the Tunis package T3 and T4 pass, T1 starts no incident and T2 fails the Brain hops (see Known open issues). |
 | Seeded scenarios | Done (Phase 2): seeds 7, 4, 7, 3 pinned, determinism tested, seed on `/live/status`. |
 | Twin back end (Phase 1) | Done: congestion and its history, `/connection`, `/outbox`, `/guardian/stats`, `/brain/decisions`, forecast and risk. Signal control: read only (spike, see the plan). |
+| Citizen profiles (Phase 7) | Done for Tunis: `twin/tools/profiles/build_profiles.py` writes `profiles.json` into the city package (counts and AI-written sample messages only), the Twin serves `GET /cities/<slug>/profile` with a labelled synthetic fallback, the Citizens tab shows it. Live message generation (7.4, free play) is not built: every run uses the pool. The risk values are shown, not used by the simulation. |
 | Proxy (Phase 3) | `twin/tools/ui_live/serve.py` forwards `/twin/`, `/guardian/` and `/brain/` with each key added on the server, read only apart from the operator controls. It is not nginx. |
 | City builder, `/cities/*` API, 500 pedestrians, population-sized crowds | On this branch (cherry-picked from our `feat/city-builder`). |
 | Pedestrian behaviour (own lanes, own speeds, trapped caller) | On this branch (cherry-picked from our `feat/pedestrian-behaviour`). The full Twin suite passes with both: 715 passed, 3 skipped, 3 expected failures. |
-| New UI | The HTML prototype, live (Phases 4 to 6 done in the HTML UI, not as React). Every widget is real, an estimate or removed: see `twin/docs/ui-widget-sources.md`, checked by `twin/tests/test_ui_widget_sources.py`. Not built: citizen roles and messages (Phase 7), a real build of a new city (6.2). |
+| New UI | The HTML prototype, live (Phases 4 to 6 done in the HTML UI, not as React). Every widget is real, an estimate or removed: see `twin/docs/ui-widget-sources.md`, checked by `twin/tests/test_ui_widget_sources.py`. Phase 7 is built (profiles per city, below). Not built: a real build of a new city (6.2). |
 
 ## Known open issues
 

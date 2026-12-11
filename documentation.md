@@ -162,6 +162,20 @@ The Brain tab shows the Brain's decisions, its status and the calls the Twin rec
 The globe (click the globe icon at the top left) lists the cities the Twin has, shows the Twin's seeds, and opening a city loads it into the Twin.
 The Twin refuses to load a city while a scenario is running, so wait for it to finish.
 
+### 4.6 Citizen profiles (optional, offline)
+
+A city's Citizens tab shows a profile: what residents say about traffic, a risk estimate and sample messages.
+Without a profile file the Twin serves a synthetic one built from the population and an assumed age mix, and says so.
+To build a real one, from `twin/`, with `GROQ_API_KEY` and `YOUTUBE_API_KEY` in the environment or in an untracked env file:
+
+```
+TWIN_CITY_DIR=<city dir> uv run python tools/profiles/build_profiles.py --city <package slug> --videos ID1,ID2 --env <env file>
+```
+
+It reads the comments of those videos, labels them with Groq, and writes `profiles.json` next to the city's `world.json`.
+The file holds counts and a few AI-written messages only: no comment text, no names.
+Restart the stack afterwards so the Twin reads it.
+
 ## 5. Run a scenario
 
 Each Test Book scenario starts with one trigger and leaves one log in `logs/`, ending in `# result: PASS` or `FAIL`.
