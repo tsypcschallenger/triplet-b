@@ -10,6 +10,7 @@ Ports: Twin 8011, Brain 8012, Guardian 8013. The Guardian's console is http://12
 - `stack.sh`: `start | stop | restart | status` for `twin | brain | guardian | all`. It hands each layer its keys from `secrets.env`.
 - `check_containment.py`, `check_identity.py`: written for the earlier MQTT Guardian; they do not apply to NexaGuard.
   Its own attack scenarios G1 to G7 replace them: `cd src/guardian && ../../venv-guardian/bin/python -m tools.run_scenario g1` (see `guardian/docs/TESTBOOK-guardian.md`).
+- `check_e2e.py [t1..t4]`: the end to end proof. Runs one scenario and follows it through nine hops, each read from the layer that did it (Twin timeline and link, Guardian verdict counts and its audit of the Brain's calls, the Brain's own status). Prints PASS or FAIL per hop with the evidence; exit code 0 only when all nine pass.
 - `civis_relay.py`: takes the responses the City Brain (CIVIS) chose (`candidate_only` in `GET /phase2/status`) to the Guardian's audit (`POST /v1/actuator-calls`) with a trusted Guardian verdict on their evidence as `trust_ref`; the Guardian forwards what it allows to the Twin.
   It decides nothing: `deferred` responses are never sent, and the Guardian and the Twin can still refuse. Glue until CIVIS calls the Guardian itself (`brain/docs/PHASE_2.md`, open item 2). Its log: `logs/relay.out`.
 - `check_scenarios.py`: runs T1 to T4 and summarises the verdicts, the Brain's findings and its candidate actions.

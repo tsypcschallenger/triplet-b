@@ -171,6 +171,9 @@ Three ways, all the same run:
 
 Without `--seed` a scenario runs with its pinned seed, so the same trigger gives the same run.
 On the integration stack, `python3 check_scenarios.py t1 t2 t3 t4` runs all four with their seeds and summarises each layer.
+To prove the three layers work together, run `python3 check_e2e.py t1` (or t2, t3, t4) in `twin/tools/integration`.
+It follows the scenario from the Twin's incident, through the Guardian's verdicts, the Brain's decision and the Guardian's audit of the Brain's call, to the Twin's unit on scene and the Brain seeing the result.
+Each of the nine hops is read from the layer that did it; `9/9 hops passed: END TO END OK` and exit code 0 mean the chain is whole.
 
 ## 6. Check that it works
 
