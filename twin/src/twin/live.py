@@ -30,6 +30,7 @@ import uuid
 from collections.abc import AsyncIterator
 from typing import Any
 
+from twin.congestion_history import CongestionHistory
 from twin.events import EventLog
 
 MAX_LAG_S = 1.0  # behind wall time by more than this (a slow tick): skip ahead instead of racing
@@ -40,8 +41,9 @@ log = logging.getLogger("twin.live")
 
 
 class LiveRunner:
-    def __init__(self, city, events: EventLog, speed: float = 1.0) -> None:
+    def __init__(self, city, events: EventLog, speed: float = 1.0, history: CongestionHistory | None = None) -> None:
         self.city = city
+        self.history = history or CongestionHistory()   # the city's congestion per simulated minute (congestion_history.py)
         self.events = events
         self.speed = speed
         self.paused = False
@@ -75,6 +77,8 @@ class LiveRunner:
                 kind = ev.pop("kind")
                 self.events.emit(kind, ev.pop("message", kind), **ev)
             self._publish("frame", self.city.frame())
+            if hasattr(self.city, "traffic"):
+                self.history.observe(self.instance, self.city.run_id, self.city.sim_time, self.city.traffic()["congestion_score"])
             self._failed_ticks = 0
         except Exception as exc:
             self._tick_failed(exc)
