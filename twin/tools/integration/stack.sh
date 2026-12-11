@@ -9,9 +9,12 @@ load() { set -a; . "$ROOT/secrets.env"; set +a; }
 
 # secrets.env gives the Twin TWIN_HMAC_SECRET, TWIN_API_KEY (its key at the Guardian), TWIN_TOOLS_API_KEY (the Guardian's key
 # on the Twin's /tools/*), TWIN_BRAIN_API_KEY, TWIN_GUARDIAN_API_KEY and TWIN_OPERATOR_KEY
+# live.env (optional, never committed) holds GROQ_API_KEY: with it the Twin writes live citizen messages in free play
+# (twin/src/twin/live_messages.py); without it that worker stays off and the Citizens tab shows the profile's pool only.
 start_twin() {
   load
-  (cd "$TWIN_DIR" && \
+  local live=0; if [ -f "$ROOT/live.env" ]; then set -a; . "$ROOT/live.env"; set +a; [ -n "${GROQ_API_KEY:-}" ] && live=1; fi
+  (cd "$TWIN_DIR" && TWIN_LIVE_MESSAGES="$live" \
    GUARDIAN_URL=http://127.0.0.1:8013 GUARDIAN_EXTENDED_TYPES="${GUARDIAN_EXTENDED_TYPES:-cctv_anomaly,building_fire,unit_status}" \
    BRAIN_URL=http://127.0.0.1:8012 BRAIN_EVENTS_URL="${TWIN_BRAIN_EVENTS_URL-}" TWIN_SEED="${TWIN_SEED:-7}" TWIN_CITY_DIR="$TWIN_DIR/cities" LOG_DIR="$ROOT/logs" \
    TWIN_CARS="${TWIN_CARS:-20}" TWIN_PEDESTRIANS="${TWIN_PEDESTRIANS:-40}" TWIN_CAR_CRASH_RISK="${TWIN_CAR_CRASH_RISK:-0.1}" TWIN_PED_HIT_RISK="${TWIN_PED_HIT_RISK:-0.1}" \
