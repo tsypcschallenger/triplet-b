@@ -37,7 +37,9 @@ export function toRow(event: TimelineEvent): SequenceRow {
     case 'twin:actuator_rejected':
       return note(`refused: ${event.message}`)
     case 'guardian:verdict_issued':
-      return message('guardian', 'city_brain', String(data.trust ?? 'verdict') + ` (${String(data.verdict_id ?? '')})`, data.trust === 'untrusted')
+      // the real Guardian names the device (cam-n2.congestion_score) and says rejected; its verdict id is a long hash
+      return message('guardian', 'city_brain', String(data.trust ?? 'verdict') + ` (${String(data.device_id ?? data.verdict_id ?? '')})`,
+        data.trust === 'untrusted' || data.trust === 'rejected')
     case 'guardian:actuator_called':
     case 'city_brain:actuator_called':
       return message('twin', layer, `answer: ${event.message}`)

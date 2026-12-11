@@ -10,6 +10,7 @@ describe('the sequence diagram', () => {
   it('turns readings, verdicts and actuator calls into messages between layers', () => {
     expect(toRow(ev('twin', 'emergency_call_reading', { category: 'medical', call_id: 'call-0001' }))).toMatchObject({ from: 'twin', to: 'guardian', label: 'signed medical call call-0001' })
     expect(toRow(ev('guardian', 'verdict_issued', { trust: 'untrusted', verdict_id: 'v-1' }))).toMatchObject({ from: 'guardian', to: 'city_brain', failed: true })
+    expect(toRow(ev('guardian', 'verdict_issued', { trust: 'rejected', verdict_id: 'abc', device_id: 'wl-1.level_m' }))).toMatchObject({ failed: true, label: 'rejected (wl-1.level_m)' })
     expect(toRow(ev('twin', 'actuator_call_received', { requesting_layer: 'city_brain', action: 'dispatch_unit' }))).toMatchObject({ from: 'city_brain', to: 'twin', label: 'dispatch_unit' })
     expect(toRow(ev('city_brain', 'actuator_called'))).toMatchObject({ from: 'twin', to: 'city_brain' })
     expect(toRow(ev('twin', 'delivery_failed', { target: 'guardian' }))).toMatchObject({ to: 'guardian', failed: true })
