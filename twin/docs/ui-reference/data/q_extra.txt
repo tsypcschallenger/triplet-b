@@ -1,0 +1,13 @@
+[out:json][timeout:90][bbox:36.8430,10.1862,36.8490,10.1938];
+(
+  way["leisure"~"park|garden|playground|pitch|recreation_ground"];
+  way["landuse"~"grass|forest|recreation_ground|village_green|meadow|cemetery|reservoir"];
+  way["natural"~"water|wood|scrub|grassland|tree_row"];
+  way["waterway"];
+  node["natural"="tree"];
+  node["amenity"]["name"];
+  node["tourism"]["name"];
+  node["historic"]["name"];
+  node["shop"]["name"];
+);
+out body geom;
