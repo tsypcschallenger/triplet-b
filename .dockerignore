@@ -1,0 +1,6 @@
+# Only the UI image builds from the repo root (twin/tools/ui_live/Dockerfile); the layers build from their own folders.
+*
+!twin/docs/ui-reference
+!twin/tools/ui_live/serve.py
+twin/docs/ui-reference/data/faces
+**/__pycache__
