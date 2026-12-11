@@ -97,3 +97,31 @@ def test_a_call_the_guardian_cannot_judge_does_not_use_up_the_forwarding_limit()
     emitter = Emitter(Settings(hmac_key="k", emit_interval_s=1.0, realistic_sensors=True), City(), EventLog("twin"), guardian=Judge())
     forwarded = [r["sensor_id"] for r in emitter.build_readings() if r["value"]["category"] != "other"]
     assert forwarded == ["caller-b", "caller-c"]
+
+
+def _call(incident, zone="zone-03", n=0):
+    return {"sensor_id": f"caller-{n}", "type": "emergency_call", "zone_id": zone, "value": {"call_id": f"call-{n}", "incident_id": incident}}
+
+
+def test_the_call_window_can_be_cleared_so_a_new_run_starts_with_no_calls_on_record():
+    cadence = ReadingCadence({}, tick_s=1.0, call_limits=True)
+    cadence.next_tick()
+    assert cadence.due(_call("inc-0001", n=1)) and cadence.due(_call("inc-0001", n=2))
+    assert not cadence.due(_call("inc-0001", n=3))          # a third call about one incident within the minute is a repeat
+    cadence.reset_calls()
+    assert cadence.due(_call("inc-0001", n=4))              # a new run's first incident is also called inc-0001
+
+
+def test_loading_a_city_starts_a_new_run_with_a_clear_call_window():
+    from fastapi.testclient import TestClient
+    from twin.city.two_blocks import TwoBlocksCity
+    from twin.config import Settings
+    from twin.main import create_app
+
+    app = create_app(Settings(emit_enabled=False, operator_key="op"), TwoBlocksCity("city", seed=1))
+    cadence = app.state.emitter.cadence
+    cadence.call_limits = True
+    cadence.next_tick()
+    assert cadence.due(_call("inc-0001", n=1)) and cadence.due(_call("inc-0001", n=2)) and not cadence.due(_call("inc-0001", n=3))
+    assert TestClient(app).post("/cities/two-blocks/load", headers={"X-Operator-Key": "op"}).status_code == 200
+    assert cadence.due(_call("inc-0001", n=4))
