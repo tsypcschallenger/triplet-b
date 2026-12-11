@@ -14,6 +14,7 @@ Ports: Twin 8011, Brain 8012, Guardian 8013, broker 1883 (8883 with TLS).
 - `watch_t4.py`, `why_rejected.py`: helpers for reading the flood scenario and the Guardian's rejections.
 - `guardian-native-anomaly-floor.patch`: our local patch to a copy of the Guardian (it ignored `ANOMALY_MIN_SCORE` outside the Brain profile).
   It is a proposal for the Guardian team, not a change to their folder.
+- `gen_secrets.py`: creates the three secret files with fresh keys.
 - `*.env.example`: the settings the stack reads. Real values are never committed.
 
 ## Set up (once)
@@ -21,10 +22,13 @@ Ports: Twin 8011, Brain 8012, Guardian 8013, broker 1883 (8883 with TLS).
 1. Copy the partner code into `src/`, so nothing is ever built inside `brain/` or `guardian/`:
    `mkdir -p src && git archive origin/main brain guardian | tar -x -C src`
 2. Create one virtual environment per partner (`venv-brain`, `venv-guardian`) and install each partner's requirements from its own folder under `src/`.
-3. Copy `secrets.env.example` to `secrets.env`, `guardian.env.example` to `guardian.env` and `phase2.env.example` to `.env.phase2`, and fill the values.
-   The keys in `secrets.env` and `.env.phase2` must match.
-   Ask the team for the values. They are never in git.
-4. For TLS runs, create a certificate authority and the client certificates under `certs/` as the Guardian's docs describe (`guardian/INTERFACE.md`).
+3. Run `python3 gen_secrets.py`.
+   It writes `secrets.env`, `guardian.env` and `.env.phase2` with fresh random keys that match across the layers, readable only by you, and never prints a key.
+   It does not overwrite existing files.
+   The `*.env.example` files only document which settings exist.
+   To work with the same keys as a teammate, ask them for their three files instead.
+4. TLS between the layers is optional: the default run uses plain MQTT and HTTP.
+   For a TLS run (`TLS=1 ./stack.sh restart all`) create a certificate authority and client certificates under `certs/` as the Guardian's docs describe (`guardian/INTERFACE.md`).
 5. Docker must be available for the broker.
 
 ## Run
