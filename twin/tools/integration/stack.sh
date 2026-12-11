@@ -39,6 +39,10 @@ start_guardian() {
 
 stop_one() {
   local f="$ROOT/run/$1.pid"
+  # the relay holds no port, and setsid forks so its saved pid is not the relay's: find it by its command line
+  if [ "$1" = relay ]; then
+    rm -f "$f"; pkill -f '[c]ivis_relay.py'; sleep 1; pkill -9 -f '[c]ivis_relay.py'; return 0
+  fi
   [ -f "$f" ] || return 0
   local pid; pid=$(cat "$f")
   # the process group, since uv starts uvicorn as a child
@@ -56,7 +60,7 @@ status() {
   for s in twin brain guardian; do
     printf "%-9s " "$s"; curl -s -m 2 -o /dev/null -w "HTTP %{http_code}\n" "http://127.0.0.1:$(port_of $s)/health" 2>/dev/null || echo "down"
   done
-  printf "%-9s " relay; if [ -f "$ROOT/run/relay.pid" ] && kill -0 "$(cat "$ROOT/run/relay.pid")" 2>/dev/null; then echo "running"; else echo "down"; fi
+  printf "%-9s " relay; n=$(pgrep -fc '[c]ivis_relay.py'); case "$n" in 0) echo "down";; 1) echo "running";; *) echo "$n copies running: run restart";; esac
 }
 wait_up() { for _ in $(seq 1 60); do curl -sf -m 2 -o /dev/null "http://127.0.0.1:$(port_of $1)/health" && return 0; sleep 1; done; echo "$1 did not come up; see logs/$1.out"; return 1; }
 
