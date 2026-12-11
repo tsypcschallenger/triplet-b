@@ -11,7 +11,8 @@ Port the new UI into the React viewer (`twin/src/viewer`) and connect it to the 
 - The plan: `twin/docs/ui-integration-plan.md`
 - Which widget gets its data from where: `twin/docs/ui-widget-sources.md`
 - The design reference (a standalone prototype): `twin/docs/ui-reference/`
-- The integration test stack: `twin/tools/integration/`
+- The integration test stack: `twin/tools/integration/` (run `gen_secrets.py` once)
+- The engine test page and the offline map-server stand-in: `twin/tools/engine-test/`
 - Rules for working with Claude on this repo: `docs/claude-team-rules.md`
 
 ## State at handoff
@@ -23,8 +24,8 @@ Fill in and keep current.
 | Layers integrated on the two-block map | Twin, Guardian and Brain run together. The containment check passes 23 of 23. |
 | Scenarios T1 to T4 on the stack | T4 (flood) was the last one run. Its Guardian result needed a local patch (see below). The state of T1 to T3 after the partners' latest update is not recorded: re-run them with `check_scenarios.py`. |
 | Seeded scenarios | Not pinned yet. The Twin accepts a seed, but there are no default seeds and determinism is not proven. |
-| City builder, 500 pedestrians | On branch `feat/city-builder`, not merged. |
-| Pedestrian behaviour | On branch `feat/pedestrian-behaviour`, not merged. |
+| City builder, `/cities/*` API, 500 pedestrians, population-sized crowds | On this branch (cherry-picked from our `feat/city-builder`). |
+| Pedestrian behaviour (own lanes, own speeds, trapped caller) | On this branch (cherry-picked from our `feat/pedestrian-behaviour`). The full Twin suite passes with both: 715 passed, 3 skipped, 3 expected failures. |
 | New UI | Prototype only. No React port yet. |
 
 ## Known open issues
@@ -45,8 +46,9 @@ Fill in and keep current.
 
 ## Order of work
 
-1. Merge the pending branches, in this order: `feat/city-builder`, then `feat/pedestrian-behaviour` if still wanted.
-   Rebase each onto the latest `main` first.
+1. Start from this branch.
+   It already holds the city builder and the pedestrian behaviour work, so there is nothing to merge first.
+   Open a pull request to `main` from here when you are ready, rebasing onto the latest `main` first.
 2. Phase 2: seeded scenarios.
 3. Phase 1: Twin additions (metrics, outbox, stats, archive, estimates, signal spike).
 4. Phases 3 and 4: proxy, data layer, design system.
@@ -78,10 +80,17 @@ Mark each with the date and who decided.
 - **Never start the stack for the other person.**
   Say which command you need running and why.
 
+## Not in this repo
+
+- The Groq and YouTube experiments for citizen profiles.
+  Phase 7 needs them written again, and needs your own Groq and YouTube keys.
+- The Unity viewer. It is out of scope.
+
 ## Secrets
 
 Nothing secret is in git.
-Ask the team for the values listed in `twin/tools/integration/*.env.example` and for the Groq and YouTube keys.
+`gen_secrets.py` creates fresh local keys for the integration stack.
+For the Groq and YouTube keys, create your own or ask the team.
 Share them through a secrets manager or an encrypted message, never in a commit, an issue or a chat log.
 
 ## Run it
