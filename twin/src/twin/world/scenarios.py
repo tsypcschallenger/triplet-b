@@ -171,7 +171,15 @@ HIT_WARMUP_S = 15.0               # let the background traffic spread out first
 HIT_DEPART_BEFORE_GREEN_S = 5.0   # pull out at most this long before the west-east green: from rest it reaches the stop line 3-8 s into it
 HIT_PED_LEAD_S = 6.4              # release the pedestrian when the car is this far (in time) from the impact point:
                                   # tuned so the pedestrian is near the lane centre when the bonnet arrives
+HIT_PED_REF_WIDTH_M = 20.0        # ... on two blocks, where the crosswalk is this wide
+HIT_PED_S_PER_M = 0.17            # a narrower crosswalk shortens the lead by this much per metre (fitted on a real 8.7 m crosswalk,
+                                  # where releasing 6.4 s ahead has the pedestrian across before the car); two blocks keep 6.4 s exactly
 HIT_IMPACT_AHEAD_M = 2.0          # aim for the car's front this far past the crosswalk centre (mid-bonnet)
+
+
+def ped_release_lead_s(crosswalk_width_m: float) -> float:
+    """How long before the car reaches the impact point the pedestrian steps out."""
+    return HIT_PED_LEAD_S - max(0.0, HIT_PED_REF_WIDTH_M - crosswalk_width_m) * HIT_PED_S_PER_M
 
 
 def _ped_hit(seed: int = 7, world: WorldSpec | None = None) -> Scenario:
@@ -199,6 +207,7 @@ def _ped_hit(seed: int = 7, world: WorldSpec | None = None) -> Scenario:
     car.yield_to_pedestrians = False
     car.respects_junctions = False  # a careless driver does not wait for the junction: its timing stays as staged
     state = {"started": False, "released": False}
+    lead_s = ped_release_lead_s(math.hypot(*(b - a for a, b in zip(sim.walk.xy(cw.a), sim.walk.xy(cw.b), strict=True))))
 
     def script(s: sim_module.Simulation) -> None:
         if not state["started"]:
@@ -212,7 +221,7 @@ def _ped_hit(seed: int = 7, world: WorldSpec | None = None) -> Scenario:
             return
         if state["released"] or car.status != "driving":
             return
-        if _eta(crosswalk_along + HIT_IMPACT_AHEAD_M - (car.x * ux + car.y * uy), car.speed, car.accel) <= HIT_PED_LEAD_S:
+        if _eta(crosswalk_along + HIT_IMPACT_AHEAD_M - (car.x * ux + car.y * uy), car.speed, car.accel) <= lead_s:
             ped.status, ped.finished = "walking", False  # distracted: steps out without looking
             state["released"] = True
 
