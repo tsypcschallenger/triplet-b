@@ -145,12 +145,22 @@ For the Twin's map of Tunis, put the city package from `cities/` into `twin/citi
 With the stack running, from `twin/tools/ui_live/`:
 
 ```
-TWIN_URL=http://127.0.0.1:8011 TWIN_OPERATOR_KEY=<from secrets.env> python3 serve.py --port 8090
+TWIN_URL=http://127.0.0.1:8011 TWIN_OPERATOR_KEY=<from secrets.env> \
+GUARDIAN_URL=http://127.0.0.1:8013 OPS_API_KEY=<from secrets.env> \
+BRAIN_URL=http://127.0.0.1:8012 BRAIN_SCENARIO_KEY=<from secrets.env> \
+  python3 serve.py --port 8090
 ```
+
+The server adds each layer's key itself, so no key reaches the browser.
 
 Open http://127.0.0.1:8090/#Monitoring/traffic/District/morning/real for the real map.
 The bar at the top says which layers answer and has the T1 to T4 buttons.
 What is live and what is drawn by the page: `twin/tools/ui_live/README.md`.
+Each tab shows the Twin's data, a labelled estimate, or nothing: `twin/docs/ui-widget-sources.md` lists every widget with its source.
+The Guardian tab shows each sensor's trust and has the operator's Release button for a contained sensor.
+The Brain tab shows the Brain's decisions, its status and the calls the Twin received.
+The globe (click the globe icon at the top left) lists the cities the Twin has, shows the Twin's seeds, and opening a city loads it into the Twin.
+The Twin refuses to load a city while a scenario is running, so wait for it to finish.
 
 ## 5. Run a scenario
 

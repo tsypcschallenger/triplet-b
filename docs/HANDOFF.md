@@ -21,15 +21,29 @@ Fill in and keep current.
 
 | Item | State |
 |---|---|
-| Layers integrated on the two-block map | Twin, Guardian and Brain run together. The containment check passes 23 of 23. |
-| Scenarios T1 to T4 on the stack | T4 (flood) was the last one run. Its Guardian result needed a local patch (see below). The state of T1 to T3 after the partners' latest update is not recorded: re-run them with `check_scenarios.py`. |
-| Seeded scenarios | Not pinned yet. The Twin accepts a seed, but there are no default seeds and determinism is not proven. |
+| Layers integrated on the two-block map | Twin, Guardian (NexaGuard, HTTP only) and Brain (CIVIS) run together. `check_e2e.py t1` to `t4` pass 9 of 9 hops (2026-12-11). The Brain does not call the Guardian's approval route itself: `civis_relay.py` carries its chosen responses there (see Known open issues). |
+| Scenarios T1 to T4 on the stack | Pass end to end on the two-block map. In the Tunis package T3 and T4 pass, T1 starts no incident and T2 fails the Brain hops (see Known open issues). |
+| Seeded scenarios | Done (Phase 2): seeds 7, 4, 7, 3 pinned, determinism tested, seed on `/live/status`. |
+| Twin back end (Phase 1) | Done: congestion and its history, `/connection`, `/outbox`, `/guardian/stats`, `/brain/decisions`, forecast and risk. Signal control: read only (spike, see the plan). |
+| Proxy (Phase 3) | `twin/tools/ui_live/serve.py` forwards `/twin/`, `/guardian/` and `/brain/` with each key added on the server, read only apart from the operator controls. It is not nginx. |
 | City builder, `/cities/*` API, 500 pedestrians, population-sized crowds | On this branch (cherry-picked from our `feat/city-builder`). |
 | Pedestrian behaviour (own lanes, own speeds, trapped caller) | On this branch (cherry-picked from our `feat/pedestrian-behaviour`). The full Twin suite passes with both: 715 passed, 3 skipped, 3 expected failures. |
-| New UI | Prototype only. No React port yet. |
+| New UI | The HTML prototype, live (Phases 4 to 6 done in the HTML UI, not as React). Every widget is real, an estimate or removed: see `twin/docs/ui-widget-sources.md`, checked by `twin/tests/test_ui_widget_sources.py`. Not built: citizen roles and messages (Phase 7), a real build of a new city (6.2). |
 
 ## Known open issues
 
+- **The Brain does not execute.**
+  CIVIS decides and marks its responses `candidate_only`, but never calls the Guardian's `POST /v1/actuator-calls`.
+  `twin/tools/integration/civis_relay.py` does it for now, only for responses CIVIS chose.
+  Needs the Brain team: call that route, then remove the relay.
+- **Barrier closed for a pedestrian hit.**
+  CIVIS asks for `set_barrier_state` on incidents the Twin does not count as an accident, and the Twin refuses (`no_open_accident_at_incident`).
+- **Scenarios on the Tunis package.**
+  T1 (pedestrian hit) starts no incident within its timeout, T2 (car crash) was not seen by the Brain in one run, T3 starts 11 fires instead of one.
+  Reproduce: open Tunis from the globe, then `python3 check_e2e.py t1` in `twin/tools/integration`.
+- **The Guardian does not know a real city's sensors.**
+  Its configuration lists the two-block city's sensors, so after loading the Tunis package it judges the Twin's other sensors `unknown_sensor` and goes RED.
+  Needs the Guardian team: register sensors from the Twin's topology, or accept a configured list per city.
 - **Guardian anomaly floor.**
   The Guardian's pipeline ignores `ANOMALY_MIN_SCORE` outside the Brain profile, so during warm-up it marks many readings "suspicious".
   We keep a patch for a local copy in `twin/tools/integration/guardian-native-anomaly-floor.patch`.
@@ -57,14 +71,17 @@ Fill in and keep current.
 Phases 1 and 2 do not touch the viewer, so one person can do them while the other starts phases 3 and 4.
 Agree who owns which branch before starting, so two people never edit the same files.
 
-## Decisions still open
+## Decisions
 
 Mark each with the date and who decided.
 
 1. Profile analysis: offline batch per city with synthetic fallback (proposed).
 2. Seeded messages from a pool, live generation only in free play (proposed).
-3. Forecast and risk as rule-based estimates (proposed).
-4. Whether the Brain has an operator approval mode to show.
+3. Forecast and risk as rule-based estimates (taken, built in Phase 1).
+4. The Brain has no operator approval mode, so "Waiting for the operator" is removed (2026-12-11, found in the code).
+5. The UI is the HTML prototype served live, not a React port into `twin/src/viewer` (2026-12-11, decided by Seif).
+   This replaces the plan's decision that the prototype is a design reference only.
+   Phases 3 to 6 were done in the HTML UI: `serve.py` instead of nginx, `live*.js` instead of components.
 
 ## How to stay aligned
 

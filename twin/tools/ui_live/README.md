@@ -1,35 +1,47 @@
 # The HTML Twin UI, live
 
-`serve.py` serves the HTML Twin UI (`twin/docs/ui-reference/`) wired to a running Twin.
-Through the Twin, the page also shows the Guardian and the City Brain.
+`serve.py` serves the HTML Twin UI (`twin/docs/ui-reference/`) wired to the running triplet: the Twin, the Guardian and the City Brain.
 
 ```
-TWIN_URL=http://127.0.0.1:8011 TWIN_OPERATOR_KEY=<the Twin's operator key> python serve.py --port 8090
+TWIN_URL=http://127.0.0.1:8011 TWIN_OPERATOR_KEY=<key> \
+GUARDIAN_URL=http://127.0.0.1:8013 OPS_API_KEY=<key> \
+BRAIN_URL=http://127.0.0.1:8012 BRAIN_SCENARIO_KEY=<key> \
+  python serve.py --port 8090
 ```
 
+The Guardian and the Brain are optional: without their URL their widgets say the layer is not answering.
 Open http://127.0.0.1:8090/.
 Add `#Monitoring/traffic/District/morning/real` to the address to open the real map of Tunis straight away.
 
 ## How it works
 
-- The page calls `/twin/<path>`, and `serve.py` forwards the call to the Twin with the operator key added on the server.
-  The key never reaches the browser.
-- Any GET is forwarded.
-  POST is forwarded for two routes only: starting a Test Book scenario (`/scenarios/<id>/run`) and the live control (`/live/control`).
-- `live.js` in the page fills the page's state from the Twin every two seconds.
-  When the page is opened any other way (from disk, or a plain static server), `live.js` does nothing and the page keeps its sample data.
+- The browser talks only to `serve.py`, which adds each layer's key on the server. No key reaches the browser.
+
+| Prefix | Forwards to | GET | POST |
+|---|---|---|---|
+| `/twin/` | the Twin, with its operator key | any path | scenario runs, the live control, the city picker (`/cities/search`, `/cities/builds`, `/cities/<slug>/load`) |
+| `/guardian/` | the Guardian's operator API, with `OPS_API_KEY` | `/api/sensors`, `/api/threat`, `/api/audit`, `/health` | `/api/sensors/<id>/actions` with `clear_quarantine` only (the operator release) |
+| `/brain/` | the City Brain, with its bearer key | `/phase2/status` | none |
+
+- The page's files, one job each:
+  - `live.js`: the core. Fills the page's state from the Twin every two seconds, and runs the sources the other modules ask for.
+  - `live-views.js`: Traffic, Sensors, Emergency, Environment, Guardian and the bottom chart.
+  - `live-brain.js`: the Brain tab.
+  - `live-citizens.js`: the Citizens tab.
+  - `live-cities.js`: the globe's city list, seeds and loading a city into the Twin.
+- Opened any other way (from disk, or a plain static server) none of them runs, and the page keeps its sample data.
 
 ## What is live, and what is not
 
-| Live | Not live |
-|---|---|
-| Sensors, their values and their Guardian verdicts | The 3D cars and crowd: the page draws them |
-| Quarantine | Citizens and profiles: prepared offline |
-| Congestion, its history, cars on the road and their speed | Incident activity, last 24 h: sample, and labelled so |
-| Verdict counts | Positions: incidents are placed by zone, because the drawing is not the Twin's geometry |
-| The links between the layers and the messages on them | The Brain's round trip: the Twin cannot measure it |
-| Units, incidents, alerts and the action log | |
-| The city clock, and the T1 to T4 buttons in the live bar | |
+Every widget is real, a labelled estimate, or removed: `twin/docs/ui-widget-sources.md` lists each one with the file that draws it, and `twin/tests/test_ui_widget_sources.py` checks the list against the code.
+
+Not live, and said so on the page:
+
+- The 3D cars and crowd, and the camera pictures: the page draws them.
+- Incidents are placed by zone on the drawing, which is not the Twin's geometry.
+- Citizen roles and messages (plan phase 7) and a real build of a new city (plan 6.2): not built, so they show nothing or a labelled replay.
+- The Brain's round trip: the Twin cannot measure it.
 
 The console's own actions (dispatch, pumps, barrier, quarantine) are off in live mode.
 In the triplet, actions come from the City Brain through the Guardian.
+The one operator control is releasing a contained sensor, on the Guardian tab.

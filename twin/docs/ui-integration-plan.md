@@ -9,6 +9,7 @@ Status per phase is kept in `docs/HANDOFF.md`.
 
 - The new UI is ported into the React viewer (`twin/src/viewer`) as components.
   The prototype in `twin/docs/ui-reference/` is a design reference only.
+  Changed on 2026-12-11 by Seif: the HTML prototype itself is the UI, served live by `twin/tools/ui_live/serve.py`, with `live*.js` wired to the Twin (see `docs/HANDOFF.md`, decision 5).
 - Unity is out of scope.
 - Every widget shows one of three things: real data, a clearly labelled estimate, or nothing.
   No invented numbers.
