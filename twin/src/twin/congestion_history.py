@@ -13,7 +13,7 @@ import logging
 import os
 from collections import deque
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from twin.contract import now_iso
 
@@ -25,9 +25,12 @@ FILE_NAME = "congestion-history.json"
 
 
 class CongestionHistory:
-    def __init__(self, folder: str = "", capacity: int = CAPACITY) -> None:
+    def __init__(self, folder: str = "", capacity: int = CAPACITY, hour_of: Callable[[float], int] | None = None,
+                 on_point: Callable[[dict[str, Any]], None] | None = None) -> None:
+        """`hour_of(sim_time_s)`: the city clock's hour then (each point carries it). `on_point(point)`: told of each new point."""
         self.path = Path(folder) / FILE_NAME if folder else None
         self.capacity = capacity
+        self.hour_of, self.on_point = hour_of, on_point
         self.run: tuple[str, int] | None = None     # (Twin instance, run id) the points belong to
         self.points: deque[dict[str, Any]] = deque(maxlen=capacity)
         self._minute: int | None = None             # the simulated minute being averaged
@@ -64,9 +67,13 @@ class CongestionHistory:
     def _close(self) -> None:
         if not self._count:
             return
-        self.points.append({"minute": self._minute, "sim_time_s": self._minute * INTERVAL_S,
-                            "congestion_score": round(self._sum / self._count, 3), "ts": now_iso()})
+        sim_time_s = self._minute * INTERVAL_S
+        point = {"minute": self._minute, "sim_time_s": sim_time_s, "congestion_score": round(self._sum / self._count, 3),
+                 "ts": now_iso(), "city_hour": self.hour_of(sim_time_s) if self.hour_of else None}
+        self.points.append(point)
         self._save()
+        if self.on_point:
+            self.on_point(point)
 
     def _save(self) -> None:
         if self.path is None:

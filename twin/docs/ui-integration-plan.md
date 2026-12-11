@@ -67,6 +67,9 @@ Run the whole `cd twin && uv run pytest` before every commit.
    Risk by place is a weighted score of incidents, flood depth, congestion and sensor distrust.
    The weights are shown in the UI.
    Both carry a flag so the UI labels them "Estimate (rule-based)".
+   Built as `GET /estimates/forecast` and `GET /estimates/risk` (`twin/src/twin/estimates.py` documents the rules).
+   The city clock runs 60 times faster than the simulation, so each history point is one city hour, and the forecast's horizons (1, 3, 6) are city hours.
+   The hour-of-day profile is learned per city over all its runs and saved in `LOG_DIR`; until an hour has been seen, the forecast for it is the trend alone.
 8. **Signal control spike.**
    Find out how the engine stores signal phases.
    If an override is possible, add a `set_signal_state` actuator with an emergency override, an automatic return to normal and an audit entry.

@@ -9,7 +9,7 @@ Viewer    : GET /live/status, GET /live/map, GET /live/agents, GET /live/congest
 Operator  : POST /live/control, POST /scenarios/{id}/run, GET /scenarios, GET /scenarios/runs[/{n}],
             GET /timeline (ground truth included), GET /connection (the links to the partners),
             GET /outbox (what we sent the Guardian), GET /guardian/stats (its verdicts, counted),
-            GET /brain/decisions (the Brain's decisions, kept),
+            GET /brain/decisions (the Brain's decisions, kept), GET /estimates/forecast, GET /estimates/risk,
             POST /simulators/ignite_fire (set a building on fire)
             POST /simulators/flood_street (block a street's drain and bring a downpour over it)
 Cities    : POST /cities/search, POST /cities/builds, GET /cities/builds/{id}, GET /cities, POST /cities/{slug}/load
@@ -33,6 +33,8 @@ from twin.city_builds import CityBuilds
 from twin.city.two_blocks import TwoBlocksCity
 from twin.config import Settings
 from twin.congestion_history import CongestionHistory
+from twin.engine.decision.situation import clock_hour
+from twin.estimates import CongestionProfile, forecast, risk
 from twin.connection import ConnectionMetrics
 from twin.partners.brain_archive import CAPACITY as DECISIONS_KEPT, BrainArchive
 from twin.outbox import CAPACITY as OUTBOX_CAPACITY, Outbox
@@ -71,12 +73,19 @@ def _build_city(request, progress) -> str:
     return build_and_save(request, progress)
 
 
+def _city_name(city) -> str:
+    return getattr(getattr(city, "world", None), "name", None) or "unknown"
+
+
 def create_app(settings: Settings | None = None, city: CitySource | None = None, builds: CityBuilds | None = None,
                resolve=None) -> FastAPI:
     settings = settings or Settings.from_env()
     city = city or make_city(settings)
     events = EventLog("twin", settings.log_dir)
-    live = LiveRunner(city, events, settings.live_speed, history=CongestionHistory(settings.log_dir)) if settings.live else None
+    profile = CongestionProfile(settings.log_dir)   # each city's usual congestion per hour of its clock (estimates.py)
+    history = CongestionHistory(settings.log_dir, hour_of=clock_hour,
+                                on_point=lambda p: profile.add(_city_name(city), p["city_hour"], p["congestion_score"]))
+    live = LiveRunner(city, events, settings.live_speed, history=history) if settings.live else None
     devices = DeviceRegistry()
     links = IncidentLinks(city)
     connection = ConnectionMetrics()
@@ -334,6 +343,20 @@ def create_app(settings: Settings | None = None, city: CitySource | None = None,
         if brain_archive is None:
             raise HTTPException(404, "no City Brain configured (BRAIN_URL)")
         return brain_archive.page(limit, since, kind)
+
+    @app.get("/estimates/forecast")
+    def estimates_forecast(x_operator_key: str | None = Header(default=None)):
+        """The city's congestion 1, 3 and 6 city hours on, with a band: a rule-based estimate, labelled so (estimates.py)."""
+        require_operator(x_operator_key)
+        return forecast(list(_need_live().history.points), profile, _city_name(city))
+
+    @app.get("/estimates/risk")
+    def estimates_risk(x_operator_key: str | None = Header(default=None)):
+        """Risk by zone, a weighted score with its weights and parts: a rule-based estimate, labelled so (estimates.py)."""
+        require_operator(x_operator_key)
+        if not hasattr(city, "risk_inputs"):
+            raise HTTPException(404, "this city source has no risk inputs")
+        return risk(city.risk_inputs(verdict_stats.trust_by_zone()))
 
     @app.get("/timeline")
     async def timeline(since: str = "", limit: int = 500, routine: bool = False, x_operator_key: str | None = Header(default=None)):
