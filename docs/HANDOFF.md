@@ -22,7 +22,7 @@ Fill in and keep current.
 | Item | State |
 |---|---|
 | Layers integrated on the two-block map | Twin, Guardian (NexaGuard, HTTP only) and Brain (CIVIS) run together. `check_e2e.py t1` to `t4` pass 9 of 9 hops (2026-12-11). The Brain does not call the Guardian's approval route itself: `civis_relay.py` carries its chosen responses there (see Known open issues). |
-| Scenarios T1 to T4 on the stack | Pass end to end on the two-block map. In the Tunis package T3 and T4 pass, T1 starts no incident and T2 fails the Brain hops (see Known open issues). |
+| Scenarios T1 to T4 on the stack | Pass end to end on the two-block map. In the Tunis package T3 and T4 pass, T1 now starts its incident (Twin side; full 9 hops still to run), and T2 has no junction to run on (see Known open issues). |
 | Seeded scenarios | Done (Phase 2): seeds 7, 4, 7, 3 pinned, determinism tested, seed on `/live/status`. |
 | Twin back end (Phase 1) | Done: congestion and its history, `/connection`, `/outbox`, `/guardian/stats`, `/brain/decisions`, forecast and risk. Signal control: read only (spike, see the plan). |
 | Citizen profiles (Phase 7) | Done for Tunis: `twin/tools/profiles/build_profiles.py` writes `profiles.json` into the city package (counts and AI-written sample messages only), the Twin serves `GET /cities/<slug>/profile` with a labelled synthetic fallback, the Citizens tab shows it. Live message generation (7.4, free play) is not built: every run uses the pool. The risk values are shown, not used by the simulation. |
@@ -52,8 +52,10 @@ Fill in and keep current.
 - **Scenarios on the Tunis package (Twin).**
   With the pattern above, T3 and T4 pass 9 of 9 there.
   T2 (car crash) cannot run: the Twin logs `no signalised junction where a left turn crosses a straight-on lane, with parking on every street`, the 0.45 km2 window has none.
-  T1 (pedestrian hit) runs but misses: the pedestrian is released `HIT_PED_LEAD_S` = 6.4 s before the car arrives, a value tuned for the two-block crosswalk; on Tunis's shorter one the pedestrian is across at 47.9 s and the car passes at 48.7 s (closest approach 2.9 m).
-  Fixes: compute the lead from the crosswalk geometry (must keep the two-block timing exactly), and build a larger Tunis window that has a car-crash junction.
+  T1 (pedestrian hit) was missing for a timing reason and is fixed (2026-12-11): the pedestrian was released 6.4 s before the car arrives, a value tuned for the two-block crosswalk (20 m); on Tunis's 8.7 m one it was across before the car (closest approach 2.9 m).
+  `ped_release_lead_s()` in `twin/src/twin/world/scenarios.py` now shortens the lead for a narrower crosswalk (fitted on that one crosswalk) and keeps 6.4 s exactly from 20 m up, so the two-block run is unchanged (pinned test passes).
+  On Tunis the incident now happens at 48.8 s on seeds 1, 2 and 7. Fitted on one real crosswalk only, so another city may need a look.
+  Still open: T2 needs a junction the 0.45 km2 window lacks, so it needs a larger Tunis window (network build, about 5 minutes).
 - **Checked against the Guardian of `e219ab8` (2026-12-11, thegreenXD).**
   After pulling it: T1 to T4 pass 9 of 9, G1 to G7 pass on a freshly restarted stack, its own 84 tests pass, and the UI's Guardian routes still work.
   G1 and G5 fail when run after other scenarios without a restart (they need the Twin's dry, fresh state), so restart before the attacks.
