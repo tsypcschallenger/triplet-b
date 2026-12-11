@@ -1,0 +1,12 @@
+--- a/guardian/src/main.py	2026-12-11 08:52:54.199371649 +0100
++++ b/guardian/src/main.py	2026-12-11 08:52:54.212029700 +0100
+@@ -62,7 +62,8 @@
+         quarantine_threshold=settings.quarantine_threshold,
+         count_unauthenticated=settings.quarantine_count_unauthenticated, timeline=timeline,
+         replay=ReplayGuard(settings.replay_cache_size, settings.replay_window_s),
+-        anomaly=EwmaAnomalyDetector(stuck_window_s=settings.stuck_window_s))
++        anomaly=EwmaAnomalyDetector(stuck_window_s=settings.stuck_window_s),
++        anomaly_min_score=settings.anomaly_min_score)   # was left out: only the Brain profile applied ANOMALY_MIN_SCORE
+     tools = GuardianTools(store, signer, qm, pipeline)
+     jwtv = JwtVerifier(settings.jwt_keys, settings.jwt_audience, settings.jwt_max_ttl_s)
+     st = AppState(settings, store, publisher, signer, timeline, qm, pipeline, tools, jwtv)
