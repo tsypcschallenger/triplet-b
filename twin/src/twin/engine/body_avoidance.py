@@ -82,11 +82,17 @@ class BodyAvoidance:
         """Where the people near the car stand, except those on a crosswalk (drivers yield to them by
         the crosswalk rules, which also know who may step out)."""
         out = []
+        reach = look + NEAR_EXTRA_M
+        cx, cy = car.x, car.y
         for ped in self.pedestrians.values():
-            if ped.status in ("carried", "loaded") or self._on_crosswalk(ped):
+            # the cheap tests first: most people are far from the car, and the crosswalk lookup is the dear one
+            dx = ped.x - cx
+            dy = ped.y - cy
+            if dx > reach or dx < -reach or dy > reach or dy < -reach:
                 continue
-            if math.hypot(ped.x - car.x, ped.y - car.y) <= look + NEAR_EXTRA_M:
-                out.append((ped.x, ped.y))
+            if math.hypot(dx, dy) > reach or ped.status in ("carried", "loaded") or self._on_crosswalk(ped):
+                continue
+            out.append((ped.x, ped.y))
         return out
 
     def _first_contact(self, car, look: float, bodies, people) -> float | None:

@@ -309,3 +309,20 @@ Causes found by classifying every accident: cars cutting the sidewalk corner of 
 The two-block map is unchanged frame for frame (the staged scenarios, and 120 s of five longer runs with 5 to 46 cars).
 `tools/check_rules.py` now stops a junction box where the corner of a square of the two streets' widths would end: streets that meet at a shallow angle overlapped along a sliver 16 m long, so cars waiting at their stop line counted as standing in the junction (R5: 28566 ticks over 8 runs, 3025 after; the rest are cars queued behind a wreck).
 R6 (not crashes, 36 and 54 ticks over 8 runs): a car pulling out of a parking bay brushes the car parked behind it by 0.1 m. Not fixed.
+
+## Hundreds of pedestrians (2026-12-11)
+
+Profiling 400 pedestrians and 100 cars on 1 km2 of Tunis (a run of 60 ticks after 30 s of walking) found three places where every agent was compared with every other:
+cars looking for people near their body (`body_avoidance._people_ahead`, which also asked each person whether they stand on a crosswalk), the neighbours of each pedestrian (`_tick_pedestrians`), and the hard separation of bodies (`ped_separation.separate`).
+The neighbour search and the separation now use a grid made at the start of the step (`ped_neighbours.py`, `ped_separation.py`); the car's search tests distance first.
+Each gives exactly the result of the full scan: the grid is trusted only while nobody has moved further than its margin, and a step that would move one further finishes with the full scan (tests compare them on random crowds, pair for pair).
+
+| Tunis, 1 km2, ms per tick (100 ms is real time) | Before | After |
+|---|---|---|
+| 100 cars, 400 pedestrians | 123 | 65 |
+| 200 to 300 cars, 400 pedestrians | 182 (300 cars) | 83 (200 cars) |
+| 100 cars, 800 pedestrians | not measured | 115 |
+
+The two-block map is unchanged frame for frame in all five scenarios, `tools/check_rules` passes and `tools/liveness` equals its baselines.
+`world/crowd.py` therefore lets a real city take up to 400 pedestrians.
+The cost of the 100 cars is still mostly the rolled-out body check of `body_avoidance.py`, which is not changed here.
