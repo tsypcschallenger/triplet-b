@@ -34,6 +34,7 @@ from twin.engine.flood import RainProfile
 from twin.engine.pedestrian import Pedestrian
 from twin.engine.social_force import SocialForceState
 from twin.world import anchors
+from twin.world.crowd import crowd_for, limits
 from twin.world.map import two_blocks_world
 from twin.world.scenario import DT, build_simulation, step
 from twin.world.spec import WorldSpec
@@ -58,6 +59,9 @@ class Scenario:
         step(self.sim, self.decider)
 
 
+# what any world can take at most, checked when a request arrives; the world's own limit (world/crowd.py) is checked when it is run
+ABSOLUTE_MAX_CARS = 1000
+ABSOLUTE_MAX_PEDESTRIANS = 2000
 MAX_CARS = 47  # the map has 56 parking spots, 3 of them station bays; with every spot taken no car finds a free one and none drives
 MAX_PEDESTRIANS = 100
 RUNNER_SHARE = 0.1
@@ -74,10 +78,10 @@ class CityParams:
     flood_risk: float = 0.0     # per street: the chance its drain blocks and a downpour floods it, once
 
     def __post_init__(self) -> None:
-        if not 0 <= self.cars <= MAX_CARS:
-            raise ValueError(f"cars must be between 0 and {MAX_CARS}, got {self.cars}")
-        if not 0 <= self.pedestrians <= MAX_PEDESTRIANS:
-            raise ValueError(f"pedestrians must be between 0 and {MAX_PEDESTRIANS}, got {self.pedestrians}")
+        if not 0 <= self.cars <= ABSOLUTE_MAX_CARS:
+            raise ValueError(f"cars must be between 0 and {ABSOLUTE_MAX_CARS}, got {self.cars}")
+        if not 0 <= self.pedestrians <= ABSOLUTE_MAX_PEDESTRIANS:
+            raise ValueError(f"pedestrians must be between 0 and {ABSOLUTE_MAX_PEDESTRIANS}, got {self.pedestrians}")
         for name in ("car_crash_risk", "ped_hit_risk", "fire_risk", "flood_risk"):
             if not 0.0 <= getattr(self, name) <= 1.0:
                 raise ValueError(f"{name} must be between 0 and 1, got {getattr(self, name)}")
@@ -90,8 +94,24 @@ class CityParams:
         return asdict(self)
 
 
+def default_params(world: WorldSpec | None) -> CityParams:
+    """The city's default settings: the fixed ones, or for a real city its crowd (world/crowd.py)."""
+    crowd = crowd_for(world) if world is not None else None
+    return CityParams() if crowd is None else CityParams(cars=crowd.cars, pedestrians=crowd.pedestrians)
+
+
+def check_crowd(params: CityParams, world: WorldSpec | None) -> None:
+    """Raises ValueError when the world cannot take this many cars or pedestrians."""
+    max_cars, max_pedestrians = limits(world) if world is not None else (MAX_CARS, MAX_PEDESTRIANS)
+    if params.cars > max_cars:
+        raise ValueError(f"cars must be between 0 and {max_cars} in this city, got {params.cars}")
+    if params.pedestrians > max_pedestrians:
+        raise ValueError(f"pedestrians must be between 0 and {max_pedestrians} in this city, got {params.pedestrians}")
+
+
 def _city(seed: int = 7, params: CityParams | None = None, world: WorldSpec | None = None) -> Scenario:
-    params = params or CityParams()
+    params = params or default_params(world)
+    check_crowd(params, world)
     return Scenario("city", build_simulation(world=world,
         cars=params.cars, pedestrians=params.pedestrians, runners=round(params.pedestrians * RUNNER_SHARE), seed=seed,
         car_crash_risk=params.car_crash_risk, ped_hit_risk=params.ped_hit_risk, fire_risk=params.fire_risk,
