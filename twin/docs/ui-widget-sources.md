@@ -58,7 +58,7 @@ Sources were checked against the Twin's endpoints and actuators, not every field
 
 | Widget | Source | State | Plan |
 |---|---|---|---|
-| Recent decisions, decisions by status | Brain `/events`, `/phase2/status`, decision archive | real, deeper history after build | 1.6 |
+| Recent decisions, decisions by status | Brain `/phase2/status`, Twin `/brain/decisions` (archive) | real | 1.6 |
 | Results of the Brain's calls, calls the Twin received | Twin actuator log | real | 5.5 |
 | Waiting for the operator | Brain approval mode, if it exists | build or removed | 5.5 |
 | What the Brain may call | `GET /actuators` | real | 5.5 |

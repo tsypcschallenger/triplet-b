@@ -9,6 +9,7 @@ Viewer    : GET /live/status, GET /live/map, GET /live/agents, GET /live/congest
 Operator  : POST /live/control, POST /scenarios/{id}/run, GET /scenarios, GET /scenarios/runs[/{n}],
             GET /timeline (ground truth included), GET /connection (the links to the partners),
             GET /outbox (what we sent the Guardian), GET /guardian/stats (its verdicts, counted),
+            GET /brain/decisions (the Brain's decisions, kept),
             POST /simulators/ignite_fire (set a building on fire)
             POST /simulators/flood_street (block a street's drain and bring a downpour over it)
 Cities    : POST /cities/search, POST /cities/builds, GET /cities/builds/{id}, GET /cities, POST /cities/{slug}/load
@@ -33,6 +34,7 @@ from twin.city.two_blocks import TwoBlocksCity
 from twin.config import Settings
 from twin.congestion_history import CongestionHistory
 from twin.connection import ConnectionMetrics
+from twin.partners.brain_archive import CAPACITY as DECISIONS_KEPT, BrainArchive
 from twin.outbox import CAPACITY as OUTBOX_CAPACITY, Outbox
 from twin.verdict_stats import KEEP_S as VERDICTS_KEPT_S, VerdictStats
 from twin.contract import CONTRACT_VERSION, ActuatorCall
@@ -90,6 +92,7 @@ def create_app(settings: Settings | None = None, city: CitySource | None = None,
     emitter = Emitter(settings, city, events, step_city=live is None, devices=devices, log=reading_log, guardian=guardian_push, produced=connection.produced,
                       view=links.partner_view, timeline=brain_timeline)
     partners = {"guardian": settings.guardian_url, "city_brain": settings.brain_url}
+    brain_archive = BrainArchive(settings.brain_url) if settings.brain_url else None   # the Brain's decisions, kept past its own cap
     # the real Guardian streams its events (WS /v1/ws/timeline) instead of answering GET /events: keep what it says
     guardian_timeline = GuardianTimeline(ws_url(settings.guardian_url), settings.guardian_push_api_key) if settings.guardian_url else None
     feeds = {"guardian": guardian_timeline} if guardian_timeline is not None else {}
@@ -127,6 +130,8 @@ def create_app(settings: Settings | None = None, city: CitySource | None = None,
             tasks.append(asyncio.create_task(guardian_timeline.run(), name="guardian timeline"))
         if live is not None:
             tasks.append(asyncio.create_task(live.run(), name="live clock"))
+        if brain_archive is not None:
+            tasks.append(asyncio.create_task(brain_archive.run(), name="brain decision archive"))
         for task in tasks:
             task.add_done_callback(report_if_crashed)
         events.emit("startup", f"twin up (scenario={settings.scenario}, interval={settings.emit_interval_s}s)")
@@ -141,7 +146,7 @@ def create_app(settings: Settings | None = None, city: CitySource | None = None,
     app = FastAPI(title="Twin Layer", version="0.1.0", lifespan=lifespan)
     app.state.emitter, app.state.events, app.state.city, app.state.live, app.state.runs = emitter, events, city, live, runs
     app.state.actuation, app.state.links, app.state.reading_log = actuation, links, reading_log
-    app.state.connection = connection
+    app.state.connection, app.state.brain_archive = connection, brain_archive
     app.state.mcp_server = mcp_server
 
     @app.get("/health")
@@ -320,6 +325,15 @@ def create_app(settings: Settings | None = None, city: CitySource | None = None,
         (verdict_stats.py). `since` and `covers_window` say what was really recorded."""
         require_operator(x_operator_key)
         return verdict_stats.summary(window)
+
+    @app.get("/brain/decisions")
+    def brain_decisions(limit: int = Query(200, ge=0, le=DECISIONS_KEPT), since: str = "", kind: str | None = None,
+                        x_operator_key: str | None = Header(default=None)):
+        """The City Brain's decisions as the Twin kept them, oldest first (partners/brain_archive.py)."""
+        require_operator(x_operator_key)
+        if brain_archive is None:
+            raise HTTPException(404, "no City Brain configured (BRAIN_URL)")
+        return brain_archive.page(limit, since, kind)
 
     @app.get("/timeline")
     async def timeline(since: str = "", limit: int = 500, routine: bool = False, x_operator_key: str | None = Header(default=None)):

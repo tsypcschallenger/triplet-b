@@ -60,7 +60,8 @@ Run the whole `cd twin && uv run pytest` before every commit.
    `GET /guardian/stats?window=3600` returns verdicts grouped by sensor type for a window, so the browser does not download the whole timeline.
 6. **Brain decision archive.**
    Keep a bounded copy of the Brain's decision events as they arrive.
-   The Brain itself keeps only 5000 events.
+   The Brain itself keeps only its last 1000 events in memory (`brain/src/civis_brain/phase2.py`).
+   Served at `GET /brain/decisions`, polled from the Brain's `GET /events` every 5 s.
 7. **Forecast and risk as estimates.**
    Forecast is the recent trend of the congestion score blended with the same city's time-of-day profile, with an error band.
    Risk by place is a weighted score of incidents, flood depth, congestion and sensor distrust.
@@ -164,7 +165,7 @@ One concern per branch, each merged by rebase:
 ## Risks
 
 - Partner API drift: adapters and contract tests.
-- The Brain's 5000 event cap: the archive.
+- The Brain's 1000 event cap: the archive.
 - Map servers down: a timeout and an offline fallback.
 - Groq and YouTube quotas and keys: the batch is offline, live generation has a budget and a kill switch.
 - Signal control: the spike decides it, and read-only is the fallback.
