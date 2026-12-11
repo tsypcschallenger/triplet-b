@@ -49,7 +49,7 @@ Sources were checked against the Twin's endpoints and actuators, not every field
 
 | Widget | Source | State | Plan |
 |---|---|---|---|
-| Verdicts by sensor type, verdicts over a window | `/guardian/stats` | build | 1.5 |
+| Verdicts by sensor type, verdicts over a window | `/guardian/stats?window=` (by type, per minute, `since`) | real | 1.5 |
 | Per-sensor trust and reasons | Guardian API through the proxy | build | 3.3 |
 | Containment | `/quarantine`, Guardian quarantine and release | real | 5.4 |
 | What the Twin sends the Guardian | `/outbox` | real | 1.4 |
