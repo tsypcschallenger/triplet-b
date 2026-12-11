@@ -41,7 +41,7 @@ Fill in and keep current.
 - **Cars on a real map are capped by parking bays.**
   The current window supports about 112 cars.
   More needs a larger window or through traffic from the map edge.
-- **The Brain keeps only 5000 events.**
+- **The Brain keeps only its last 1000 events in memory.**
   Plan 1.6 adds an archive.
 
 ## Order of work
