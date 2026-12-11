@@ -84,7 +84,10 @@ def brain_progress(status: dict, before: int, seen: dict) -> None:
     for d in status.get("incidents") or []:
         seen.setdefault("incidents", set()).add(d.get("incident_id"))
         for r in d.get("responses") or []:
-            if r.get("action") == "dispatch_unit" and r.get("status") == "candidate_only":
+            # chosen, or chosen and already carried out: once the Brain has sent a response and the Twin's feedback shows it, the Brain
+            # lists it as deferred with RESPONSE_ALREADY_OBSERVED, which a poll a moment late would otherwise miss
+            if r.get("action") == "dispatch_unit" and (r.get("status") == "candidate_only"
+                                                       or "RESPONSE_ALREADY_OBSERVED" in (r.get("reason_codes") or [])):
                 seen.setdefault("chosen", set()).add(f"{d.get('incident_id')} {(r.get('params') or {}).get('unit_type')}")
         a = d.get("assessment") or {}
         if a.get("twin_reported_phase") or a.get("lifecycle") not in (None, "reports_under_assessment"):
