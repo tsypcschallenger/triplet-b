@@ -13,7 +13,8 @@ flowchart LR
     Twin -- sensor stream --> Guardian
     Twin -- sensor stream --> Brain
     Guardian -- trust verdict --> Brain
-    Brain -- actuator command --> Twin
+    Brain -- chosen response --> Guardian
+    Guardian -- audited command --> Twin
     Guardian -- containment --> Twin
 ```
 
