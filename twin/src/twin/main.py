@@ -115,6 +115,7 @@ def create_app(settings: Settings | None = None, city: CitySource | None = None,
         actuation.new_run()
         devices.clear_all()
         links.clear()
+        emitter.cadence.reset_calls()
 
     runs = ScenarioRunner(live, events, partners, settings.log_dir, new_run, feeds) if live is not None else None
     builds = builds or CityBuilds(_build_city)

@@ -47,6 +47,10 @@ class ReadingCadence:
     def next_tick(self) -> None:
         self._tick += 1
 
+    def reset_calls(self) -> None:
+        """A new run: incident ids start again at inc-0001, so the last run's calls are not repeats of this one's."""
+        self._calls.clear()
+
     def _call_due(self, spec: dict[str, Any]) -> bool:
         self._calls = [c for c in self._calls if (self._tick - c[0]) * self.tick_s < CALL_WINDOW_S]
         incident, zone = spec["value"].get("incident_id"), spec["zone_id"]
