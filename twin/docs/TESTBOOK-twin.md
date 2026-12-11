@@ -13,6 +13,24 @@ A button in the viewer and the commands below do the same thing, and the run end
 | Brain to Guardian | T1, T2, T3, T4, through `trust_ref` only |
 | All three, when something goes wrong | Not yet: scenarios to be added |
 
+## Seeds
+
+Each scenario has a pinned seed in `testbook.py`, so a trigger without a seed always gives the same run.
+A seed in the trigger (`--seed N`, or `{"seed": N}` in the body of `POST /scenarios/{id}/run`) overrides it.
+The seed of the current run is in `GET /live/status`, in the run's record and in the first lines of its log.
+
+| Scenario | Pinned seed |
+|---|---|
+| T1 | 7 |
+| T2 | 4 |
+| T3 | 7 |
+| T4 | 3 |
+
+The engine gives the same events at the same simulated times for the same seed.
+On the whole stack, this holds up to the first partner action: after it, times also depend on how fast the Guardian and the City Brain answer.
+`twin/tests/test_seeded_scenarios.py` proves it and pins the key events of each scenario.
+`twin/tools/integration/check_scenarios.py` runs each scenario with its pinned seed.
+
 ## T1: Pedestrian hit on a crosswalk
 
 | Field | Content |
