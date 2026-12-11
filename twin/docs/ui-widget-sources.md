@@ -82,7 +82,8 @@ Sources were checked against the Twin's endpoints and actuators, not every field
 | Roles | `/cities/<slug>/profile`: an assumed age mix applied to the city's residents, labelled as assumed | estimate | 7 | `live-citizens.js: Roles` |
 | What residents say about traffic | the profile's counts, with its source and build date; no comment text or names | real | 7 | `live-citizens.js: What residents say about traffic` |
 | Risk estimate from the profile | `risk` of the profile: assumed ranges, lower end of a 95% interval, shown only | estimate | 7 | `live-citizens.js: Risk estimate from the profile` |
-| Sample messages | the profile's AI-written examples, labelled "AI-generated"; live generation is not built, so free play shows the same pool | real | 7 | `live-citizens.js: Sample messages` |
+| Sample messages | the profile's AI-written examples, labelled "AI-generated"; the pool is what seeded and test runs use | real | 7 | `live-citizens.js: Sample messages` |
+| Live messages | free play only: AI-written from the profile's counts by the Twin's worker (`GET /cities/<slug>/messages/live`), labelled; absent when the worker is off, spent, killed or failing | real | 7 | `live-citizens.js: Live messages` |
 
 ## Connection
 

@@ -176,6 +176,16 @@ It reads the comments of those videos, labels them with Groq, and writes `profil
 The file holds counts and a few AI-written messages only: no comment text, no names.
 Restart the stack afterwards so the Twin reads it.
 
+#### Live messages in free play (off by default)
+
+Seeded and test runs use the pool of messages in the profile. In free play the Twin can also write fresh ones with Groq, on its side only (the browser never sees a key):
+
+```
+TWIN_LIVE_MESSAGES=1  GROQ_API_KEY=<key>  uv run uvicorn ...        # also TWIN_LIVE_MESSAGES_PER_MIN (default 4), TWIN_LIVE_MESSAGES_DAILY (default 50)
+```
+
+It is rate limited, cached for two minutes per city, capped per day, and sees only the profile's counts. `POST /live-messages/kill` (operator key) stops it at once, `/live-messages/revive` lifts that, `GET /live-messages/status` shows the budget used. The Citizens tab labels these "AI-generated"; when the worker is off, spent, killed or failing, it shows nothing.
+
 ## 5. Run a scenario
 
 Each Test Book scenario starts with one trigger and leaves one log in `logs/`, ending in `# result: PASS` or `FAIL`.

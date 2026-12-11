@@ -14,7 +14,9 @@
     const pkg = ((j || {}).cities || []).find(c => c.name && c.name === (L.status || {}).world && c.slug !== "two-blocks");
     const slug = pkg ? pkg.slug : null;
     if (slug === profileSlug) return;
-    profileSlug = slug; L.data.profile = null; L.down.profile = false; L.dirty = true;
+    profileSlug = slug; L.data.profile = null; L.data.liveMsgs = []; L.down.profile = false; L.dirty = true;
+    /* Free play: AI-written messages from the Twin's worker (rate limited, cached, budgeted, with a kill switch). Empty when it is off or fails: then nothing is shown. */
+    if (slug) getAbs(`/twin/cities/${encodeURIComponent(slug)}/messages/live`).then(m => { if (profileSlug === slug) { L.data.liveMsgs = (m && m.messages) || []; L.dirty = true; } }).catch(() => {});
     if (slug) getAbs(`/twin/cities/${encodeURIComponent(slug)}/profile`).then(p => { if (profileSlug === slug) { L.data.profile = p; L.dirty = true; } })
       .catch(() => { if (profileSlug === slug) { L.down.profile = true; L.dirty = true; } });
   }, ["citizens"]);
@@ -38,7 +40,9 @@
       + `<div class="mut" style="font-size:10.5px;margin-top:6px">Estimate (assumed ranges ${rk.ranges.car_crash_risk.join("–")} and ${rk.ranges.ped_hit_risk.join("–")}). ${rk.nudge_applied ? `Set from ${rk.stance_comments} comments that take a side, using the lower end of a 95% interval.` : "Too few comments take a side, so the lowest value is used."} Shown only: the simulation does not use it yet.</div>`);
     const msgs = (p.messages || []).length ? Card("Sample messages", `<div class="mut" style="font-size:10.5px;margin-bottom:6px">AI-generated examples, not real posts.</div>`
       + p.messages.map(m => `<div class="unit" style="grid-template-columns:18px 1fr"><span>${ic("ai", 14)}</span><div style="font-size:12px">${esc(m.text)}</div></div>`).join("")) : "";
-    return [roles, said, risk, msgs].filter(Boolean);
+    const live = (L.data.liveMsgs || []).length ? Card("Live messages", `<div class="mut" style="font-size:10.5px;margin-bottom:6px">AI-generated just now from the profile's counts, not real posts.</div>`
+      + L.data.liveMsgs.map(m => `<div class="unit" style="grid-template-columns:18px 1fr"><span>${ic("ai", 14)}</span><div style="font-size:12px">${esc(m.text)}</div></div>`).join("")) : "";
+    return [roles, said, risk, msgs, live].filter(Boolean);
   }
 
   const count = (xs, f) => xs.reduce((m, x) => { const k = f(x) || "unknown"; m[k] = (m[k] || 0) + 1; return m; }, {});

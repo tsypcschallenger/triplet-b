@@ -27,7 +27,7 @@ Add `#Monitoring/traffic/District/morning/real` to the address to open the real 
   - `live.js`: the core. Fills the page's state from the Twin every two seconds, and runs the sources the other modules ask for.
   - `live-views.js`: Traffic, Sensors, Emergency, Environment, Guardian and the bottom chart.
   - `live-brain.js`: the Brain tab.
-  - `live-citizens.js`: the Citizens tab, with the loaded city's profile (roles, what residents say, risk estimate, sample messages).
+  - `live-citizens.js`: the Citizens tab, with the loaded city's profile (roles, what residents say, risk estimate, sample messages, and live messages when the Twin's worker is on).
   - `live-cities.js`: the globe's city list, seeds and loading a city into the Twin.
 - Opened any other way (from disk, or a plain static server) none of them runs, and the page keeps its sample data.
 
