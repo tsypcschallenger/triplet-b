@@ -20,10 +20,13 @@ start_twin() {
 start_brain() {
   load
   # the Brain polls {url}/healthz and the Guardian answers /health: the query string absorbs the Brain's suffix
+  # CIVIS sends the responses it chose through the Guardian's audit (brain/src/civis_brain/guardian_dispatch.py): STACK_BRAIN_EXECUTE=0 turns it off
   (cd "$ROOT/src/brain" && PYTHONPATH="$PWD/src" CIVIS_GUARDIAN_HEALTH_URL="http://127.0.0.1:8013/health?from=brain" \
+   CIVIS_PHASE2_EXECUTE="${STACK_BRAIN_EXECUTE:-1}" CIVIS_GUARDIAN_URL=http://127.0.0.1:8013 CIVIS_GUARDIAN_API_KEY="${BRAIN_API_KEY:-}" \
    setsid nohup "$ROOT/venv-brain/bin/python" -m civis_brain --phase2 --env-file "$ROOT/.env.phase2" > "$ROOT/logs/brain.out" 2>&1 & echo $! > "$ROOT/run/brain.pid")
 }
 # The relay (civis_relay.py): the City Brain's chosen responses to the Guardian's audit, which forwards them to the Twin.
+# No longer needed: CIVIS does this itself now. Kept for a Brain started with STACK_BRAIN_EXECUTE=0.
 start_relay() {
   (cd "$ROOT" && setsid nohup python3 civis_relay.py > "$ROOT/logs/relay.out" 2>&1 & echo $! > "$ROOT/run/relay.pid")
 }
@@ -65,7 +68,8 @@ status() {
 wait_up() { for _ in $(seq 1 60); do curl -sf -m 2 -o /dev/null "http://127.0.0.1:$(port_of $1)/health" && return 0; sleep 1; done; echo "$1 did not come up; see logs/$1.out"; return 1; }
 
 cmd="${1:-status}"; which="${2:-all}"
-targets=$([ "$which" = all ] && echo "guardian twin brain relay" || echo "$which")
+# the relay is only for a Brain that does not send its responses itself (STACK_BRAIN_EXECUTE=0): STACK_RELAY=1 starts it too
+targets=$([ "$which" = all ] && echo "guardian twin brain${STACK_RELAY:+ relay}" || echo "$which")
 case "$cmd" in
   stop)    for t in relay brain twin guardian; do [ "$which" = all ] || [ "$which" = "$t" ] && stop_one "$t"; done ;;
   start)   for t in $targets; do "start_$t"; [ "$t" = relay ] || wait_up "$t"; done ;;
