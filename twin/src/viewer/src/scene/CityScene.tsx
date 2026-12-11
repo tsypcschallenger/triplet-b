@@ -81,7 +81,7 @@ export function CityScene({
       {air && <Sky radius={air.far * 0.9} />}
       <PlaybackProvider value={{ clock, recording }}>
         <ClockDriver />
-        <Lighting center={center} shadows={quality.shadows} shadowMapSize={quality.shadowMapSize} />
+        <Lighting center={center} shadows={quality.shadows} shadowMapSize={quality.shadowMapSize} follow={!!air} />
         <StaticCity
           map={recording.map}
           selectedBuildingId={selectedBuildingId}
