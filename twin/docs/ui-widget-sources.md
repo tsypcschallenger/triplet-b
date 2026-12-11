@@ -79,8 +79,10 @@ Sources were checked against the Twin's endpoints and actuators, not every field
 | Widget | Source | State | Plan | Drawn by |
 |---|---|---|---|---|
 | Citizens, what they are doing, where they are | `/live/agents` | real | 5.1 | `live-citizens.js: What they are doing` |
-| Roles | profile analysis | not built | 7 | none |
-| Citizen messages | message pool or live generation, labelled AI-generated | not built | 7 | none |
+| Roles | `/cities/<slug>/profile`: an assumed age mix applied to the city's residents, labelled as assumed | estimate | 7 | `live-citizens.js: Roles` |
+| What residents say about traffic | the profile's counts, with its source and build date; no comment text or names | real | 7 | `live-citizens.js: What residents say about traffic` |
+| Risk estimate from the profile | `risk` of the profile: assumed ranges, lower end of a 95% interval, shown only | estimate | 7 | `live-citizens.js: Risk estimate from the profile` |
+| Sample messages | the profile's AI-written examples, labelled "AI-generated"; live generation is not built, so free play shows the same pool | real | 7 | `live-citizens.js: Sample messages` |
 
 ## Connection
 
