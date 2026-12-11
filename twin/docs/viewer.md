@@ -130,4 +130,5 @@ A generated city (not the two-block grid) is drawn from what the map payload car
 
 Layer order, bottom to top: ground, ground cover, sidewalks, asphalt, paint, street names (`layers.ts`).
 The data behind it is built by `twin/citygen` (building kinds from Overture and from the places and land use around each building, `enrich.py`; ground from Overture land use, land cover and water, `ground.py`). A city built by an older builder is built again when picked (`builder_version`).
+The sandbox drawer takes the largest number of cars and people from the map's `crowd`, and under the people slider it says how many residents the area has and how many each walker stands for (`hud/crowd.ts`).
 

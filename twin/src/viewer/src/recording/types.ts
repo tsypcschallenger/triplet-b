@@ -205,6 +205,20 @@ export interface CityMap {
   attribution?: string
   /** where a generated city is on Earth: the sim origin and the projection; missing on the two-block map */
   geo?: GeoReference
+  /** residents of a generated city's window, from a population grid; missing on the two-block map or when it could not be read */
+  population?: { residents: number; year: number; source: string }
+  /** a generated city's default and largest crowd; missing on the two-block map (which keeps 47 cars and 100 people) */
+  crowd?: CrowdData
+}
+
+export interface CrowdData {
+  cars: number
+  pedestrians: number
+  max_cars: number
+  max_pedestrians: number
+  residents?: number
+  /** how many residents each simulated pedestrian stands for */
+  residents_per_pedestrian?: number
 }
 
 export interface GeoReference {
