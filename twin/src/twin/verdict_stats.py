@@ -26,6 +26,7 @@ class VerdictStats:
         self._clock = clock
         self._buckets: OrderedDict[int, dict[str, dict[str, int]]] = OrderedDict()   # minute start -> type -> status -> n
         self._started = clock()
+        self._last: dict[tuple[str, str], str] = {}   # (zone_id, sensor_id) -> the status of its latest verdict
 
     def record(self, to: str, envelopes: list[dict[str, Any]], results: list[Any] | None = None,
                failure: str | None = None) -> None:
@@ -35,7 +36,10 @@ class VerdictStats:
         for envelope, result in zip(envelopes, results):
             verdict = result.get("verdict") if isinstance(result, dict) else None
             if isinstance(verdict, dict):
-                self.add(envelope.get("sensor_type", "unknown"), str(verdict.get("status", "unknown")))
+                status = str(verdict.get("status", "unknown"))
+                self.add(envelope.get("sensor_type", "unknown"), status)
+                if envelope.get("zone_id") and envelope.get("sensor_id"):
+                    self._last[(envelope["zone_id"], envelope["sensor_id"])] = status
 
     def add(self, sensor_type: str, status: str) -> None:
         now = self._clock()
@@ -47,6 +51,14 @@ class VerdictStats:
                 self._buckets.popitem(last=False)
         by_status = bucket.setdefault(sensor_type, {})
         by_status[status] = by_status.get(status, 0) + 1
+
+    def trust_by_zone(self) -> dict[str, tuple[int, int]]:
+        """Per zone: (sensors with a verdict, those whose latest verdict was not "trusted")."""
+        out: dict[str, tuple[int, int]] = {}
+        for (zone, _), status in self._last.items():
+            seen, distrusted = out.get(zone, (0, 0))
+            out[zone] = (seen + 1, distrusted + (status != "trusted"))
+        return out
 
     def summary(self, window_s: int) -> dict[str, Any]:
         now = self._clock()

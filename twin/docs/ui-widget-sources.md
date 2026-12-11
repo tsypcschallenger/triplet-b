@@ -15,7 +15,7 @@ Sources were checked against the Twin's endpoints and actuators, not every field
 | On the road, vehicles seen by the cameras | `/live/agents`, `/stream/frames`, camera readings | real | 5.1 |
 | Average speed | `/live/status` `traffic.avg_speed_kmh` | real | 1.1 |
 | City congestion, last 24 h | `/live/congestion`, one point per simulated minute, from `since` | real | 1.2 |
-| Congestion forecast | trend plus time-of-day profile | estimate | 1.7 |
+| Congestion forecast | `/estimates/forecast`: trend plus the city's hour-of-day profile, with a band | estimate | 1.7 |
 | Cameras compared | `/live/status` `traffic.cameras`, camera readings | real | 1.1 |
 | Traffic cameras, Recent Highlights | camera feeds from the 3D scene | real | 5.3 |
 | Light Control | `set_signal_state` | build or removed | 1.8 |
@@ -35,7 +35,7 @@ Sources were checked against the Twin's endpoints and actuators, not every field
 | Units, stations, dispatch | `/units`, `/responses`, `dispatch_unit` | real | 5.1 |
 | Broadcast alert | `broadcast_alert` | real | 5.2 |
 | Action audit | actuator calls and results | real | 5.1 |
-| Risk by place | weighted score | estimate | 1.7 |
+| Risk by place | `/estimates/risk`: weighted score per zone, weights and parts included | estimate | 1.7 |
 
 ## Environment
 

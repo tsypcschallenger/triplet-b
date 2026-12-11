@@ -46,6 +46,7 @@ UNIT_STATE = {"dispatched": "en_route", "on_scene": "on_scene", "cleaning": "on_
               "returning": "returning"}
 UNIT_DEPARTMENT = {"ambulance": "medical", "police": "police", "fire": "fire"}
 ALERT_CHANNELS = ("sms", "siren", "app")
+OPEN_UNANSWERED_S = 600.0   # an incident nobody sent a unit to counts as open this long after its last call
 
 
 def caller_sensor_id(reporter_id: str) -> str:
@@ -419,6 +420,35 @@ class EngineCity:
 
     def zone_of(self, x: float, y: float) -> str:
         return self.zoning.zone_of(x, y)
+
+    def risk_inputs(self, trust_by_zone: dict[str, tuple[int, int]]) -> list[dict[str, Any]]:
+        """Per area zone, what the risk estimate (estimates.risk) weighs: open incidents, the deepest water at a drain it
+        hosts, its road cameras' congestion, and its sensors the Guardian distrusts (`trust_by_zone`, verdict_stats.py),
+        counting those of the drain zones it hosts."""
+        t = self.sim._sim_time
+        responses = self.sim.responses
+        hosted = self._drains_by_host()
+        depth = {drain_zone(fz.id): fz.depth_m for fz in self.sim.flood_zones}
+        cams: dict[str, list[float]] = {}
+        for cam in self.sim.cameras:
+            cams.setdefault(self.zone_of(cam.x, cam.y), []).append(cam.congestion)
+        incidents: dict[str, int] = {}
+        for inc in self.sim.call_centre.incidents:
+            response = responses.get(inc["id"])
+            if (response["phase"] != "closed") if response else t - inc["last_call_t"] <= OPEN_UNANSWERED_S:
+                zone = self.zone_of(inc["x"], inc["y"])
+                incidents[zone] = incidents.get(zone, 0) + 1
+        out = []
+        for zone in self.zoning.area_ids():
+            mine = [zone, *hosted.get(zone, [])]
+            sensors = sum(trust_by_zone.get(z, (0, 0))[0] for z in mine)
+            distrusted = sum(trust_by_zone.get(z, (0, 0))[1] for z in mine)
+            in_view = cams.get(zone)
+            out.append({"zone_id": zone, "open_incidents": incidents.get(zone, 0),
+                        "flood_depth_m": round(max((depth[d] for d in hosted.get(zone, [])), default=0.0), 3),
+                        "congestion": round(sum(in_view) / len(in_view), 3) if in_view else None,
+                        "sensors": sensors, "distrusted": distrusted})
+        return out
 
     def traffic(self) -> dict[str, Any]:
         """Traffic now, computed here so the browser never does: the congestion score of each road camera (engine/cameras.py),
