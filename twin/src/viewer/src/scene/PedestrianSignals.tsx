@@ -1,6 +1,6 @@
 import type { CityMap } from '../recording/types'
 import { headingToYaw } from './coords'
-import { PedestrianSignal } from './PedestrianSignal'
+import { PedestrianSignal } from './PedestrianSignal.tsx'
 
 const BESIDE_CROSSWALK_M = 0.4
 
