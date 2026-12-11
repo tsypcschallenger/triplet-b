@@ -45,7 +45,7 @@
     <div class="g-pins" id="gpins"></div>
     <div class="g-top">
       <div class="brand"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(0 24) scale(1 -1)"><path d="M3 11h18M6.2 11l1.4-5.1a1 1 0 011-.75h6.8a1 1 0 011 .75L17.8 11"/><circle cx="8" cy="16.6" r="2.6"/><circle cx="16" cy="16.6" r="2.6"/><path d="M10.6 16.2q1.4-1 2.8 0"/></g></svg><span>City Twin</span></div>
-      <div class="hr"><span class="g-chip"><span class="sun"></span><span id="gUtc">UTC</span></span><span class="g-chip"><span class="dot"></span>Prototype data</span></div>
+      <div class="hr"><span class="g-chip"><span class="sun"></span><span id="gUtc">UTC</span></span><span class="g-chip" id="gData"><span class="dot"></span>Prototype data</span></div>
     </div>
     <div class="g-left">
       <div class="g-title"><h1>Choose a city</h1><p>Turn the Earth, pick a city and open its digital twin.</p></div>
@@ -487,6 +487,7 @@
   function prepareApp(c) {
     try {
       const sc = SCEN.find(x => x.id === pick.id); window.SEEDED = sc && sc.id !== "free" ? { id: sc.id, name: sc.name, seed: pick.seed } : null;
+      if (typeof window.Globe.onPrepare === "function") window.Globe.onPrepare(c, window.SEEDED);   // live mode: load the city into the Twin
       S.layers.real = c.kind === "live"; S.tab = "Monitoring"; S.scale = "City"; S.domain = "traffic";
       setRealMap(S.layers.real);
       if (!S.layers.real) { const cm = scaleCam("City"); Object.assign(CAM, { x: cm.x, y: cm.y, z: cm.z, tx: cm.x, ty: cm.y, tz: cm.z }); }
@@ -504,7 +505,7 @@
     root.classList.remove("gone"); building = false; bEl.classList.remove("on"); bEl.innerHTML = ""; select(null); view.auto = true; view.tDist = 4.7; view.tLat = 28; view.fly = false; if (!started) boot();
   }
   function boot() { started = true; initScene(); resize(); renderFilters(); renderRows(); requestAnimationFrame(frame); }
-  window.Globe = { show, hide() { root.classList.add("gone"); }, cities: CITIES };
+  window.Globe = { show, hide() { root.classList.add("gone"); }, cities: CITIES, scenarios: SCEN, onPrepare: null, refresh() { if (started) renderRows(); } };
 
   if (/^#[^/]+\//.test(location.hash) || /[?&]skip/.test(location.search)) root.classList.add("gone"); else boot();
   const brand = document.querySelector("header .brand"); if (brand) { brand.style.cursor = "pointer"; brand.title = "Back to the globe"; brand.addEventListener("click", show); }
