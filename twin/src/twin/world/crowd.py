@@ -7,8 +7,10 @@ The two-block map is not a real place and keeps its fixed limits (world/scenario
 
 Constants, and where they come from:
   RESIDENTS_PER_PEDESTRIAN  an assumption: one simulated pedestrian per 40 residents, so that a dense centre of
-                            about 8000 residents is the engine's real-time limit.
-  PEDESTRIAN_LIMIT          measured on 1 km2 of Tunis: about 200 pedestrians run within the 100 ms tick, 400 do not.
+                            about 8000 residents gets 200 walkers and room above.
+  PEDESTRIAN_LIMIT          measured on 1 km2 of Tunis after the pedestrian grids (ped_neighbours.py, ped_separation.py,
+                            body_avoidance.py): 400 pedestrians with 100 cars take 65 ms a tick and with 200 cars 83 ms,
+                            inside the 100 ms budget; 800 take 115 ms.
   CARS_PER_PEDESTRIAN       an assumption (no sourced vehicles-per-person figure is used yet).
   CAR_SPOT_SHARE_*          cars start parked and need a free spot to leave from, so the maximum leaves a fifth free.
 """
@@ -21,7 +23,7 @@ from twin.engine.parking import build_parking_spots
 from twin.world.spec import WorldSpec
 
 RESIDENTS_PER_PEDESTRIAN = 40
-PEDESTRIAN_LIMIT = 200
+PEDESTRIAN_LIMIT = 400
 CARS_PER_PEDESTRIAN = 0.5
 CAR_SPOT_SHARE_DEFAULT = 0.4
 CAR_SPOT_SHARE_MAX = 0.8
