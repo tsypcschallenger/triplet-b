@@ -98,5 +98,5 @@ Sources were checked against the Twin's endpoints and actuators, not every field
 | City list and card | `/cities`: a city is live only when the Twin has its package | real | 6 | `live-cities.js: packageFor` |
 | Seeded scenario picker | `/scenarios` seeds, `/scenarios/{id}/run` | real | 2, 6 | `live-cities.js: scenarios` |
 | Open a city | `POST /cities/{slug}/load` | real | 6 | `live-cities.js: load` |
-| Build screen | a replay of the builder's steps, labelled as one; a real build of a new city is not wired | not built | 6.2 | none |
+| Build screen | a replay of the builder's steps, labelled as one; a real build of a new city would load into the Twin but the page would still draw Tunis (see HANDOFF) | not built | 6.2 | none |
 | Layers | UI state | real | 4 | `index.html: Layers` |
