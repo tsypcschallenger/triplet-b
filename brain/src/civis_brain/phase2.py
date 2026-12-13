@@ -7,6 +7,7 @@ import math
 from collections import OrderedDict, deque
 from copy import deepcopy
 from datetime import UTC, datetime
+from time import perf_counter
 
 from langsmith import tracing_context
 
@@ -89,6 +90,7 @@ class Phase2State:
         self.operations = compile_operations()
         self.twin_status = "connecting"
         self.guardian_status = "unconfigured"
+        self.debug_counts = dict(pages=0, accepted=0, ignored=0, gaps=0, stream_changes=0)
 
     def record(self, kind, message, *, refs=(), **fields):
         stamp = utc_now().isoformat(timespec="milliseconds").replace("+00:00", "Z")
@@ -123,17 +125,22 @@ class Phase2State:
                 or type(cursor) is not int or cursor < len(rows)):
             raise ValueError("Malformed Twin reading page")
         if self.stream_id != stream:
+            self.debug_counts["stream_changes"] += 1
             self.reset(stream)
             return False
         if cursor - len(rows) < self.cursor:
             raise ValueError("Twin cursor moved backwards")
         if cursor - len(rows) > self.cursor:
+            self.debug_counts["gaps"] += 1
             self.candidates.clear()
             self.invalidate_situation()
             self.record("feed_gap", "Twin retained history starts after the requested cursor.")
         now = now or utc_now()
         self._clock = now
         rejected = sum(not self.observe(row, now) for row in rows)
+        self.debug_counts["pages"] += 1
+        self.debug_counts["accepted"] += len(rows) - rejected
+        self.debug_counts["ignored"] += rejected
         if rejected:
             self.record("readings_ignored", "Twin readings failed freshness, signature, or sequence checks.",
                         count=rejected)
@@ -234,7 +241,7 @@ class Phase2State:
         self.remember(self.candidates, incident, candidate)
         return True
 
-    def report(self, now=None, *, journal=False, without=None):
+    def report(self, now=None, *, journal=False, without=None, debug=False):
         now = now or self._clock
         snapshot_fresh = self.snapshot_time is not None and 0 <= (now - self.snapshot_time).total_seconds() <= 5
         areas = area_assessments(self.history, now)
@@ -243,13 +250,16 @@ class Phase2State:
             candidates = [{**row, "reports": [r for r in row["reports"] if r["reading_id"] not in without]}
                           for row in candidates]
             areas = [area for area in areas if not without.intersection(area["reading_ids"])]
+        started = perf_counter()
         with tracing_context(enabled=False):
             graph = self.operations.invoke({
                 "now": now, "reports": candidates, "topology": self.topology,
                 "offered": self.actions, "catalog": self.action_schemas,
                 "units": self.units if snapshot_fresh else None,
                 "feedback": self.feedback if snapshot_fresh else {}, "areas": areas,
+                **({"debug_trace": []} if debug else {}),
             })
+        elapsed = (perf_counter() - started) * 1000
         decisions = graph.get("decisions", [])
         if journal:
             self._record_plans(decisions)
@@ -258,7 +268,16 @@ class Phase2State:
                 "guardian": self.guardian_status, "actuation_enabled": False,
                 "blockers": ["GUARDIAN_READING_CORRELATION_UNAVAILABLE", BLOCKER],
                 "incidents": decisions, "area_assessments": areas,
-                "resource_snapshot_fresh": snapshot_fresh, "telemetry": list(self.telemetry.values())}
+                "resource_snapshot_fresh": snapshot_fresh, "telemetry": list(self.telemetry.values()),
+                **({"debug": {
+                    "graph_ms": round(elapsed, 3), "nodes": graph.get("debug_trace", []),
+                    "input_incidents": len(candidates), "feed_totals": dict(self.debug_counts),
+                    "resource_age_ms": round((now - self.snapshot_time).total_seconds() * 1000, 1)
+                    if self.snapshot_time is not None else None,
+                    "units": [{k: row.get(k) for k in ("unit_id", "unit_type", "station_id", "status")}
+                              for row in (self.units or [])] if snapshot_fresh else [],
+                    "captured_at": now.isoformat(),
+                }} if debug else {})}
 
     def _record_plans(self, decisions):
         for decision in decisions:

@@ -1,113 +1,101 @@
 <!doctype html>
 <html lang="en">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CIVIS Incident Desk</title>
 <style>
-  body { font: 16px/1.5 system-ui, sans-serif; max-width: 74rem; margin: 2rem auto; padding: 0 1rem; color: #192126; }
-  table { border-collapse: collapse; width: 100%; margin-bottom: 1rem; }
-  th, td { border-bottom: 1px solid #c8d1d8; padding: .45rem; text-align: left; vertical-align: top; }
-  input, select, button { font: inherit; padding: .35rem .6rem; }
-  input { max-width: 100%; }
-  pre { white-space: pre-wrap; overflow-wrap: anywhere; }
-  details { margin: .5rem 0 1rem; }
-  #status { color: #394b57; }
-</style>
-<main>
-  <h1>CIVIS Incident Desk</h1>
-  <p id="status" role="status">Enter a Brain caller key to load the current Twin run.</p>
-  <form id="access" autocomplete="off">
-    <label>Brain caller key <input id="key" type="password" size="34" required></label>
-    <button>Refresh</button>
-  </form>
-  <h2>Response assessments</h2>
-  <div id="incidents"></div>
-  <h2>Area trends</h2>
-  <div id="areas"></div>
-</main>
+:root{color-scheme:dark;--bg:#0b1119;--panel:#111c28;--line:#263746;--muted:#9eafbf;--ink:#edf5fa;--cyan:#64e4d9;--amber:#ffc477;--red:#ff9a9a}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% 0,#15303a 0,transparent 45%),var(--bg);color:var(--ink);font:15px/1.55 system-ui,sans-serif}button,input,select{font:inherit}button,select,input{border:1px solid var(--line);border-radius:8px;background:#0c1621;color:var(--ink);padding:10px 13px;min-width:0}button{cursor:pointer;font-weight:650;transition:background .18s,border-color .18s,transform .18s}button:hover:not(:disabled){border-color:var(--cyan);background:#18333b;transform:translateY(-1px)}button:disabled{opacity:.5;cursor:wait}button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible,a:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}a{color:var(--cyan)}.shell{max-width:1510px;margin:auto;display:grid;grid-template-columns:218px minmax(0,1fr);min-height:100vh}.rail{border-right:1px solid var(--line);padding:28px 20px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:28px;background:#0b141e}.brand{display:flex;align-items:center;gap:12px;font-weight:850;letter-spacing:.16em;font-size:21px}.mark{width:38px;height:38px;border:1px solid var(--cyan);border-radius:12px;display:grid;place-items:center;color:var(--cyan);font-size:24px;background:#153039}.eyebrow,.label{font-size:11px;letter-spacing:.13em;text-transform:uppercase;color:var(--muted);font-weight:700}.rail nav{display:grid;gap:8px}.rail nav a{color:var(--muted);text-decoration:none;padding:10px 12px;border-radius:8px}.rail nav a:hover{background:var(--panel);color:var(--cyan)}.rail footer{margin-top:auto;color:var(--muted);font-size:12px}.workspace{padding:30px clamp(16px,3vw,46px) 60px;min-width:0}.top{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}.top h1{margin:4px 0;font-size:clamp(25px,3vw,38px);letter-spacing:-.045em;line-height:1.2}.muted{color:var(--muted)}.chip{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:100px;padding:4px 10px;color:var(--muted);font-size:12px;max-width:100%;overflow-wrap:anywhere}.chip.good{color:var(--cyan);border-color:#2b625f}.chip.warn{color:var(--amber);border-color:#735637}.chip.bad{color:var(--red);border-color:#75444b}.dot{width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}.good .dot{animation:pulse 2.6s infinite}@keyframes pulse{0%,100%{box-shadow:0 0 0 0 #64e4d944}50%{box-shadow:0 0 0 5px #64e4d900}}.access{margin:22px 0 12px;display:flex;align-items:end;gap:12px;flex-wrap:wrap;padding:15px 18px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}.access label:first-child{flex:1;min-width:min(240px,100%)}.access input[type=password]{display:block;width:100%;margin-top:5px}.primary{background:var(--cyan);color:#092020;border-color:var(--cyan)}.primary:hover:not(:disabled){background:#b5fff6;color:#092020}.auto{display:flex;gap:7px;align-items:center;padding:10px 0;color:var(--muted);font-size:13px}.statusline{min-height:26px;font-size:13px;color:var(--muted);overflow-wrap:anywhere}.gate{display:flex;gap:14px;align-items:center;background:#251f19;border:1px solid #624a31;border-radius:12px;padding:14px 17px;margin:12px 0 20px;color:var(--amber)}.gate strong{display:block}.gate small{color:#dcc5a7}.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:20px 0}.metric,.panel{border:1px solid var(--line);background:var(--panel);border-radius:14px;padding:17px;min-width:0}.metric b{display:block;font-size:28px;line-height:1.4;letter-spacing:-.04em;font-variant-numeric:tabular-nums}.metric small{color:var(--muted)}.sectionhead{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:30px 0 12px}.sectionhead h2{font-size:20px;margin:0;letter-spacing:-.025em}.filter{display:flex;gap:8px;flex-wrap:wrap}.filter button{font-size:12px;padding:7px 11px}.filter button[aria-pressed=true]{color:var(--cyan);border-color:var(--cyan)}.incident{border:1px solid var(--line);border-radius:13px;background:var(--panel);margin-bottom:12px;overflow:hidden;animation:appear .28s ease-out}@keyframes appear{from{opacity:.5;transform:translateY(5px)}to{opacity:1;transform:none}}.incident summary{cursor:pointer;padding:16px 18px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;list-style:none}.incident summary::-webkit-details-marker{display:none}.incident summary:after{content:'+';margin-left:auto;color:var(--cyan);font-size:22px}.incident[open] summary:after{content:'−'}.incident[open] summary{border-bottom:1px solid var(--line)}.incident-title{font-size:16px;font-weight:750;overflow-wrap:anywhere}.incident-body{padding:18px;display:grid;gap:18px}.incident-body h3{margin:0 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted)}.response-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(235px,100%),1fr));gap:10px}.response{background:#0d1722;border:1px solid var(--line);border-radius:10px;padding:13px;overflow-wrap:anywhere}.response h4{margin:9px 0;font-size:16px}.response p{margin:6px 0;font-size:13px;color:var(--muted)}.scroll{overflow:auto;border:1px solid var(--line);border-radius:9px}table{border-collapse:collapse;width:100%;font-size:13px;text-align:left}th,td{padding:10px 12px;vertical-align:top;border-bottom:1px solid var(--line);overflow-wrap:anywhere}th{color:var(--muted);background:#0e1823;font-size:11px;text-transform:uppercase;letter-spacing:.05em}tr:last-child td{border-bottom:0}.empty{padding:26px;border:1px dashed var(--line);border-radius:12px;color:var(--muted);text-align:center}.tools{display:flex;flex-wrap:wrap;gap:8px}.tools select{flex:1;min-width:min(200px,100%)}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0b141e;padding:12px;border-radius:8px;color:#c4d4e1;font:12px/1.65 ui-monospace,monospace;margin:8px 0 0}pre:empty{display:none}.split{display:grid;grid-template-columns:1fr 1fr;gap:14px}.mono{font-family:ui-monospace,monospace;font-size:12px;overflow-wrap:anywhere}.objective{margin:5px 0;padding:9px 12px;border-left:2px solid var(--cyan);background:#122831}.busy{opacity:.75}.skip{position:absolute;left:-999px}.skip:focus{left:12px;top:12px;background:var(--panel);z-index:5}@media(max-width:1000px){.shell{grid-template-columns:1fr}.rail{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line);padding:14px 20px;flex-direction:row;align-items:center;flex-wrap:wrap;gap:14px}.rail nav{display:flex;flex-wrap:wrap}.rail footer{display:none}.rail .eyebrow{display:none}}@media(max-width:650px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.split{grid-template-columns:1fr}.workspace{padding:18px 12px 40px}.rail nav a{padding:5px}.incident-body{padding:12px}}@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+.graphboard{position:relative;overflow:hidden;background:radial-gradient(ellipse at 40% 25%,#16343d55,transparent 65%),#0b1520;border:1px solid var(--line);border-radius:14px;padding:16px}.graphboard:before{content:"";position:absolute;inset:0;pointer-events:none;background-image:radial-gradient(#38526366 1px,transparent 1px);background-size:19px 19px;mask-image:linear-gradient(#000,transparent)}.graphboard>*{position:relative}.graphscroll{overflow-x:auto}.graphsvg{width:100%;min-width:780px;height:auto;display:block}.graphsvg .edge{fill:none;stroke:#38505f;stroke-width:2;marker-end:url(#arrow)}.graphsvg .edge.live{stroke:var(--cyan);stroke-dasharray:8 7;animation:flow 1.3s linear infinite}.graphsvg .edge.closed{stroke:var(--amber);stroke-dasharray:5 6}.graphsvg .node rect{fill:#111f2d;stroke:#38505f;stroke-width:1.3;rx:10}.graphsvg .node.live rect{stroke:var(--cyan);fill:#143139}.graphsvg .node.blocked rect{stroke:var(--amber);fill:#2c251d}.graphsvg .node:focus rect{stroke:#fff;stroke-width:2}.graphsvg text{fill:var(--ink);font:600 13px system-ui}.graphsvg .sub{fill:var(--muted);font:11px system-ui}.graphsvg .tag{fill:var(--cyan);font:700 10px ui-monospace,monospace}.graphsvg .node.blocked .tag{fill:var(--amber)}.graphsvg .node{cursor:pointer}.graphlegend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:8px 0}.tracegrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}.tracegrid .metric{padding:12px}.tracegrid .metric b{font-size:23px}.unitgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr));gap:8px}.unit{background:#101e2b;border:1px solid var(--line);border-radius:9px;padding:12px;overflow-wrap:anywhere}.unit b{display:block}.unit small{display:block;color:var(--muted)}.bartrack{height:5px;background:#263746;border-radius:6px;overflow:hidden;margin:7px 0}.barfill{background:var(--cyan);height:100%;transition:width .4s ease}.tracehistory{display:flex;gap:4px;align-items:end;height:58px;margin-top:8px}.tracehistory span{flex:1;background:#64e4d9;border-radius:3px 3px 0 0;min-width:3px;opacity:.8}.tracehistory:empty{display:none}@keyframes flow{to{stroke-dashoffset:-30}}@media(max-width:650px){.tracegrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.unitlinks{display:grid;gap:8px;margin:14px 0}.unitlink{display:grid;grid-template-columns:minmax(0,1fr) minmax(32px,90px) minmax(0,1fr);align-items:center;gap:9px}.unitlink .endpoint{border:1px solid var(--line);background:#0d1722;border-radius:9px;padding:10px;overflow-wrap:anywhere}.unitlink .endpoint small{display:block;color:var(--muted)}.unitlink .wire{height:2px;background:#735637;position:relative}.unitlink .wire:after{content:"";position:absolute;right:0;top:-3px;border-left:6px solid var(--amber);border-top:4px solid transparent;border-bottom:4px solid transparent}.unitlink .wire.proposed{background:repeating-linear-gradient(90deg,var(--cyan) 0 9px,transparent 9px 16px);background-size:32px 2px;animation:wireflow 1.5s linear infinite}.unitlink .wire.proposed:after{border-left-color:var(--cyan)}@keyframes wireflow{to{background-position:32px 0}}
+</style></head>
+<body><a class="skip" href="#main">Skip to operations</a><div class="shell">
+<aside class="rail"><div><div class="brand"><span class="mark" aria-hidden="true">◇</span>CIVIS</div><div class="eyebrow">Triplet B / Phase 02</div></div><nav aria-label="Workspace"><a href="#overview">01 &nbsp; Overview</a><a href="#graph-section">02 &nbsp; Orchestration</a><a href="#incident-section">03 &nbsp; Incident desk</a><a href="#area-section">04 &nbsp; Area intelligence</a><a href="#telemetry-section">05 &nbsp; Telemetry</a></nav><footer>SIMULATION ENVIRONMENT<br>Evidence-led coordination<br>Read-only operational planning</footer></aside>
+<main id="main" class="workspace"><header class="top" id="overview"><div><div class="eyebrow">City intelligence / operations command</div><h1>CIVIS Incident Desk</h1><div class="muted">Observe. Assess. Coordinate.</div></div><span class="chip" id="connection"><span class="dot"></span>Not connected</span></header>
+<form id="access" class="access" autocomplete="off"><label><span class="label">Brain caller key</span><input id="key" type="password" required autocomplete="off" placeholder="Enter local caller key"></label><button class="primary" id="refresh">Refresh</button><label class="auto"><input id="auto" type="checkbox"> Auto refresh · 5s</label></form>
+<div id="status" class="statusline" role="status">Enter a Brain caller key to load the current Twin run.</div>
+<div class="gate"><span aria-hidden="true">◇</span><div><strong id="gate-title">Authorization state unknown</strong><small id="gate-detail">Connect to inspect the execution gate. Response candidates are not execution receipts.</small></div></div>
+<div class="metrics"><div class="metric"><span class="label">Current incidents</span><b id="count">—</b><small>Observed assessments</small></div><div class="metric"><span class="label">Response options</span><b id="options">—</b><small id="deferred">Provisional only</small></div><div class="metric"><span class="label">Twin feed</span><b id="twin">—</b><small id="cursor">Cursor —</small></div><div class="metric"><span class="label">Guardian</span><b id="guardian">—</b><small>Health only · not approval</small></div></div>
+<div class="panel"><div class="label">Simulation context</div><div id="context" class="mono muted">No authenticated snapshot.</div></div>
+<section id="graph-section"><div class="sectionhead"><h2>Orchestration / execution trace</h2><span class="chip" id="trace-state">Awaiting snapshot</span></div>
+<div class="graphboard"><div class="label">LangGraph topology + external service boundaries</div><div class="graphscroll">
+<svg class="graphsvg" viewBox="0 0 1040 330" aria-label="LangGraph assessment, conditional draft and resource resolution with external Twin and Guardian" role="group">
+<defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#6c8799"/></marker></defs>
+<path id="edge-input" class="edge" d="M175 107H210"/><path id="edge-draft" class="edge" d="M380 107H425"/><path id="edge-resolve" class="edge" d="M585 107H630"/><path id="edge-end" class="edge" d="M810 107H855"/><path id="edge-skip" class="edge" d="M295 150V184H935V150"/>
+<path id="edge-resource" class="edge" d="M720 235V150"/><path class="edge closed" d="M935 150V235"/><path class="edge closed" d="M855 278H810"/>
+<g class="node" id="graph-twin" tabindex="0" role="button" data-graph="twin" aria-label="Twin feed"><rect x="15" y="65" width="160" height="85"/><text x="28" y="89">ONYMOUS TWIN</text><text class="sub" x="28" y="109">Signed cursor feed</text><text class="tag" id="g-twin" x="28" y="132">UNKNOWN</text></g>
+<g class="node" id="graph-assess_evidence" tabindex="0" role="button" data-graph="assess_evidence" aria-label="Assess evidence"><rect x="210" y="65" width="170" height="85"/><text x="223" y="89">Assess evidence</text><text class="sub" x="223" y="109">Correlate observations</text><text class="tag" id="g-assess_evidence" x="223" y="132">NOT RUN</text></g>
+<g class="node" id="graph-draft_responses" tabindex="0" role="button" data-graph="draft_responses" aria-label="Draft responses"><rect x="425" y="65" width="160" height="85"/><text x="438" y="89">Draft responses</text><text class="sub" x="438" y="109">Operational objectives</text><text class="tag" id="g-draft_responses" x="438" y="132">NOT RUN</text></g>
+<g class="node" id="graph-resolve_resources_and_explain" tabindex="0" role="button" data-graph="resolve_resources_and_explain" aria-label="Resolve resources and explain"><rect x="630" y="65" width="180" height="85"/><text x="643" y="89">Resolve resources</text><text class="sub" x="643" y="109">Validate + explain</text><text class="tag" id="g-resolve_resources_and_explain" x="643" y="132">NOT RUN</text></g>
+<g class="node" id="graph-end" tabindex="0" role="button" data-graph="end" aria-label="End of graph"><rect x="855" y="65" width="170" height="85"/><text x="868" y="89">Plan snapshot / END</text><text class="sub" x="868" y="109">No actuator clients</text><text class="tag" id="g-end" x="868" y="132">WAITING</text></g>
+<text class="sub" x="430" y="177">Conditional early exit · no assessments</text>
+<g class="node" id="graph-resources" tabindex="0" role="button" data-graph="resources" aria-label="Twin resource snapshot"><rect x="630" y="235" width="180" height="85"/><text x="643" y="259">Twin units + catalog</text><text class="sub" x="643" y="279">Actual resource state</text><text class="tag" id="g-resources" x="643" y="302">UNKNOWN</text></g>
+<g class="node blocked" id="graph-guardian" tabindex="0" role="button" data-graph="guardian" aria-label="Guardian authorization boundary"><rect x="855" y="235" width="170" height="85"/><text x="868" y="259">NEXAGUARD</text><text class="sub" x="868" y="279">Authorization boundary</text><text class="tag" id="g-guardian" x="868" y="302">NOT VERIFIED</text></g>
+</svg></div><div class="graphlegend"><span>● Cyan motion = observed path on latest status evaluation</span><span>· Amber dashed = authorization dependency, not execution</span></div><div class="panel" id="node-inspector" role="status">Select a node to inspect its role and measured output.</div></div>
+<div class="tracegrid"><div class="metric"><span class="label">Graph wall time</span><b id="graph-ms">—</b><small>Latest status evaluation</small></div><div class="metric"><span class="label">Status round trip</span><b id="rtt-ms">—</b><small>Browser request + JSON</small></div><div class="metric"><span class="label">Feed accepted</span><b id="feed-accepted">—</b><small>Since Brain process start</small></div><div class="metric"><span class="label">Feed ignored</span><b id="feed-ignored">—</b><small>Includes duplicate / invalid</small></div></div>
+<div class="split" style="margin-top:12px"><div class="panel"><div class="label">Node performance</div><div id="node-timings"><p class="muted">No trace yet.</p></div><div class="label" style="margin-top:12px">Graph time history · latest 24 refreshes</div><div id="trace-history" class="tracehistory"></div><div id="trace-range" class="muted"></div></div><div class="panel"><div class="label">Feed diagnostics</div><div id="feed-debug"><p class="muted">No snapshot loaded.</p></div></div></div>
+<div class="sectionhead"><h2>Resource topology</h2><span class="chip" id="unit-freshness">Snapshot unknown</span></div><div id="unit-map" class="unitgrid"><p class="muted">No current resource snapshot.</p></div><div class="panel" style="margin-top:12px"><div class="label">Incident → resource assignment graph</div><p class="muted">Animated cyan links are provisional matches, not dispatched units. Amber links denote other proposed or deferred options.</p><div id="assignment-map" class="unitlinks"><p class="muted">No current assignments.</p></div></div></section>
+<section id="incident-section"><div class="sectionhead"><h2>Incident command</h2><div class="filter" aria-label="Incident filter"><button type="button" data-filter="all" aria-pressed="true">All</button><button type="button" data-filter="candidate" aria-pressed="false">Candidates</button><button type="button" data-filter="deferred" aria-pressed="false">Deferred</button></div></div><div id="incidents"><p class="empty">Connect to load incident assessments.</p></div></section>
+<div class="split"><section id="area-section"><div class="sectionhead"><h2>Area intelligence</h2></div><div id="areas"><p class="empty">No snapshot loaded.</p></div></section><section id="telemetry-section"><div class="sectionhead"><h2>Native telemetry</h2></div><div id="telemetry"><p class="empty">No snapshot loaded.</p></div></section></div>
+</main></div>
 <script>
-  const byId = id => document.getElementById(id);
-  const el = (tag, value) => {
-    const e = document.createElement(tag);
-    if (value !== undefined) e.textContent = value;
-    return e;
-  };
-  function table(headings, rows) {
-    const t = el('table');
-    const header = t.createTHead().insertRow();
-    headings.forEach(v => header.append(el('th', v)));
-    const body = t.createTBody();
-    rows.forEach(row => {
-      const tr = body.insertRow();
-      row.forEach(value => tr.append(el('td', value ?? '')));
-    });
-    return t;
-  }
-  async function request(path, body) {
-    const headers = {Authorization: `Bearer ${byId('key').value}`};
-    if (body) headers['Content-Type'] = 'application/json';
-    const response = await fetch(path, {headers, method: body ? 'POST' : 'GET', body: body && JSON.stringify(body)});
-    const json = await response.json();
-    if (!response.ok) throw new Error(json.detail || `HTTP ${response.status}`);
-    return json;
-  }
-  function choices(assessment) {
-    const rows = assessment?.responses || [];
-    return rows.length ? rows.map(r => `${r.action}${r.params.unit_type ? ' (' + r.params.unit_type + ')' : ''} · ${r.status}`).join('\n') : 'No response proposed.';
-  }
-  function incidentPanel(incident) {
-    const panel = el('details');
-    panel.append(el('summary', `${incident.incident_id} · ${incident.assessment.location ?? 'unresolved zone'} · ${incident.assessment.lifecycle}`));
-    panel.append(table(['Objective'], incident.assessment.objectives.map(o => [o.goal])));
-    panel.append(table(['Response', 'Target', 'Unit', 'Status', 'Reason'], incident.responses.map(r => [
-      r.action, r.actuator_id, r.resource_id, r.status, r.reasons.join(' ')
-    ])));
-    panel.append(table(['Finding', 'Reason', 'Evidence ID'], [...incident.assessment.findings, ...incident.assessment.excluded]
-      .map(r => [r.code, r.reason, r.reading_ids.map(id => id.slice(0, 12)).join(', ')])));
-    panel.append(table(['Pending check', 'What would resolve it'], incident.assessment.conditions_for_reconsideration
-      .map(r => [r.code, r.condition])));
-    if (incident.reports.length) {
-      const options = el('select');
-      options.setAttribute('aria-label', 'Reading to remove from the comparison');
-      for (const report of incident.reports) {
-        const option = el('option', `${report.source} · ${report.sensor_id} #${report.sequence_no}`);
-        option.value = report.reading_id;
-        options.append(option);
-      }
-      const button = el('button', 'Compare without this reading');
-      const output = el('pre');
-      output.setAttribute('role', 'status');
-      button.onclick = async () => {
-        button.disabled = true;
-        try {
-          const result = await request(`/phase2/decisions/${encodeURIComponent(incident.decision_id)}/compare`,
-            {without_reading_ids: [options.value]});
-          const changes = result.other_incidents_changed.map(r => `${r.incident_id}\n${choices({responses: r.after})}`);
-          output.textContent = `Current response options\n${choices(result.original)}\n\nWithout that reading\n${choices(result.comparison)}`
-            + (changes.length ? `\n\nOther incidents affected\n${changes.join('\n')}` : '');
-        } catch (error) { output.textContent = error.message; }
-        finally { button.disabled = false; }
-      };
-      panel.append(options, ' ', button, output);
-    }
-    return panel;
-  }
-  byId('access').onsubmit = async event => {
-    event.preventDefault();
-    const button = event.target.querySelector('button');
-    button.disabled = true;
-    try {
-      const data = await request('/phase2/status');
-      byId('status').textContent = `Run ${data.run_id ?? 'pending'} · Twin ${data.twin} · Guardian ${data.guardian} · execution blocked`;
-      byId('incidents').replaceChildren(...(data.incidents.length ? data.incidents.map(incidentPanel) : [el('p', 'No current incident reports.')]));
-      const rows = data.area_assessments.map(r => [r.zone_id, r.sensor_id, r.condition,
-        r.delta === undefined ? `${r.value} ${r.unit}` : `${r.delta} ${r.unit} over ${r.elapsed_seconds} s`]);
-      byId('areas').replaceChildren(rows.length ? table(['Zone', 'Source', 'Trend', 'Observed change'], rows) : el('p', 'No current trends.'));
-    } catch (error) {
-      byId('status').textContent = error.message;
-      byId('incidents').replaceChildren();
-      byId('areas').replaceChildren();
-    } finally { button.disabled = false; }
-  };
-</script>
-</html>
+const byId=id=>document.getElementById(id);
+const el=(tag,value,cls)=>{const e=document.createElement(tag);if(value!==undefined)e.textContent=value;if(cls)e.className=cls;return e;};
+const arr=v=>Array.isArray(v)?v:[];
+const human=v=>String(v??'unknown').replaceAll('_',' ');
+const empty=t=>el('p',t,'empty');
+const put=(id,v)=>{byId(id).textContent=v;};
+const chip=(v,kind='')=>el('span',human(v),'chip '+kind);
+function table(headings,rows){const w=el('div',undefined,'scroll'),t=el('table'),h=t.createTHead().insertRow();headings.forEach(v=>{const th=el('th',v);th.scope='col';h.append(th);});const b=t.createTBody();rows.forEach(row=>{const tr=b.insertRow();row.forEach(v=>tr.append(el('td',v??'—')));});w.append(t);return w;}
+async function request(path,body){const headers={Authorization:'Bearer '+byId('key').value};if(body)headers['Content-Type']='application/json';const response=await fetch(path,{headers,method:body?'POST':'GET',body:body&&JSON.stringify(body),cache:'no-store'});const json=await response.json();if(!response.ok)throw new Error(typeof json.detail==='string'?json.detail:'HTTP '+response.status);return json;}
+function choices(a){const rows=arr(a?.responses);return rows.length?rows.map(r=>human(r.action)+(r.params?.unit_type?' ('+r.params.unit_type+')':'')+' · '+human(r.status)).join('\n'):'No response proposed.';}
+function group(title,body){const s=el('section');s.append(el('h3',title),body);return s;}
+function incidentPanel(i){
+ const a=i.assessment||{},p=el('details',undefined,'incident');p.dataset.decision=i.decision_id;
+ const s=el('summary');s.append(el('span',i.incident_id,'incident-title'),chip(a.location??'unresolved zone'),chip(a.lifecycle),chip(arr(i.responses).length+' options'));p.append(s);
+ const b=el('div',undefined,'incident-body'),objectives=el('div');arr(a.objectives).forEach(o=>objectives.append(el('div',o.goal,'objective')));b.append(group('Operational objectives',objectives.childNodes.length?objectives:empty('No objectives.')));
+ const cards=el('div',undefined,'response-grid');arr(i.responses).forEach(r=>{const c=el('article',undefined,'response');c.append(chip(r.status,r.status==='candidate_only'?'good':'warn'),el('h4',human(r.action)+(r.params?.unit_type?' / '+r.params.unit_type:'')),el('p','Actuator: '+(r.actuator_id??'unresolved')),el('p','Resource: '+(r.resource_id??'unassigned')),el('p',arr(r.reasons).join(' ')),el('p','Evidence: '+arr(r.reading_ids).join(', ')));if(r.competing_decision_id)c.append(el('p','Competes with: '+r.competing_decision_id));const details=el('details');details.append(el('summary','Command parameters'),el('pre',JSON.stringify(r.params??{},null,2)));c.append(details);cards.append(c);});
+ b.append(group('Provisional response portfolio',cards.childNodes.length?cards:empty('No response proposed.')));
+ const evidence=[...arr(a.findings).map(r=>['Finding',r.code,r.reason,arr(r.reading_ids).join(', ')]),...arr(a.excluded).map(r=>['Excluded',r.code,r.reason,arr(r.reading_ids).join(', ')])];b.append(group('Evidence and exclusions',evidence.length?table(['Type','Code','Reason','Evidence ID'],evidence):empty('No findings.')));
+ const checks=arr(a.conditions_for_reconsideration);b.append(group('Pending checks',checks.length?table(['Code','What would resolve it'],checks.map(r=>[r.code,r.condition])):empty('No pending checks reported.')));
+ const reports=arr(i.reports);if(reports.length)b.append(group('Source readings',table(['Source','Sensor','Sequence','Reading ID'],reports.map(r=>[r.source,r.sensor_id,r.sequence_no,r.reading_id]))));
+ const tools=el('div',undefined,'tools'),output=el('pre');output.setAttribute('role','status');const wrap=el('div');
+ const run=async(button,fn)=>{button.disabled=true;output.textContent='Request in progress…';try{output.textContent=await fn();}catch(e){output.textContent=e.message;}finally{button.disabled=false;}};
+ if(reports.length){const select=el('select');select.setAttribute('aria-label','Reading to remove from the comparison');reports.forEach(r=>{const o=el('option',r.source+' · '+r.sensor_id+' #'+r.sequence_no);o.value=r.reading_id;select.append(o);});const compare=el('button','Compare without reading');compare.onclick=()=>run(compare,async()=>{const result=await request('/phase2/decisions/'+encodeURIComponent(i.decision_id)+'/compare',{without_reading_ids:[select.value]});const changes=arr(result.other_incidents_changed).map(r=>r.incident_id+'\n'+choices({responses:r.after}));return 'CURRENT OPTIONS\n'+choices(result.original)+'\n\nWITHOUT READING\n'+choices(result.comparison)+(changes.length?'\n\nOTHER INCIDENTS AFFECTED\n'+changes.join('\n'):'');});tools.append(select,compare);}
+ const brief=el('button','Generate briefing');brief.onclick=()=>run(brief,async()=>{const r=await request('/phase2/decisions/'+encodeURIComponent(i.decision_id)+'/briefing',{});return 'Mode: '+human(r.mode)+' · Execution: '+human(r.execution_status)+'\n\n'+arr(r.points).map(p=>p.code+': '+p.text).join('\n\n');});tools.append(brief);wrap.append(tools,el('p','Read-only analysis. Briefing requires a scenario caller key.','muted'),output);b.append(group('Decision lab',wrap));p.append(b);return p;
+}
+let snapshot=null,filter='all',busy=false,version=0,lastKey='',traceHistory=[],selectedNode=null;
+const nodeIds=['assess_evidence','draft_responses','resolve_resources_and_explain'];
+const graphLabels={twin:'Twin supplies signed native observations. Reachability is not evidence trust.',assess_evidence:'Correlates valid incident evidence and determines whether there are assessments.',draft_responses:'Drafts operational responses from the assessments. Skipped if no assessments exist.',resolve_resources_and_explain:'Validates capabilities, resolves competing resources and explains provisional decisions.',end:'The graph returns a planning snapshot; it never calls an actuator.',resources:'Fresh same-run Twin unit state and actuator schemas are inputs to resource resolution.',guardian:'Guardian health is checked separately. Exact authorization and reading correlation are unresolved.'};
+function inspectNode(){if(!selectedNode)return;const n=arr(snapshot?.debug?.nodes).find(x=>x.node===selectedNode);byId('node-inspector').textContent=graphLabels[selectedNode]+(n?' Latest measured duration: '+n.duration_ms+' ms; output items: '+n.output_count+'.':nodeIds.includes(selectedNode)?' Not observed in latest evaluation.':'');}
+document.querySelectorAll('[data-graph]').forEach(n=>{const select=()=>{selectedNode=n.dataset.graph;inspectNode();};n.addEventListener('click',select);n.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();select();}});});
+function graphNode(id,label,state){put('g-'+id,label);byId('graph-'+id).classList.toggle('live',state==='live');}
+function edge(id,on){byId('edge-'+id).classList.toggle('live',!!on);}
+function renderTrace(d,rtt){
+ const debug=d?.debug, nodes=arr(debug?.nodes), known=!!debug, executed=new Set(nodes.map(n=>n.node));
+ if(!d){traceHistory=[];selectedNode=null;put('node-inspector','Select a node to inspect its role and measured output.');}
+ graphNode('twin',d?human(d.twin).toUpperCase():'UNKNOWN',d?.twin==='reachable'?'live':'');
+ nodeIds.forEach(id=>{const n=nodes.find(x=>x.node===id);graphNode(id,n?n.duration_ms+' ms':known?'SKIPPED':'NOT RUN',n?'live':'');});
+ graphNode('end',known?'SNAPSHOT READY':'WAITING',known?'live':'');graphNode('resources',d?.resource_snapshot_fresh?'FRESH':d?'STALE / MISSING':'UNKNOWN',d?.resource_snapshot_fresh?'live':'');graphNode('guardian',d?.actuation_enabled===false?'EXECUTION BLOCKED':'NOT VERIFIED','');
+ edge('input',executed.has(nodeIds[0]));edge('draft',executed.has(nodeIds[1]));edge('resolve',executed.has(nodeIds[2]));edge('end',executed.has(nodeIds[2]));edge('skip',known&&executed.has(nodeIds[0])&&!executed.has(nodeIds[1]));edge('resource',executed.has(nodeIds[2])&&d?.resource_snapshot_fresh);
+ put('trace-state',known?'Measured latest evaluation':d?'Trace unavailable · older backend':'Awaiting snapshot');put('graph-ms',known?debug.graph_ms+' ms':'—');put('rtt-ms',Number.isFinite(rtt)?Math.round(rtt)+' ms':'—');put('feed-accepted',debug?.feed_totals?.accepted??'—');put('feed-ignored',debug?.feed_totals?.ignored??'—');
+ const timings=byId('node-timings');timings.replaceChildren();const max=Math.max(0.001,...nodes.map(n=>n.duration_ms));nodes.forEach(n=>{const row=el('div'),track=el('div',undefined,'bartrack'),bar=el('div',undefined,'barfill');bar.style.width=Math.max(0,Math.min(100,n.duration_ms/max*100))+'%';track.append(bar);row.append(el('div',human(n.node)+' · '+n.duration_ms+' ms · '+n.output_count+' output items','mono'),track);timings.append(row);});if(!nodes.length)timings.append(el('p','No measured nodes.','muted'));
+ if(known&&Number.isFinite(debug.graph_ms))traceHistory=[...traceHistory.slice(-23),debug.graph_ms];const hist=byId('trace-history');hist.replaceChildren();const peak=Math.max(0.001,...traceHistory);traceHistory.forEach((v,i)=>{const bar=el('span');bar.style.height=Math.max(3,v/peak*100)+'%';bar.title='Sample '+(i+1)+': '+v+' ms';hist.append(bar);});put('trace-range',traceHistory.length?'Min '+Math.min(...traceHistory)+' ms · Max '+Math.max(...traceHistory)+' ms':'');
+ const totals=debug?.feed_totals;byId('feed-debug').replaceChildren(totals?table(['Metric','Observed'],[['Accepted pages',totals.pages],['Cursor gaps',totals.gaps],['Stream changes (incl. initial)',totals.stream_changes],['Input incident groups',debug.input_incidents],['Resource age',debug.resource_age_ms==null?'Unavailable':debug.resource_age_ms+' ms'],['Trace captured',debug.captured_at]]):el('p','No backend trace available.','muted'));
+ const unitHost=byId('unit-map');unitHost.replaceChildren();put('unit-freshness',d?.resource_snapshot_fresh?'Fresh Twin snapshot':d?'Stale or unavailable':'Snapshot unknown');
+ const units=arr(debug?.units),responses=arr(d?.incidents).flatMap(i=>arr(i.responses).map(r=>({...r,incident:i.incident_id})));
+ units.forEach(u=>{const c=el('article',undefined,'unit');c.append(chip(u.status,u.status==='idle'?'good':''),el('b',u.unit_id),el('small',human(u.unit_type)+' · '+(u.station_id??'unknown station')));const matches=responses.filter(r=>r.resource_id===u.unit_id);matches.forEach(r=>c.append(el('small',r.incident+' → '+human(r.status)+' · '+human(r.action))));if(!matches.length)c.append(el('small','No matching provisional response'));unitHost.append(c);});
+ const assignment=byId("assignment-map");assignment.replaceChildren();responses.forEach(r=>{const line=el("div",undefined,"unitlink"),left=el("div",undefined,"endpoint"),right=el("div",undefined,"endpoint"),wire=el("div",undefined,"wire"+(r.status==="candidate_only"?" proposed":""));left.append(el("b",r.incident),el("small",human(r.action)+(r.params?.unit_type?" / "+r.params.unit_type:"")));right.append(el("b",r.resource_id??r.actuator_id??"Unresolved target"),el("small",human(r.status)+" · "+(r.actuator_id??"No actuator")));wire.setAttribute("aria-hidden","true");line.append(left,wire,right);assignment.append(line);});if(!responses.length)assignment.append(el("p","No response assignments in the current snapshot.","muted"));
+ if(!units.length)unitHost.append(el('p',d?.resource_snapshot_fresh?'No units reported in this snapshot.':'No fresh resource data; no unit availability inferred.','muted'));
+ const other=responses.filter(r=>!units.some(u=>u.unit_id===r.resource_id));other.forEach(r=>{const c=el('article',undefined,'unit');c.append(chip(r.status,'warn'),el('b',human(r.action)),el('small',r.incident+' · '+(r.actuator_id??'unresolved actuator')),el('small',r.resource_id??'No matched unit'));unitHost.append(c);});inspectNode();
+}
+function renderIncidents(){if(!snapshot)return;const host=byId('incidents'),open=new Set([...host.querySelectorAll('details.incident[open]')].map(e=>e.dataset.decision));const rows=arr(snapshot.incidents).filter(i=>filter==='all'||arr(i.responses).some(r=>r.status===(filter==='candidate'?'candidate_only':'deferred')));host.replaceChildren(...(rows.length?rows.map(i=>{const p=incidentPanel(i);p.open=open.has(i.decision_id);return p;}):[empty('No incidents match this view.')]));}
+document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{filter=b.dataset.filter;document.querySelectorAll('[data-filter]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));renderIncidents();});
+function setConnection(value,kind){const e=byId('connection');e.className='chip '+kind;e.replaceChildren(el('span',undefined,'dot'),document.createTextNode(value));}
+function clear(){snapshot=null;renderTrace(null);for(const id of ['count','options','twin','guardian'])put(id,'—');put('cursor','Cursor —');put('deferred','Provisional only');put('context','No authenticated snapshot.');put('gate-title','Authorization state unknown');put('gate-detail','No current authenticated snapshot.');for(const id of ['incidents','areas','telemetry'])byId(id).replaceChildren(empty('No snapshot loaded.'));}
+function render(d){const previous=snapshot;snapshot=d;const incidents=arr(d.incidents),responses=incidents.flatMap(i=>arr(i.responses));put('count',incidents.length);put('options',responses.length);put('deferred',responses.filter(r=>r.status==='deferred').length+' deferred · provisional only');put('twin',human(d.twin));put('guardian',human(d.guardian));put('cursor','Cursor '+(d.cursor??'—'));put('context','Run: '+(d.run_id??'pending')+' | Stream: '+(d.stream_id??'pending')+' | Resource snapshot: '+(d.resource_snapshot_fresh?'fresh':'unavailable / stale'));put('gate-title',d.actuation_enabled===false?'Execution blocked':d.actuation_enabled===true?'Execution enabled by backend':'Authorization state unknown');put('gate-detail',arr(d.blockers).join(' · ')||'No blocker details supplied.');if(!previous||JSON.stringify(previous.incidents)!==JSON.stringify(d.incidents))renderIncidents();const areas=arr(d.area_assessments);byId('areas').replaceChildren(areas.length?table(['Zone','Source','Trend','Observed change'],areas.map(r=>[r.zone_id,r.sensor_id,human(r.condition),r.delta===undefined?(r.value??'—')+' '+(r.unit??'') : r.delta+' '+(r.unit??'')+' over '+r.elapsed_seconds+' s'])):empty('No current trends.'));const telemetry=arr(d.telemetry);byId('telemetry').replaceChildren(telemetry.length?table(['Sensor','Metric','Value','Unit'],telemetry.map(r=>[r.sensor_id,human(r.metric),r.value,r.unit])):empty('No current telemetry.'));}
+async function refresh(){if(busy||!byId('key').value)return;busy=true;const token=version,key=byId('key').value;byId('refresh').disabled=true;try{const started=performance.now();const d=await request('/phase2/status');const rtt=performance.now()-started;if(token!==version||key!==byId('key').value)return;lastKey=key;render(d);renderTrace(d,rtt);setConnection('Snapshot received','good');put('status','Last refreshed '+new Date().toLocaleTimeString()+' · Run '+(d.run_id??'pending'));}catch(e){if(token!==version)return;clear();setConnection('Unavailable','bad');put('status',e.message);byId('auto').checked=false;}finally{busy=false;byId('refresh').disabled=false;}}
+byId('access').onsubmit=e=>{e.preventDefault();refresh();};
+byId('key').oninput=()=>{version++;lastKey='';byId('auto').checked=false;clear();setConnection('Not connected','');put('status','Refresh to authenticate with the new key.');};
+setInterval(()=>{if(byId('auto').checked&&lastKey&&lastKey===byId('key').value&&!document.hidden&&!document.querySelector('.incident button:disabled'))refresh();},5000);
+</script></body></html>

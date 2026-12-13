@@ -239,7 +239,7 @@ def create_app() -> FastAPI:
     async def status(request: Request):
         if identity(request.headers.get("authorization", "")) is None:
             raise HTTPException(status_code=401, detail="UNAUTHENTICATED")
-        return state.report(utc_now())
+        return state.report(utc_now(), debug=True)
 
     @app.get("/phase2", include_in_schema=False)
     def incident_desk():

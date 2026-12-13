@@ -291,7 +291,15 @@ def test_incident_desk_and_api_compare_without_mutating_current_plan(tmp_path, m
     headers = {"Authorization": "Bearer local-scenario"}
     assert "CIVIS Incident Desk" in client.get("/phase2").text
     assert client.get("/phase2/status").status_code == 401
-    initial, = client.get("/phase2/status", headers=headers).json()["incidents"]
+    payload = client.get("/phase2/status", headers=headers).json()
+    initial, = payload["incidents"]
+    trace = payload["debug"]
+    assert [node["node"] for node in trace["nodes"]] == [
+        "assess_evidence", "draft_responses", "resolve_resources_and_explain",
+    ]
+    assert all(node["duration_ms"] >= 0 for node in trace["nodes"])
+    assert trace["feed_totals"]["accepted"] == 2
+    assert trace["units"] == []  # No fresh resource snapshot in this fixture.
     path = f"/phase2/decisions/{initial['decision_id']}"
     witness, = [r["reading_id"] for r in initial["reports"] if r["category"] == "medical"]
     response = client.post(f"{path}/compare", headers=headers, json={"without_reading_ids": [witness]})
@@ -301,3 +309,12 @@ def test_incident_desk_and_api_compare_without_mutating_current_plan(tmp_path, m
     assert client.get("/phase2/status", headers=headers).json()["incidents"] == [initial]
     briefing = client.post(f"{path}/briefing", headers=headers).json()
     assert briefing["mode"] == "rules" and briefing["execution_status"] == "blocked"
+
+
+def test_debug_trace_empty_graph_uses_early_exit(tmp_path):
+    state = runtime(tmp_path)
+    result = state.report(NOW, debug=True)
+    assert [node["node"] for node in result["debug"]["nodes"]] == ["assess_evidence"]
+    assert result["debug"]["nodes"][0]["output_count"] == 0
+    assert result["incidents"] == [] and not result["actuation_enabled"]
+    assert "debug" not in state.report(NOW)

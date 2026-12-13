@@ -1,0 +1,88 @@
+name: triplet-b-civis
+
+services:
+  twin:
+    build: ../../twin
+    environment:
+      TWIN_HMAC_SECRET: ${TWIN_HMAC_SECRET:?Run start.ps1 to create local credentials}
+      TWIN_API_KEY: ${TWIN_API_KEY:?Missing Twin API key}
+      TWIN_BRAIN_API_KEY: ${TWIN_BRAIN_API_KEY:?Missing Twin Brain action key}
+      TWIN_GUARDIAN_API_KEY: ${TWIN_GUARDIAN_API_KEY:?Missing Twin Guardian action key}
+      TWIN_TOOLS_API_KEY: ${TWIN_TOOLS_API_KEY:?Missing Twin tools key}
+      TWIN_OPERATOR_KEY: ${TWIN_OPERATOR_KEY:?Missing Twin operator key}
+      TWIN_URL: http://twin:8001
+      BRAIN_URL: http://brain:8002
+      BRAIN_EVENTS_URL: ""
+      GUARDIAN_URL: http://guardian:8003
+      # Twin also uses this setting to decide which types enter its Brain cursor feed.
+      GUARDIAN_EXTENDED_TYPES: cctv_anomaly,building_fire,unit_status
+      TWIN_SCENARIO: city
+      TWIN_DECISION: random
+      LOG_DIR: /logs
+    ports: ["127.0.0.1:8001:8001"]
+    volumes: ["../.artifacts/docker-phase2/twin:/logs"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8001/health', timeout=2)"]
+      interval: 3s
+      timeout: 3s
+      retries: 25
+
+  brain:
+    build: ..
+    command: ["python", "-m", "civis_brain", "--phase2"]
+    environment:
+      BRAIN_PORT: "8002"
+      BRAIN_SCENARIO_KEY: ${BRAIN_SCENARIO_KEY:?Missing Brain caller key}
+      TWIN_URL: http://twin:8001
+      TWIN_HMAC_SECRET: ${TWIN_HMAC_SECRET:?Missing Twin signing key}
+      CIVIS_GUARDIAN_HEALTH_URL: http://guardian:8003
+      CIVIS_LOG_DIR: /logs
+    ports: ["127.0.0.1:8002:8002"]
+    volumes: ["../.artifacts/docker-phase2/brain:/logs"]
+    depends_on:
+      twin: { condition: service_healthy }
+      guardian: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8002/health', timeout=2)"]
+      interval: 3s
+      timeout: 3s
+      retries: 25
+
+  guardian:
+    build: ../../guardian
+    environment:
+      TWIN_BASE_URL: http://twin:8001
+      TWIN_FEED_VERIFICATION_KEY: ${TWIN_HMAC_SECRET:?Missing Twin feed verification key}
+      BRAIN_BASE_URL: http://brain:8002
+      API_PORT: "8003"
+      REQUIRE_MTLS: "false"
+      MQTT_HOST: mqtt
+      MQTT_PORT: "1883"
+      MQTT_TLS: "false"
+      TWIN_EVENT_HMAC_KEY: ${GUARDIAN_EVENT_HMAC_KEY:?Missing native MQTT signing key}
+      GUARDIAN_JWT_KEYS: brain=${GUARDIAN_DIAGNOSTIC_JWT_KEY:?Missing Guardian diagnostic key}
+    depends_on:
+      mqtt: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8003/healthz', timeout=2)"]
+      interval: 3s
+      timeout: 3s
+      retries: 25
+
+  mqtt:
+    image: eclipse-mosquitto:2.0
+    volumes: ["./mosquitto.conf:/mosquitto/config/mosquitto.conf:ro"]
+    healthcheck:
+      test: ["CMD", "mosquitto_pub", "-h", "127.0.0.1", "-t", "healthz", "-m", "ready"]
+      interval: 3s
+      timeout: 3s
+      retries: 25
+
+  viewer:
+    build: ../../twin/src/viewer
+    environment:
+      TWIN_URL: http://twin:8001
+      TWIN_OPERATOR_KEY: ${TWIN_OPERATOR_KEY:?Missing Twin operator key}
+    ports: ["127.0.0.1:8080:80"]
+    depends_on:
+      twin: { condition: service_healthy }

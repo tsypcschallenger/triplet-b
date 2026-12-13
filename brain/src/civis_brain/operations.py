@@ -2,6 +2,7 @@
 
 from datetime import datetime
 from hashlib import sha256
+from time import perf_counter
 from typing import TypedDict
 
 from jsonschema import Draft202012Validator, SchemaError
@@ -62,6 +63,7 @@ class OperationsState(TypedDict, total=False):
     assessments: list[dict]
     drafts: list[dict]
     decisions: list[dict]
+    debug_trace: list[dict]
 
 
 def _refs(rows):
@@ -323,11 +325,25 @@ def evaluate(state: OperationsState):
     return {"decisions": decisions}
 
 
+def _measured_node(name, fn, output_key):
+    def execute(state):
+        if "debug_trace" not in state:
+            return fn(state)
+        started = perf_counter()
+        result = fn(state)
+        elapsed = (perf_counter() - started) * 1000
+        return {**result, "debug_trace": [*state["debug_trace"], {
+            "node": name, "duration_ms": round(elapsed, 3),
+            "output_count": len(result.get(output_key, [])),
+        }]}
+    return execute
+
+
 def compile_operations():
     graph = StateGraph(OperationsState)
-    graph.add_node("assess_evidence", assess)
-    graph.add_node("draft_responses", draft)
-    graph.add_node("resolve_resources_and_explain", evaluate)
+    graph.add_node("assess_evidence", _measured_node("assess_evidence", assess, "assessments"))
+    graph.add_node("draft_responses", _measured_node("draft_responses", draft, "drafts"))
+    graph.add_node("resolve_resources_and_explain", _measured_node("resolve_resources_and_explain", evaluate, "decisions"))
     graph.add_edge(START, "assess_evidence")
     graph.add_conditional_edges("assess_evidence", lambda s: bool(s["assessments"]),
                                 {True: "draft_responses", False: END})
